@@ -529,10 +529,10 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
     collections_index: IntProperty(default=0)
     ink_seed: IntProperty(name="Ink Seed", description="Another pattern of the print's ink (0 = the first one)",
                           min=0, max=9999, get=_ink_seed_get, set=_ink_seed_set)
-    sss_mm: FloatProperty(name="SSS (mm)", description="How far light travels inside the plastic of the solid, "
-                                                       "rubber, glitter and speckle colours, in millimetres - typing a "
-                                                       "distance sets the SSS Factor for every colour; the lines below "
-                                                       "show each group at the current factor",
+    sss_mm: FloatProperty(name="SSS (mm)", description="The base distance light travels inside the plastic, for every "
+                                                       "colour: the solid, rubber, glitter and speckle colours have it, "
+                                                       "the others in proportion (lines below). 2 mm at first; changing "
+                                                       "it changes the SSS Factor, and the factor changes it",
                           min=0.0, soft_min=2.0, soft_max=6.0, step=10, precision=2,
                           get=_sss_mm_get, set=_sss_mm_set)
     collection: PointerProperty(type=bpy.types.Collection, name="Collection",       # scenes from before: taken over

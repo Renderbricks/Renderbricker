@@ -44,6 +44,24 @@ def burley_only(scene):
         s.physical_subsurface = 'BURLEY'
 
 
+# the maintainer, 26.11.2026: „2 mm ist unser Standardwert. SSS (mm) ist der Basiswert für alle.“
+SSS_DEFAULT_MM = 2.0
+SSS_DEFAULT_SET = "renderbricker_sss_default"
+
+
+def sss_default(scene):
+    """The first switch of a scene to Physicalbricks sets SSS (mm) to 2 mm (factor 2 / 3 with the records' 3 mm); the
+    scene remembers it, so a value set afterwards - by the factor or the mm field - stays at every later switch."""
+    if scene.get(SSS_DEFAULT_SET):
+        return
+    s = settings(scene)
+    groups = sss_groups()
+    if s is None or not groups or not hasattr(s, "sss_factor"):
+        return
+    s.sss_factor = SSS_DEFAULT_MM / groups[0][0]
+    scene[SSS_DEFAULT_SET] = True
+
+
 class MECSUB_OT_material_system(bpy.types.Operator):
     bl_idname = "mecsub.material_system"
     bl_label = "Materials"
@@ -67,6 +85,7 @@ class MECSUB_OT_material_system(bpy.types.Operator):
             return {'CANCELLED'}
         if self.mode == 'PHYSICAL':
             burley_only(context.scene)
+            sss_default(context.scene)
         networks, skipped = L.registry.switch(self.mode)
         if self.mode == 'PHYSICAL':
             text = f"Physicalbricks: {networks} materials"
