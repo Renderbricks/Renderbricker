@@ -366,7 +366,50 @@ def _guard(T, C, idx, dc):
     return clamped
 
 
-def fit_chains(T, C, d, moved, contact=None):
+SOLVE_TOL = 1e-6            # W22: a run's solution holds when its normal equations are met to this share of their scale
+
+
+def _holds(M, rhs, a):
+    """`a` solves |M a - rhs|^2 -> min: finite, and the normal equations M^T (M a - rhs) = 0 hold within SOLVE_TOL of
+    their scale (|M|^2 |a| + |M| |rhs|)."""
+    if not np.isfinite(a).all():
+        return False
+    nm = np.linalg.norm(M)
+    g = M.T @ (M @ a - rhs)
+    return np.abs(g).max() <= SOLVE_TOL * (nm * nm * np.linalg.norm(a) + nm * np.linalg.norm(rhs)) + 1e-300
+
+
+def _solve_run(M, rhs):
+    """The least-squares solution of one chain run of fit_chains, checked. Returns (a, how): how "lstsq" - numpy's
+    lstsq, the answer as it always was; "qr" - lstsq failed and the same problem was solved through QR; (None, None)
+    - the run has no fit.
+    Why (handover 22.11.2026, run fix_dlascl): Blender's numpy is built without OpenBLAS - its LAPACK is numpy's own
+    lapack_lite (np.show_config: lapack "lapack"; 4.5.3, 5.2.3 and 5.3 alike) - and its dgelsd fails on some runs that
+    are well posed: the frog 33320 (sets 10224-1, 10218-1, 10264-1), a closed chain of 16 points, 32 unknowns, singular
+    values 0.33 to 1.0, raised "On entry to DLASCL parameter number 4 had an illegal value"; the same matrix scaled or
+    with a 2-d right side gave NaN or 1e145 without a word. The system's numpy (OpenBLAS) solves it. So lstsq's answer
+    is taken only when it is finite and holds (_holds); else QR (Householder, then the triangle R solved) - the unique
+    solution when M has full column rank, as every run with a coarse corner has (its damping rows). A run whose R has
+    a zero on its diagonal (rank-deficient) and whose lstsq failed has no fit here: the caller leaves it where it is."""
+    try:
+        a = np.linalg.lstsq(M, rhs, rcond=None)[0]
+        if _holds(M, rhs, a):
+            return a, "lstsq"
+    except (ValueError, np.linalg.LinAlgError):     # lapack_lite's dgelsd: DLASCL, "SVD did not converge"
+        pass
+    try:
+        Q, R = np.linalg.qr(M)
+        dia = np.abs(np.diag(R))
+        if len(dia) and dia.min() > np.finfo(float).eps * max(M.shape) * dia.max():
+            a = np.linalg.solve(R, Q.T @ rhs)
+            if _holds(M, rhs, a):
+                return a, "qr"
+    except (ValueError, np.linalg.LinAlgError):
+        pass
+    return None, None
+
+
+def fit_chains(T, C, d, moved, contact=None, report=None):
     """W22 (rules 3.16, run 303 stage 1): the points of hard chains move square to their chain - the directions `u` of
     cagegeom.classes - until their limit point (x[a] + 4 x[i] + x[b]) / 6 (a point with two hard edges, the creases
     infinitely sharp) lies on the import point q[i] in those directions; x = q + d. `T`, `C`: cagegeom.arrays /
@@ -384,6 +427,9 @@ def fit_chains(T, C, d, moved, contact=None):
     damped, |M a - b|^2 + CHAIN_LAM |a|^2. No point further than SHRINK_GROW x its own residual and SHRINK_MAX (cut);
     then W22b, the guard (_guard): no point lifts the limit curve over a straight piece of its chain by more than
     OVER_END (clamped - reported in cut too: for both the exact equation does not hold).
+    Each run is solved by _solve_run: a run it finds no fit for keeps its places (no move, as a chain W22 does not
+    take); `report` (a dict, or None): "chain_unfit" - such runs, "chain_qr" - runs lstsq failed on and QR solved, each
+    only when there are any.
     Returns (the moves (n,3), points moved, coarse corners left, cut (n) bool). No Blender call."""
     n = T["n"]
     q = np.asarray(T["co"], np.float64)
@@ -432,6 +478,7 @@ def fit_chains(T, C, d, moved, contact=None):
     bounds = np.r_[0, np.nonzero(np.diff(lab[order]))[0] + 1, m]
     rank = np.empty(m, np.int64)
     a_all = np.zeros((m, 2))
+    unfit = qr = 0
     for s, e in itertools.pairwise(bounds.tolist()):
         run = order[s:e]                                                # local numbers of the run's points
         k = len(run)
@@ -451,7 +498,14 @@ def fit_chains(T, C, d, moved, contact=None):
         if coarse[run].any():
             M = np.vstack([M, math.sqrt(CHAIN_LAM) * np.eye(2 * k)])
             rhs = np.r_[rhs, np.zeros(2 * k)]
-        a_all[run] = np.linalg.lstsq(M, rhs, rcond=None)[0].reshape(k, 2)
+        a, how = _solve_run(M, rhs)
+        if a is None:                                                   # no fit: the run keeps its places
+            unfit += 1
+            continue
+        qr += how == "qr"
+        a_all[run] = a.reshape(k, 2)
+    if report is not None:
+        report.update({key: v for key, v in (("chain_unfit", unfit), ("chain_qr", qr)) if v})
     dc = np.einsum("nk,nkj->nj", a_all, u[idx])
     # no point further than SHRINK_GROW x its own residual and SHRINK_MAX
     reach = np.minimum(SHRINK_GROW * own, SHRINK_MAX)
@@ -540,8 +594,8 @@ def compensate(work, wm, free=(), quality=None, apart=(), still=()):
     custom normals are set again once at the end, as they were, if W22 to W24 moved a point (W19 sets them itself);
     WAS keeps the places and normals before W19 for undo_shrink. Returns a dict: points, max (mm), left (mm: the
     largest residual left - W19's shrink, W23's residual), cylinders, chain_points, surface_points, coarse_left,
-    contact_points, contact_moved, and snap: (the contacts, the cage's edges, `apart`) for W26 (contacts.snap on the
-    copies; None: no cage to compensate).
+    contact_points, contact_moved, chain_unfit and chain_qr (fit_chains, only when any), and snap: (the contacts, the
+    cage's edges, `apart`) for W26 (contacts.snap on the copies; None: no cage to compensate).
     Every subdivision in here is read for its points only: the modifier's custom normals are off meanwhile (Task 7: the
     points are the same to the bit, an evaluation costs a third - the custom normals of 600,000 corners were most of it;
     the subdivision itself is kept, its settings do not hold the normals) and back on at the end."""
@@ -615,7 +669,7 @@ def _compensate(work, wm, free, quality, apart=(), still=()):
     contact = np.zeros(n, bool)                     # W22k: the points with a contact row
     if len(K["contacts"]):
         contact[np.asarray(K["contacts"][:, 0], np.int64)] = True
-    d, out["chain_points"], coarse_c, _cut = fit_chains(T, C, d, moved, contact)
+    d, out["chain_points"], coarse_c, _cut = fit_chains(T, C, d, moved, contact, report=out)
     d, out["surface_points"], coarse_s, left_s = fit_surface(work, wm, T, C, d, moved)
     out["coarse_left"] = coarse_c + coarse_s
     far = np.linalg.norm(d, axis=1)

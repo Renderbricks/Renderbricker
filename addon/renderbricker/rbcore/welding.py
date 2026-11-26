@@ -1408,6 +1408,11 @@ def _fit(work, wm, rep, orig=None, still=None):
         res["points"], res["max"], res["left"], res["cylinders"])
     for k in ("chain_points", "surface_points", "coarse_left", "contact_points", "contact_moved"):
         rep[k] = res[k]
+    for k in ("chain_unfit", "chain_qr"):         # W22: runs without fit (left as they are), runs solved by QR
+        if k in res:
+            rep[k] = res[k]
+        else:
+            rep.pop(k, None)
 
 
 def _folds(orig, made, lv, memo):
