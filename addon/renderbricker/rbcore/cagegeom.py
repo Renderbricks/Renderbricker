@@ -17,7 +17,7 @@ import math
 
 import numpy as np
 
-from . import meshparts
+from . import meshparts, solve
 
 HARD = 0.99                 # an edge creased this much (or open, or with more than two faces) is hard
 FLAT_NORMAL_DEG = 2.0       # a face whose shading normals all lie this close to its own normal is meant flat
@@ -208,8 +208,8 @@ def classes(T, free, flat):
         U = U - (U @ q1[:, :, None]) * q1[:, None, :] - (U @ q2[:, :, None]) * q2[:, None, :]
         U[count[p] >= 3] = 0.0                                     # three planes leave no direction
         U[km[p] == 1, 1] = 0.0
-        uu, ss, _vt = np.linalg.svd(np.transpose(U, (0, 2, 1)), full_matrices=False)    # (k,3,2), (k,2)
-        keep = ss > KEEP
+        uu, ss, _vt, ok = solve.svd(np.transpose(U, (0, 2, 1)), "cagegeom.classes")     # (k,3,2), (k,2)
+        keep = (ss > KEEP) & ok[:, None]                            # no SVD (lapack and eigh failed): no direction
         u[p] = np.transpose(uu, (0, 2, 1)) * keep[:, :, None]
         ku[p] = keep.sum(axis=1)
 

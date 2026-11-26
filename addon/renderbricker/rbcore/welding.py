@@ -4,7 +4,7 @@ import bpy, bmesh, contextlib, copy, math, types
 import numpy as np
 from mathutils import Vector
 from collections import defaultdict
-from . import bevel, checks, config, copies, cover, creases, facets, meshparts, outlines, part_rules, reparam, shading, shrink, workscene
+from . import bevel, checks, config, copies, cover, creases, facets, meshparts, outlines, part_rules, reparam, shading, shrink, solve, workscene
 
 
 # ================================================================ rules 3.0: weld (runs 48-50)
@@ -1862,11 +1862,20 @@ def process_steps(me, obs):
         return process_24(me, obs)
     orig = prepare(me, obs)
     levels = bake_levels_wanted()
+    solve.take()                                # (fallbacks of numpy's lapack: this mesh's alone)
     if batches.wanted(orig):
         made, rep = yield from batches.bake_steps(orig, levels)
     else:
         made, rep = _bake_weld(orig, levels)
+    add_solve_events(rep)
     return finish(orig, obs, made, rep)
+
+
+def add_solve_events(rep):
+    """solve.take's counts (solve_fallback, solve_unfit: where numpy's lapack failed - only when it did) added to the
+    report; batches baked by another Blender bring theirs in their reports (batch_worker)."""
+    for k, v in solve.take().items():
+        rep[k] = rep.get(k, 0) + v
 
 
 def prepare(me, obs):

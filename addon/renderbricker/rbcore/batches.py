@@ -20,7 +20,7 @@ from collections import defaultdict
 import bpy
 import numpy as np
 
-from . import batchpool, bevel, cagegeom, checks, config, contacts, copies, maps, meshparts, reparam, welding
+from . import batchpool, bevel, cagegeom, checks, config, contacts, copies, maps, meshparts, reparam, solve, welding
 
 BATCH_FACES = int(config.opt("--batch-faces", "40000"))     # faces of the import per batch; 0: never in batches
 SHARE = config.opt("--share-shapes", "1") == "1"            # islands of one shape baked once
@@ -426,9 +426,10 @@ def cell_classes(arr, cores, fulls, corners, ids, passive):
             data[n] = arr["attrs"][n][2][pick[arr["attrs"][n][0]]]
             if n in uvs:
                 data[n] = data[n].astype(np.float64)
-                if islands:                     # per island: its corners and the pseudo-inverse of [uv, 1]
-                    isl = np.repeat(_uv_islands(lv[lc], data[n], lt[f]), lt[f])
-                    data["island " + n] = [(rows, np.linalg.pinv(np.column_stack((data[n][rows], np.ones(len(rows))))))
+                if islands:                     # per island: its corners and the pseudo-inverse of [uv, 1] (None:
+                    isl = np.repeat(_uv_islands(lv[lc], data[n], lt[f]), lt[f])     # none - no cell matches it)
+                    data["island " + n] = [(rows, solve.pinv(np.column_stack((data[n][rows], np.ones(len(rows)))),
+                                                             "batches.cell_classes")[0])
                                            for rows in _groups(isl)]
         return data
     for i in ids:
@@ -457,8 +458,11 @@ def cell_classes(arr, cores, fulls, corners, ids, passive):
                 if n in uvs:                            # each island's affine map, fitted to its corners
                     corner_map = np.empty((len(a), 3, 2))
                     for rows, pinv in dr["island " + n]:
+                        if pinv is None:                # no pseudo-inverse of that island: not the same
+                            same = False
+                            break
                         m = pinv @ a[rows]
-                        if np.abs(b[rows] @ m[:2] + m[2] - a[rows]).max() > TOL_UV:
+                        if not np.abs(b[rows] @ m[:2] + m[2] - a[rows]).max() <= TOL_UV:     # (NaN: not the same)
                             same = False
                             break
                         corner_map[rows] = m

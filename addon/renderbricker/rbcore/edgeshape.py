@@ -34,7 +34,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 
-from . import edgesupport
+from . import edgesupport, solve
 
 SHAPE_SAME = 30.0           # two moves of a point within this angle come from the same edge (pieces of one run)
 SHAPE_ON = 0.6              # a point lies on a face of the edge: its way from the edge runs along it within 53 degrees
@@ -136,7 +136,9 @@ def _combine(moves):
         return m.sum(axis=0)
     while True:
         g = m @ m.T
-        c = np.linalg.lstsq(g, (m * m).sum(axis=1), rcond=None)[0]
+        c, _how = solve.lstsq(g, (m * m).sum(axis=1), "edgeshape._combine")
+        if c is None:                   # no fit (numpy's lapack failed, rank-deficient): the furthest single move
+            return max(ds, key=lambda d: d @ d)
         if (c >= -1e-9).all() or len(m) == 1:
             break
         m = np.delete(m, int(np.argmin(c)), axis=0)
@@ -208,14 +210,18 @@ def _corner(p, rows, width):
         m = np.eye(3) - np.outer(r["along"], r["along"])
         a += m
         b += m @ r["centre"]
-    c = np.linalg.lstsq(a, b, rcond=None)[0]
+    c, _how = solve.lstsq(a, b, "edgeshape._corner")
+    if c is None:                       # no fit: as edges that do not meet like that
+        return None
     for r in rows:
         off = c - r["centre"]
         if np.linalg.norm(off - r["along"] * (off @ r["along"])) > SHAPE_MEET * width:
             return None
     out = p - c
     n = np.array(normals).T
-    lam = np.linalg.lstsq(n, out, rcond=None)[0]
+    lam, _how = solve.lstsq(n, out, "edgeshape._corner")
+    if lam is None:
+        return None
     if np.linalg.norm(n @ lam - out) > SHAPE_MEET * max(np.linalg.norm(out), width):
         return None
     if not ((lam >= -1e-9).all() or (lam <= 1e-9).all()):

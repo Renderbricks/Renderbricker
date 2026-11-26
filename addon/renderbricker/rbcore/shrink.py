@@ -27,7 +27,7 @@ import math
 
 import numpy as np
 
-from . import cagegeom, contacts, meshparts, workscene
+from . import cagegeom, contacts, meshparts, solve, workscene
 
 SHRINK_ROUNDS = 6           # subdivide, measure, correct - at most; a round that leaves more than the one before ends it
 SHRINK_STEP = 0.7           # share of the measured shrink corrected per round (the full step overshot on 3839v2)
@@ -112,7 +112,9 @@ def _cylinder(wm, faces, co, fn_all=None, area_all=None, pts=None):
     u /= np.linalg.norm(u)
     w = np.cross(axis, u)
     x, y = pts @ u, pts @ w
-    sol = np.linalg.lstsq(np.c_[x, y, np.ones(len(x))], -(x * x + y * y), rcond=None)[0]
+    sol, _how = solve.lstsq(np.c_[x, y, np.ones(len(x))], -(x * x + y * y), "shrink._cylinder")
+    if sol is None:                                     # no circle fitted: not taken as a cylinder
+        return None
     cx, cy = -sol[0] / 2, -sol[1] / 2
     r2 = cx * cx + cy * cy - sol[2]
     if r2 <= 0:
@@ -366,47 +368,13 @@ def _guard(T, C, idx, dc):
     return clamped
 
 
-SOLVE_TOL = 1e-6            # W22: a run's solution holds when its normal equations are met to this share of their scale
-
-
-def _holds(M, rhs, a):
-    """`a` solves |M a - rhs|^2 -> min: finite, and the normal equations M^T (M a - rhs) = 0 hold within SOLVE_TOL of
-    their scale (|M|^2 |a| + |M| |rhs|)."""
-    if not np.isfinite(a).all():
-        return False
-    nm = np.linalg.norm(M)
-    g = M.T @ (M @ a - rhs)
-    return np.abs(g).max() <= SOLVE_TOL * (nm * nm * np.linalg.norm(a) + nm * np.linalg.norm(rhs)) + 1e-300
-
-
 def _solve_run(M, rhs):
-    """The least-squares solution of one chain run of fit_chains, checked. Returns (a, how): how "lstsq" - numpy's
-    lstsq, the answer as it always was; "qr" - lstsq failed and the same problem was solved through QR; (None, None)
-    - the run has no fit.
-    Why (handover 22.11.2026, run fix_dlascl): Blender's numpy is built without OpenBLAS - its LAPACK is numpy's own
-    lapack_lite (np.show_config: lapack "lapack"; 4.5.3, 5.2.3 and 5.3 alike) - and its dgelsd fails on some runs that
-    are well posed: the frog 33320 (sets 10224-1, 10218-1, 10264-1), a closed chain of 16 points, 32 unknowns, singular
-    values 0.33 to 1.0, raised "On entry to DLASCL parameter number 4 had an illegal value"; the same matrix scaled or
-    with a 2-d right side gave NaN or 1e145 without a word. The system's numpy (OpenBLAS) solves it. So lstsq's answer
-    is taken only when it is finite and holds (_holds); else QR (Householder, then the triangle R solved) - the unique
-    solution when M has full column rank, as every run with a coarse corner has (its damping rows). A run whose R has
-    a zero on its diagonal (rank-deficient) and whose lstsq failed has no fit here: the caller leaves it where it is."""
-    try:
-        a = np.linalg.lstsq(M, rhs, rcond=None)[0]
-        if _holds(M, rhs, a):
-            return a, "lstsq"
-    except (ValueError, np.linalg.LinAlgError):     # lapack_lite's dgelsd: DLASCL, "SVD did not converge"
-        pass
-    try:
-        Q, R = np.linalg.qr(M)
-        dia = np.abs(np.diag(R))
-        if len(dia) and dia.min() > np.finfo(float).eps * max(M.shape) * dia.max():
-            a = np.linalg.solve(R, Q.T @ rhs)
-            if _holds(M, rhs, a):
-                return a, "qr"
-    except (ValueError, np.linalg.LinAlgError):
-        pass
-    return None, None
+    """The least-squares solution of one chain run of fit_chains, checked: solve.lstsq - (a, how), how "lstsq" (numpy's
+    own answer, as it always was), "qr" (lstsq failed, QR solved it) or (None, None): the run has no fit and the caller
+    leaves it where it is. Why (handover 22.11.2026, run fix_dlascl): Blender's numpy has numpy's own lapack_lite, whose
+    dgelsd failed on a well-posed run of the frog 33320 (sets 10224-1, 10218-1, 10264-1) - see solve.py. Not counted
+    in solve.EVENTS: fit_chains reports its own (chain_qr, chain_unfit)."""
+    return solve.lstsq(M, rhs)
 
 
 def fit_chains(T, C, d, moved, contact=None, report=None):

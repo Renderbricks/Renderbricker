@@ -43,6 +43,7 @@ def main():
         dst.meshes = [name]
     sub = dst.meshes[0]
     made, rep = welding._bake_weld(sub, set(info["levels"]))
+    welding.add_solve_events(rep)
     names = {str(lv): cp.name for lv, cp in made.items()}
     bpy.data.libraries.write(out, set(made.values()), fake_user=True)
     with open(out[:-len(".blend")] + ".json", "w", encoding="utf-8") as fh:
