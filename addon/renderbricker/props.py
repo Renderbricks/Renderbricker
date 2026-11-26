@@ -1,6 +1,6 @@
 """Scene settings of the panel (mecsub), the levels with their question above 2, the collection list."""
 import bpy
-from bpy.props import EnumProperty, IntProperty, StringProperty, CollectionProperty, PointerProperty
+from bpy.props import EnumProperty, FloatProperty, IntProperty, StringProperty, CollectionProperty, PointerProperty
 from . import rbcore as core
 from . import collection_list, common
 
@@ -494,6 +494,27 @@ def _ink_seed_set(self, value):
         s.surface_ink_seed = value          # the library's update rebuilds the print's ink
 
 
+def _sss_base():
+    """The most common subsurface distance of the acting library's colours (3 mm in Physicalbricks 1.4.6), or None."""
+    from .materials_ui import sss_groups
+    groups = sss_groups()
+    return groups[0][0] if groups else None
+
+
+def _sss_mm_get(self):
+    """SSS (mm) below SSS Factor: the library's factor times the most common distance - no value of its own."""
+    from .materials_ui import settings
+    s, base = settings(self.id_data), _sss_base()
+    return s.sss_factor * base if s is not None and base and hasattr(s, "sss_factor") else 0.0
+
+
+def _sss_mm_set(self, value):
+    from .materials_ui import settings
+    s, base = settings(self.id_data), _sss_base()
+    if s is not None and base and hasattr(s, "sss_factor"):
+        s.sss_factor = value / base            # the library's update writes its settings group
+
+
 class MECSUB_Settings(bpy.types.PropertyGroup):
     # No "All" since 1.2.8 (maintainer, 2026-10-10: it converted other models in the scene by accident). The
     # numbers are those 1.2.7 stored (All 0, Selected 1, Collection 2): a scene saved with All reads as "" and
@@ -508,6 +529,12 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
     collections_index: IntProperty(default=0)
     ink_seed: IntProperty(name="Ink Seed", description="Another pattern of the print's ink (0 = the first one)",
                           min=0, max=9999, get=_ink_seed_get, set=_ink_seed_set)
+    sss_mm: FloatProperty(name="SSS (mm)", description="How far light travels inside the plastic of the solid, "
+                                                       "rubber, glitter and speckle colours, in millimetres - typing a "
+                                                       "distance sets the SSS Factor for every colour; the lines below "
+                                                       "show each group at the current factor",
+                          min=0.0, soft_min=2.0, soft_max=6.0, step=10, precision=2,
+                          get=_sss_mm_get, set=_sss_mm_set)
     collection: PointerProperty(type=bpy.types.Collection, name="Collection",       # scenes from before: taken over
                                 description="Apply, Check, On/Off, Levels and Remove work on the parts in this "
                                             "collection and its child collections")

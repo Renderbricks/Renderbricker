@@ -78,6 +78,60 @@ class MECSUB_OT_material_system(bpy.types.Operator):
         return {'FINISHED'}
 
 
+CLASS_NAMES = {"solid": "Solid", "rubber": "Rubber", "glitter": "Glitter", "speckle": "Speckle", "milky": "Milky",
+               "transparent": "Transparent", "pearlescent": "Pearl", "opal": "Opal", "metal": "Metal", "chrome": "Chrome"}
+_SSS_GROUPS = {}
+
+
+def sss_groups():
+    """The subsurface distances of the acting library's colour records, most colours first: [(depth mm, text)]. A
+    depth that many colours share names their material groups (Solid, Rubber ...), one of a few colours names the
+    colours (Neon Orange, Neon Green). Colour 0, the stand-in for unknown colours, is left out. Read once per library."""
+    package = lib().registry.acting()
+    if package is None:
+        return []
+    key = (package.__name__, getattr(package, "VERSION", None))
+    if key not in _SSS_GROUPS:
+        by_depth = {}
+        for colour_id, record in package.records.load().items():
+            depth = (record.get("sss") or {}).get("depth_mm")
+            if colour_id and depth:
+                by_depth.setdefault(float(depth), []).append(record)
+        groups = []
+        main = max(by_depth, key=lambda d: len(by_depth[d])) if by_depth else None
+        for depth, recs in sorted(by_depth.items(), key=lambda kv: (kv[0] != main, kv[0])):   # main, then by mm
+            if len(recs) > 3:
+                count = {}
+                for r in recs:
+                    name = CLASS_NAMES.get(r.get("class"), str(r.get("class", "")).title())
+                    count[name] = count.get(name, 0) + 1
+                text = ", ".join(sorted(count, key=lambda n: -count[n]))                # most colours first
+            else:
+                text = ", ".join(r.get("name", "").replace("_", " ") for r in recs)
+            groups.append((depth, text))
+        _SSS_GROUPS[key] = groups
+    return _SSS_GROUPS[key]
+
+
+def _mm(value):
+    return f"{round(value, 2):g} mm"
+
+
+def draw_sss_mm(col, scene, factor):
+    """Below SSS Factor: the distance of the most common depth as a number to type in (it sets the factor), then
+    every group's distance at the current factor (the maintainer, 26.11.2026: „unter dem SSS-Slider die verschiedenen
+    SSS in mm angeben und dort kann man eine Zahl eintragen. Dann ändert sich der Slider.“ - „Dazu die Info welche
+    Materialgruppen es betrifft. Solid/Rubber usw.“)."""
+    groups = sss_groups()
+    if not groups:
+        return
+    col.row().prop(scene.mecsub, "sss_mm")
+    info = col.column(align=True)
+    info.scale_y = 0.8
+    for depth, text in groups:
+        info.label(text=f"{_mm(depth * factor)}: {text}")
+
+
 def draw_materials(L, context):
     """The label Materials, below it Mecabricks | Physicalbricks in a row of the full width (the maintainer,
     15.11.2026: „Eigene Zeile für die beiden Knöpfe“ - beside the label Physicalbricks was cut off), and the options
@@ -108,6 +162,7 @@ def draw_materials(L, context):
     col.row().prop(s, "yellowing")
     if hasattr(s, "sss_factor"):        # the library's SSS Factor (Physicalbricks 1.4.4): its label, tooltip, range
         col.row().prop(s, "sss_factor")
+        draw_sss_mm(col, context.scene, s.sss_factor)
     skipped = context.scene.get("rb_phys_skipped", 0)
     if skipped:
         col.label(text=f"{skipped} edited materials left as they are", icon='ERROR')
