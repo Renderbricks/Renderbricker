@@ -420,6 +420,18 @@ The same model with Mecabricks mate­ri­als (left) and Phys­i­cal­bricks (ri
 
 ![Detail of the square: Mecabricks materials (left) and Physicalbricks (right)](images/tutorial/TM_detail_mecabricks_physicalbricks.webp)
 
+On a large model the switch takes a few seconds. Mean­while a bar stands in place of the two buttons (1) and counts the mate­ri­als, and the options below are greyed out (2). One undo takes the whole switch back.
+
+![The switch to Physicalbricks half-way: the bar in place of the buttons (1), the options greyed out (2)](images/tutorial/TM_switch_bar.webp)
+
+**SSS (mm)** changes how far light travels inside the plastic. At 0 mm the parts look hard and dry, at 2 mm – the start value – the light softens their edges, at 6 mm thin parts and edges glow:
+
+![The yellow house in side light with SSS 0 mm, 2 mm and 6 mm](images/tutorial/TM_sss_mm.webp)
+
+**Glow in the dark** lets the phos­pho­res­cent colours shine with their afterglow. In day­light it is a faint tint; at night a ghost in White Glow lights up its sur­round­ings:
+
+![A ghost in White Glow at night: Glow in the dark off (left) and on (right)](images/tutorial/TM_glow_in_the_dark.webp)
+
 The sub-panel **Print** sets the ink of printed parts. All set­tings: [Ref­er­ence – Mate­ri­als](REFERENCE.md#materials-mecabricks-or-physicalbricks).
 
 ### Edges: Shader or Bevel

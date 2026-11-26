@@ -39,7 +39,13 @@ Phys­i­cal­bricks adds its own nodes to each mate­rial and leaves the Mecabr
 its nodes out again, so the mate­ri­als come back exactly as imported – Ren­der­bricker's bevel maps for EEVEE
 included. Apply works in either mode. A file saved in Phys­i­cal­bricks opens in Physicalbricks. A Mecabricks
 mate­rial that Phys­i­cal­bricks cannot read – one edited by hand, or of a colour it has no record of – is left as it
-is; the panel then says *N edited mate­ri­als left as they are*.
+is; the panel then says *N edited mate­ri­als left as they are*. A mate­rial whose con­ver­sion fails is left as it is
+too, and the switch goes on with the others.
+
+While the switch runs, a bar stands in place of the two buttons – *Loading Phys­i­cal­bricks*, then *Phys­i­cal­bricks
+n / total* – and the options below are greyed out; it moves on about once a second. One undo takes the whole switch
+back. An Undo pressed while it runs stops it; press the button again. A script or Blender in the back­ground switches in
+one call, without the bar.
 
 The solid plastic scat­ters light below its surface with Burley – dif­fu­sion, clean on Mecabricks parts. A scene
 that holds Random Walk from another add-on is switched with Burley.
