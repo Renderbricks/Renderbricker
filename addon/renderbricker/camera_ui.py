@@ -101,24 +101,36 @@ class MECSUB_OT_render_camera(bpy.types.Operator):
         return {'FINISHED'}
 
 
-CLIP_START = 0.001        # 0.1 cm: real-size parts (a stud is 1.6 mm) are not cut when zooming in (UPDATES #19)
+CLIP_START = 0.001        # 1 mm of the model at real size (a stud is 1.6 mm): not cut when zooming in (UPDATES #19)
+CLIP_RANGE = 1e6          # clip end / clip start beyond this: the depth buffer too coarse, z-fighting speckles
 CLIP_KEY = "rb_clip_prev"
 
 
+def clip_target(scene):
+    """Clip Start of 1 mm of the model: 0.001 at real size (scale 0.001), 1.0 for an import at scale 1 (mm units) -
+    0.001 there, with clip end 10000, left every Solid view speckled (maintainer 26.11.2026: „das muss sauber
+    aussehen“)."""
+    from . import rbcore as core
+    return CLIP_START * 1000.0 * core.camera.world_unit(scene)     # Mecabricks parts are modelled in mm
+
+
 def viewport_clip(context, on, keep=True):
-    """3D views of all screens: Clip Start down to 0.1 cm (on), the values from before back (off). keep=False
-    (Apply) sets it without remembering - Apply leaves 0.1 cm."""
+    """3D views of all screens: Clip Start down to 1 mm of the model (on) - and up to it where an earlier version left
+    it too small for the depth buffer -, the values from before back (off). keep=False (Apply) sets it without
+    remembering."""
     import json
     sc = context.scene
     if on:
         prev = []
+        target = clip_target(sc)
         for scr in bpy.data.screens:
             for i, a in enumerate(scr.areas):
                 if a.type == 'VIEW_3D':
                     sp = a.spaces.active
-                    if sp.clip_start > CLIP_START:
+                    coarse = sp.clip_start < target and sp.clip_end / max(sp.clip_start, 1e-12) > CLIP_RANGE
+                    if sp.clip_start > target or coarse:
                         prev.append([scr.name, i, sp.clip_start])
-                        sp.clip_start = CLIP_START
+                        sp.clip_start = target
         if keep and prev and CLIP_KEY not in sc:
             sc[CLIP_KEY] = json.dumps(prev)
     else:
