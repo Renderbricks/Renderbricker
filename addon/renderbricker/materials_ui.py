@@ -79,14 +79,16 @@ class MECSUB_OT_material_system(bpy.types.Operator):
 
 
 CLASS_NAMES = {"solid": "Solid", "rubber": "Rubber", "glitter": "Glitter", "speckle": "Speckle", "milky": "Milky",
-               "transparent": "Transparent", "pearlescent": "Pearl", "opal": "Opal", "metal": "Metal", "chrome": "Chrome"}
+               "transparent": "Transparent", "pearlescent": "Pearl", "opal": "Opal", "metal": "Metal",
+               "chrome": "Chrome"}
 _SSS_GROUPS = {}
 
 
 def sss_groups():
-    """The subsurface distances of the acting library's colour records, most colours first: [(depth mm, text)]. A
-    depth that many colours share names their material groups (Solid, Rubber ...), one of a few colours names the
-    colours (Neon Orange, Neon Green). Colour 0, the stand-in for unknown colours, is left out. Read once per library."""
+    """The subsurface distances of the acting library's colour records: [(depth mm, text)], the most common depth
+    first, then by mm. A depth that many colours share names their material groups (Solid, Rubber ...), one of a few
+    colours names the colours (Neon Orange, Neon Green). Colour 0, the stand-in for unknown colours, is left out.
+    Read once per library."""
     package = lib().registry.acting()
     if package is None:
         return []
