@@ -29,9 +29,12 @@ if "props" in locals():
         del _sys.modules[_name]
     globals().pop("physicalbricks", None)
     core.reload_all()
-    for _m in (collection_list, common, hyphens, importer, props, render, camera_ui, logfile, widgets, convert,
-               operators, guide, materials_ui, panels, edit):  # noqa: F821 bound by the import below on the first run
-        importlib.reload(_m)
+    # only the modules the old version bound: installing over an older version reloads this file in its namespace,
+    # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
+    for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",
+               "widgets", "convert", "operators", "guide", "materials_ui", "panels", "edit"):
+        if _n in globals():
+            importlib.reload(globals()[_n])
 from . import (collection_list, common, hyphens, import_watch, importer, props, render, camera_ui, logfile, widgets, convert,
                operators, guide, materials_ui, panels, edit)
 from . import physicalbricks        # the vendored library (UPDATES #59): not in the reload list, not in OWNER
