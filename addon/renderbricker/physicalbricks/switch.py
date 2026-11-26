@@ -128,7 +128,65 @@ def set_material_system(mode, surface=None, settings=None):
     """mode 'PHYSICAL' or 'MECABRICKS' for every Mecabricks material of the file; returns (built, skipped).
     Physical always rebuilds the networks: recoloured copies and second imports get fresh values.
     surface: build the networks with the surface node (None: as the settings say); settings: the scene's settings
-    (host.settings_of) whose surface values go into the groups (None: the context scene's)."""
+    (host.settings_of) whose surface values go into the groups (None: the context scene's).
+    Drains set_material_system_steps: the same work in one call."""
+    steps = set_material_system_steps(mode, surface, settings)
+    while True:
+        try:
+            next(steps)
+        except StopIteration as stop:
+            return stop.value
+
+
+# while switch_to_steps writes the settings' material_system, from_update hands it the generator instead of switching
+_capture = None
+
+
+def from_update(mode, surface=None, settings=None):
+    """What the settings' update of material_system calls: the switch in one call - or, while switch_to_steps sets the
+    value, only the generator for it (nothing runs). Not part of the frozen contract."""
+    if _capture is not None:
+        _capture.append(set_material_system_steps(mode, surface, settings))
+        return None
+    return set_material_system(mode, surface, settings)
+
+
+def switch_to_steps(mode):
+    """switch_to(mode) in steps: a generator that yields (done, total) - (0, total) once the groups are loaded, then
+    one per material - and returns what switch_to returns. None when the library is not available, or when the
+    scene's settings object belongs to another add-on (its own update would switch in one call). Closing it midway
+    leaves every material whole: with its network or without. Not part of the frozen contract: a caller probes for it
+    (registry.switch_steps)."""
+    global _capture
+    if not AVAILABLE:
+        return None
+    scene = bpy.context.scene
+    settings = host.settings_of(scene)
+    if settings is not None and hasattr(settings, 'material_system') and settings != getattr(scene, 'rb_phys', None):
+        return None
+    _capture = []
+    try:
+        if settings is not None and hasattr(settings, 'material_system'):
+            settings.material_system = mode
+        captured = _capture
+    finally:
+        _capture = None
+    steps = captured[0] if captured else set_material_system_steps(mode)
+    return _switch_to_rest(steps, mode)
+
+
+def _switch_to_rest(steps, mode):
+    yield from steps
+    scene = bpy.context.scene
+    if mode == 'PHYSICAL':
+        yellowing_default(scene, nicolas=True)
+    return sum(1 for m in bpy.data.materials if _holds_network(m)), scene.get('rb_phys_skipped', 0)
+
+
+def set_material_system_steps(mode, surface=None, settings=None):
+    """set_material_system as a generator: yields (0, total) once the groups are loaded, then (done, total) after each
+    material; returns (built, skipped). Without an import, or when the groups cannot be loaded, it returns (0, 0)
+    without a yield."""
     physical = mode == 'PHYSICAL'
     if not has_import():
         # no import yet: nothing to switch. Loading physical.blend now would bring its own mb_base_* first and the
@@ -137,28 +195,42 @@ def set_material_system(mode, surface=None, settings=None):
     if physical and not load_groups():
         return 0, 0
     if physical:                                       # the panel's subsurface choice (freshly appended groups: Burley)
-        settings = host.settings_of(bpy.context.scene)
+        if settings is None:                           # a caller's settings are used (until 26.11.2026 overwritten)
+            settings = host.settings_of(bpy.context.scene)
         set_subsurface_method(getattr(settings, 'physical_subsurface', 'BURLEY'))
     # the networks carry the surface node while a layer slider is above 0; the file remembers how they were built
     with_surface = physical and (surface_active(settings) if surface is None else bool(surface))
     set_built_with_surface(with_surface)
     built = skipped = 0
     surfaced = False
-    for material in bpy.data.materials:
-        if (not material.name.startswith('mb:') or material.name == 'mb:nodes' or material.node_tree is None
-                or material.name.startswith('mb:dust')):
-            continue
-        revert_v1(material.node_tree)
-        remove_network(material)
-        if not physical:
-            continue
-        # the hosts' own nodes go in before the layout, which places them in their steps too (layout.py)
-        if build_network(material, with_surface=with_surface, after=host.AFTER_NETWORK):
-            built += 1
-            surfaced = surfaced or (with_surface and any(n.label == 'Physical Surface'
-                                                         for n in material.node_tree.nodes))
-        else:
-            skipped += 1
+    # the materials of the start, taken before the loop: a host hook that adds a material changes no iteration
+    materials = [m for m in bpy.data.materials
+                 if m.name.startswith('mb:') and m.name != 'mb:nodes' and m.node_tree is not None
+                 and not m.name.startswith('mb:dust')]
+    total = len(materials)
+    yield 0, total
+    for done, material in enumerate(materials, 1):
+        try:
+            revert_v1(material.node_tree)
+            remove_network(material)
+            # the hosts' own nodes go in before the layout, which places them in their steps too (layout.py)
+            if not physical:
+                pass
+            elif build_network(material, with_surface=with_surface, after=host.AFTER_NETWORK):
+                built += 1
+                surfaced = surfaced or (with_surface and any(n.label == 'Physical Surface'
+                                                             for n in material.node_tree.nodes))
+            else:
+                skipped += 1
+        except Exception as exc:  # noqa: BLE001 one material must not leave the file half switched (26.11.2026)
+            print(f"Physicalbricks: {material.name} not switched - {type(exc).__name__}: {exc}")
+            try:
+                remove_network(material)               # back to its Mecabricks nodes
+            except Exception as exc2:  # noqa: BLE001 reported, the other materials go on
+                print(f"Physicalbricks: {material.name} could not be cleaned - {type(exc2).__name__}: {exc2}")
+            if physical:
+                skipped += 1
+        yield done, total
     # the step frames' notes are texts with a fake user (text.cc:289-292): those no frame uses any more go
     for text in [t for t in bpy.data.texts if t.name.startswith(NOTE) and t.users == int(t.use_fake_user)]:
         bpy.data.texts.remove(text)

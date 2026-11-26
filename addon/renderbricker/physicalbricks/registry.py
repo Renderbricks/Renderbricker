@@ -11,6 +11,8 @@ hosts merged. The highest (VERSION, REVISION) acts; equal ones: the first regist
     copies()                the entries on load_post, in handler order (= registration order)
     acting()                the package that acts, or None
     switch(mode)            the call a button makes -> (materials with a network, skipped); (0, 0) when no copy acts
+    switch_steps(mode)      the same in steps: a generator of (done, total) whose value is switch()'s, or None when the
+                            acting copy has no stepwise switch (optional, not part of the contract - a caller probes it)
     settings_of(scene)      the settings object a panel draws (the acting copy's host.settings_of)
     after_import(scene, state)  the acting copy's switch.after_import (an importer's hook)
     elect()                 the election among the copies of this protocol; register() and unregister() run it, and a
@@ -232,6 +234,17 @@ def switch(mode):
     copy acts."""
     package = acting()
     return (0, 0) if package is None else package.switch.switch_to(mode)
+
+
+def switch_steps(mode):
+    """switch(mode) in steps through the acting copy: a generator of (done, total), its value what switch() returns -
+    or None when no copy acts, a copy of a higher protocol acts, or the acting copy has no switch_to_steps (an older
+    copy: the caller switches in one call). Optional, not part of the frozen contract."""
+    package = acting()
+    if _deferred(package):
+        return None
+    steps = getattr(package.switch, 'switch_to_steps', None)
+    return None if steps is None else steps(mode)
 
 
 def settings_of(scene):

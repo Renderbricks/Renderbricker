@@ -38,7 +38,7 @@ POINTER = 'rb_phys'
 def update_material_system(self, context):
     """Switch every Mecabricks material of the file."""
     if AVAILABLE:
-        switch.set_material_system(self.material_system)
+        switch.from_update(self.material_system)     # in one call, or the steps for switch_to_steps
 
 
 def update_physical_subsurface(self, context):
