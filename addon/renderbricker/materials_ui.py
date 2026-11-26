@@ -66,7 +66,9 @@ def sss_default(scene):
 # The switch in slices with a bar in place of the two buttons (maintainer 26.11.2026: „Wir machen den Balken ...
 # Stabilität hat Prio“; rule for all add-ons: a bar for every longer operation, redrawn at most every 0.1-0.2 s).
 # The state is a module variable, never a scene property: not saved, not in the undo step.
-SLICE = 0.12            # seconds of work per timer event
+SLICE = 1.0             # seconds of work per timer event: after every event Blender updates the viewport (about
+                        # 0.23 s on Italian_Riviera, 709 materials) - 1 s keeps it near +10 % (0.12 s: +150 %,
+                        # 0.5 s: +28 %; maintainer 26.11.2026: "Jede Sekunde")
 TIMER = 0.01            # the window timer's interval
 STALE = 2.0             # a run without a slice for this long counts as dead: the panel shows the buttons again
 RUN = None              # the SwitchRun in progress
