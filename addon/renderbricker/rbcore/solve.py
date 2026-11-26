@@ -14,7 +14,8 @@ in Blender do too. So no answer of lapack's is taken unseen:
             through the eigenvalues of A^T A (eigh); else none
 
 A fallback is counted per process in EVENTS (`take` hands the counts to a report: solve_fallback, solve_unfit) and
-printed once per place of call. Nothing here changes an answer lapack got right: every check reads lapack's result as it is.
+printed once per place of call. Nothing here changes an answer lapack got right: every check reads lapack's result
+as it is.
 """
 from collections import Counter
 
