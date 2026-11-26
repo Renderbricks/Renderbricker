@@ -398,6 +398,22 @@ piece, and other models in the scene are never con­verted by accident.
 
 Parts outside the choice stay as imported; Apply con­verts only what is not up to date.
 
+### Physicalbricks materials
+
+Below *Import from Mecabricks*, **Mate­ri­als** switches every Mecabricks mate­rial of the file between the orig­i­nal
+Mecabricks mate­ri­als and Phys­i­cal­bricks – phys­i­cally based LEGO mate­ri­als, matched to photos of real parts
+(Blender 5.0 or newer). Nothing switches by itself; Apply works in either mode, and a file saved in Phys­i­cal­bricks
+opens in Physicalbricks.
+
+![Materials: Mecabricks | Physicalbricks (1) with Glow in the dark (2), Yellowing (3) and SSS Factor (4)](images/tutorial/TM_materials_physicalbricks.webp)
+
+1. **Mecabricks | Phys­i­cal­bricks** – the button of the current mode is pressed.
+2. **Glow in the dark** and its **Strength** – the after­glow of the phos­pho­res­cent colours.
+3. **Yel­low­ing** – how yellow uncoloured plastic has turned with age.
+4. **SSS Factor** – how far light travels inside the plastic, for every colour at once (1 to 2).
+
+The sub-panel **Print** sets the ink of printed parts. All set­tings: [Ref­er­ence – Mate­ri­als](REFERENCE.md#materials-mecabricks-or-physicalbricks).
+
 ### Edges: Shader or Bevel
 
 The importer rounds the sharp edges of a part in its mate­rial: with a Bevel node in Cycles and a baked map in EEVEE. That is **Edges: Shader**, the default. With **Edges: Bevel**, Apply gives these edges a real bevel in the smooth copies: the outline of the part is round too, and the edges look the same in Cycles and EEVEE, also on parts without a map. **Seg­ments** sets its facets, 1 to 3, start 2 (3 rounds the outline most). **Radius (mm)** sets the round­ing for both, in mil­lime­tres of the real part: 0.08 to 0.2, start 0.1 – finer than the importer shows by itself (about 0.2). Studs, logos and the cham­fers Mecabricks mod­elled keep their own rounding. Chang­ing the switch makes Apply convert the parts again; a bev­elled copy has about a fifth more faces.

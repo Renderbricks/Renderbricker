@@ -23,6 +23,8 @@ time, the line turns red and says which one imports.
 
 ## Materials: Mecabricks or Physicalbricks
 
+![Materials: Mecabricks | Physicalbricks (1); in Physicalbricks Glow in the dark with its Strength (2), Yellowing (3) and SSS Factor (4)](images/tutorial/TM_materials_physicalbricks.webp)
+
 Below *Import from Mecabricks* stands **Mate­ri­als**, and below it, in a row of their own, two buttons that switch
 every Mecabricks mate­rial of the file: **Mecabricks** – the orig­i­nal Mecabricks mate­ri­als – and **Phys­i­cal­bricks** –
 phys­i­cally based LEGO mate­ri­als (Phys­i­cal­bricks 1.4.6): ABS with sub­sur­face scat­ter­ing, glass with absorp­tion in the volume,

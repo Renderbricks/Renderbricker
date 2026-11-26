@@ -1,69 +1,74 @@
+<div align="justify">
+
 # Renderbricker
 
-Smooth, render-ready LEGO® parts from Mecabricks imports – without touching the imported meshes.
+Smooth, render-ready LEGO® parts from Mecabricks imports – without touch­ing the imported meshes.
 
-Renderbricker is a Blender add-on and a batch pipeline for scenes built in [Mecabricks](https://www.mecabricks.com) by Nicolas 'Scrubs' Jarraud and imported with his Mecabricks Lite or Advanced add-on. Each part mesh is processed once: seams are welded in a temporary copy, edges get creases by a tested rule set, and the subdivided result is baked into a copy that every link of that part uses. The original import stays unchanged, so the conversion can always be undone.
+Ren­der­bricker is a Blender add-on and a batch pipe­line for scenes built in [Mecabricks](https://www.mecabricks.com) by Nicolas 'Scrubs' Jarraud and imported with his Mecabricks Lite or Advanced add-on. Each part mesh is pro­cessed once: seams are welded in a tem­po­rary copy, edges get creases by a tested rule set, and the sub­di­vided result is baked into a copy that every link of that part uses. The orig­i­nal import stays unchanged, so the con­ver­sion can always be undone.
 
-Renderbricker is an independent add-on, not an official Mecabricks product, and has no importer of its own: **Import from Mecabricks** starts the Mecabricks add-on by Nicolas 'Scrubs' Jarraud, which must be installed.
+Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks product, and has no importer of its own: **Import from Mecabricks** starts the Mecabricks add-on by Nicolas 'Scrubs' Jarraud, which must be installed.
 
 ## Features
 
-- **Rule-based creases** – sharp where the real part is sharp, round where it is round; the rules are documented with the part and finding they come from in [docs/RULES.md](docs/RULES.md).
-- **One copy per part** – thousands of links share one subdivided mesh; viewport and render level can differ (the render level is switched in for F12 and back afterwards).
-- **Cache file** – the copies can live in `<scene>_rbcache.blend` next to the scene, linked as library overrides, so the scene file stays small; move or copy the cache with the scene, switch it off to take the copies back into the scene.
-- **Several Blender processes** – Apply and the headless conversion share the parts among several Blenders in the background; how many depends on the processor and the free memory.
-- **Checks** – the original is verified untouched, folds and seam gaps are measured after every conversion.
-- **Render camera** – a camera, a physical sky and render settings of their own, switched on and off without touching yours: six views around the model, sun sliders, transparent background, sample levels, all views in one go.
-- **Cycles | EEVEE** – either engine in the viewport and for rendering; EEVEE gets a sun lamp that follows the sky and comes close to Cycles.
-- **Edges: Shader or Bevel** – the sharp edges of the parts rounded by the importer's material, or with a real bevel in the smooth copies: a round outline, the same in Cycles and EEVEE, clean in close-ups; one radius for both.
+- **Rule-based creases** – sharp where the real part is sharp, round where it is round; the rules are doc­u­mented with the part and finding they come from in [docs/RULES.md](docs/RULES.md).
+- **One copy per part** – thou­sands of links share one sub­di­vided mesh; view­port and render level can differ (the render level is switched in for F12 and back after­wards).
+- **Cache file** – the copies can live in `<scene>_rbcache.blend` next to the scene, linked as library over­rides, so the scene file stays small; move or copy the cache with the scene, switch it off to take the copies back into the scene.
+- **Several Blender pro­cesses** – Apply and the head­less con­ver­sion share the parts among several Blenders in the back­ground; how many depends on the pro­ces­sor and the free memory.
+- **Checks** – the orig­i­nal is ver­i­fied untouched, folds and seam gaps are mea­sured after every conversion.
+- **Render camera** – a camera, a phys­i­cal sky and render set­tings of their own, switched on and off without touch­ing yours: six views around the model, sun sliders, trans­par­ent back­ground, sample levels, all views in one go.
+- **Cycles | EEVEE** – either engine in the view­port and for ren­der­ing; EEVEE gets a sun lamp that follows the sky and comes close to Cycles.
+- **Edges: Shader or Bevel** – the sharp edges of the parts rounded by the importer's mate­rial, or with a real bevel in the smooth copies: a round outline, the same in Cycles and EEVEE, clean in close-ups; one radius for both.
 - **Bevel maps for EEVEE** – an option that bakes the rounded edges of the smooth parts into new maps, so round rims come out clean in EEVEE.
-- **Physicalbricks materials** – one button switches every Mecabricks material of the file to Physicalbricks, physically based LEGO materials (ABS with subsurface scattering, glass with absorption in the volume, rubber, pearl, metal, glitter, speckle, opal), and back to the original materials exactly as imported; Cycles and EEVEE, Blender 5.0 or newer. With it: **Parts Jitter**, every part moved and turned a little.
+- **Phys­i­cal­bricks mate­ri­als** – one button switches every Mecabricks mate­rial of the file to Phys­i­cal­bricks, phys­i­cally based LEGO mate­ri­als (ABS with sub­sur­face scat­ter­ing, glass with absorp­tion in the volume, rubber, pearl, metal, glitter, speckle, opal), and back to the orig­i­nal mate­ri­als exactly as imported; Cycles and EEVEE, Blender 5.0 or newer. With it: **Parts Jitter**, every part moved and turned a little.
+
+  ![Materials: Mecabricks | Physicalbricks (1) with Glow in the dark (2), Yellowing (3) and SSS Factor (4)](docs/images/tutorial/TM_materials_physicalbricks.webp)
+
 - **Real size** – models imported at scale 0.001 (the metric real size) work like those at scale 1; the render camera follows scale changes.
 
 ## Requirements
 
-- Blender 4.5 LTS or newer (developed with 5.2 LTS and 5.3)
+- Blender 4.5 LTS or newer (devel­oped with 5.2 LTS and 5.3)
 - Windows, Linux or macOS
-- Scenes from [www.mecabricks.com](https://www.mecabricks.com), imported with the Mecabricks add-on – [Lite](https://www.mecabricks.com/en/shop/product/2) (free) or [Advanced](https://www.mecabricks.com/en/shop/product/4) (paid), from the [Mecabricks shop](https://www.mecabricks.com/en/shop); Renderbricker has no importer of its own
+- Scenes from [www.mecabricks.com](https://www.mecabricks.com), imported with the Mecabricks add-on – [Lite](https://www.mecabricks.com/en/shop/product/2) (free) or [Advanced](https://www.mecabricks.com/en/shop/product/4) (paid), from the [Mecabricks shop](https://www.mecabricks.com/en/shop); Ren­der­bricker has no importer of its own
 
 ## Installation
 
-1. Download `renderbricker-<version>.zip` from the [latest release](https://github.com/Renderbricks/Renderbricker/releases/latest).
-2. Blender: Edit → Preferences → Add-ons → Install from Disk → choose the zip, enable "Renderbricker"
-3. Panel: 3D Viewport → Sidebar (N) → Renderbricker
+1. Down­load `renderbricker-<version>.zip` from the [latest release](https://github.com/Renderbricks/Renderbricker/releases/latest).
+2. Blender: Edit → Pref­er­ences → Add-ons → Install from Disk → choose the zip, enable "Ren­der­bricker"
+3. Panel: 3D View­port → Sidebar (N) → Ren­der­bricker
 
 To build the package from the source instead: `python scripts/core/build_addon.py` → `addon/dist/renderbricker-<version>.zip`
 
 ## Documentation
 
-- [Quick start](docs/QUICKSTART.md) – the workflow in seven steps
-- [Tutorial](docs/TUTORIAL.md) – every step with pictures
-- [Reference](docs/REFERENCE.md) – all settings and buttons
-- [Troubleshooting](docs/TROUBLESHOOTING.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Glossary](docs/GLOSSARY.md)
+- [Quick start](docs/QUICKSTART.md) – the work­flow in seven steps
+- [Tuto­rial](docs/TUTORIAL.md) – every step with pic­tures
+- [Ref­er­ence](docs/REFERENCE.md) – all set­tings and buttons
+- [Trou­bleshoot­ing](docs/TROUBLESHOOTING.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Glos­sary](docs/GLOSSARY.md)
 - [Rules](docs/RULES.md) – the rule set with the origin of every rule
 
 ## Usage
 
-- **Apply** converts the parts in the collections of the list (or the selection): select a part of the model and press **+** to list its collection – an imported model is listed already, whichever way it was imported. Choose viewport and render level first; with "Cache file next to the scene" the scene is saved automatically once the cache is written.
-- **Subdivision: ON / OFF** switches every link between the subdivided copy and the original.
+- **Apply** con­verts the parts in the col­lec­tions of the list (or the selec­tion): select a part of the model and press **+** to list its col­lec­tion – an imported model is listed already, which­ever way it was imported. Choose view­port and render level first; with "Cache file next to the scene" the scene is saved auto­mat­i­cally once the cache is written.
+- **Sub­di­vi­sion: ON / OFF** switches every link between the sub­di­vided copy and the original.
 - **F12 / Ctrl+F12** render with the render level.
-- **Convert headless** does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the converted parts; the open scene stays as it is. It does not render.
-- **Save render scene** writes `<scene>_render.blend` for computers without Renderbricker (render farms): all parts at the render level, parts and materials inside the file. A scene with a cache file needs the add-on to show its materials and to render the render level – the render scene does not.
+- **Convert head­less** does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the con­verted parts; the open scene stays as it is. It does not render.
+- **Save render scene** writes `<scene>_render.blend` for com­put­ers without Ren­der­bricker (render farms): all parts at the render level, parts and mate­ri­als inside the file. A scene with a cache file needs the add-on to show its mate­ri­als and to render the render level – the render scene does not.
 
-Batch conversion of many models (system Python):
+Batch con­ver­sion of many models (system Python):
 
 ```
 python scripts/core/convert_models.py [--models NAME ...] [--stale] [--force] [--jobs N]
 ```
 
-It expects `01_Sources/<model>.zmbx` beside the code, writes `02_Imports/` and `03_Results/<model>_subdiv_A_mecabricks_<version>.blend` and checks every result. Blender is taken from `RENDERBRICKER_BLENDER`, a path in `_CLAUDE_/blender_path.txt` or `blender` on the PATH; `--blender PATH` overrides all.
+It expects `01_Sources/<model>.zmbx` beside the code, writes `02_Imports/` and `03_Results/<model>_subdiv_A_mecabricks_<version>.blend` and checks every result. Blender is taken from `RENDERBRICKER_BLENDER`, a path in `_CLAUDE_/blender_path.txt` or `blender` on the PATH; `--blender PATH` over­rides all.
 
 ## Feedback
 
-- **Ideas and suggestions:** [Discussions → Ideas](https://github.com/Renderbricks/Renderbricker/discussions/categories/ideas) – others can comment and vote.
-- **Questions:** [Discussions → Q&A](https://github.com/Renderbricks/Renderbricker/discussions/categories/q-a)
-- **Your renders:** [Discussions → Show and tell](https://github.com/Renderbricks/Renderbricker/discussions/categories/show-and-tell)
-- **Bugs:** [Issues](https://github.com/Renderbricks/Renderbricker/issues/new/choose) – with the Renderbricker and Blender version and, if you can, the log file (option *Log file* in the panel).
+- **Ideas and sug­ges­tions:** [Dis­cus­sions → Ideas](https://github.com/Renderbricks/Renderbricker/discussions/categories/ideas) – others can comment and vote.
+- **Ques­tions:** [Dis­cus­sions → Q&A](https://github.com/Renderbricks/Renderbricker/discussions/categories/q-a)
+- **Your renders:** [Dis­cus­sions → Show and tell](https://github.com/Renderbricks/Renderbricker/discussions/categories/show-and-tell)
+- **Bugs:** [Issues](https://github.com/Renderbricks/Renderbricker/issues/new/choose) – with the Ren­der­bricker and Blender version and, if you can, the log file (option *Log file* in the panel).
 
 ## Repository layout
 
@@ -74,29 +79,31 @@ scripts/core/              batch conversion, import, verification
 docs/RULES.md              the rule set with the origin of every rule
 ```
 
-Model files, results and the development journal are kept locally beside the code and are not part of the repository.
+Model files, results and the devel­op­ment journal are kept locally beside the code and are not part of the repository.
 
 ## Author
 
-© 2026 Renderbricks® – Prof. Michael Klein.
+© 2026 Ren­der­bricks® – Prof. Michael Klein.
 
-Transparency note on the use of AI: the author is not a programmer but has worked in CGI since 1987. The add-on was developed entirely through vibe coding with Anthropic Claude (Claude Code): Claude wrote the code, the tests and this documentation from his descriptions. The concept, the design decisions, the rules checked against the real LEGO parts, the tests in Blender and the acceptance of every version are the author's; he is responsible for the content.
+Trans­parency note on the use of AI: the author is not a pro­gram­mer but has worked in CGI since 1987. The add-on was devel­oped entirely through vibe coding with Anthropic Claude (Claude Code): Claude wrote the code, the tests and this doc­u­men­ta­tion from his descriptions. The concept, the design deci­sions, the rules checked against the real LEGO parts, the tests in Blender and the accep­tance of every version are the author's; he is respon­si­ble for the content.
 
-[vr.renderbricks.com](http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/) · [Facebook](https://www.facebook.com/renderbricks) · [Instagram](https://www.instagram.com/renderbricks/) · [YouTube](https://www.youtube.com/@renderbricks)
+[vr.renderbricks.com](http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/) · [Face­book](https://www.facebook.com/renderbricks) · [Insta­gram](https://www.instagram.com/renderbricks/) · [YouTube](https://www.youtube.com/@renderbricks)
 
-Renderbricks® is a registered word mark in Germany.
+Ren­der­bricks® is a reg­is­tered word mark in Germany.
 
 ## Credits
 
-Renderbricker is built on [Mecabricks](https://www.mecabricks.com) and its Blender add-ons Mecabricks
-Lite and Mecabricks Advanced – their developer and creator is **Nicolas 'Scrubs' Jarraud**.
+Ren­der­bricker is built on [Mecabricks](https://www.mecabricks.com) and its Blender add-ons Mecabricks
+Lite and Mecabricks Advanced – their devel­oper and creator is **Nicolas 'Scrubs' Jarraud**.
 
-The example scene of the [Tutorial](docs/TUTORIAL.md) is the
+The example scene of the [Tuto­rial](docs/TUTORIAL.md) is the
 [Italian Riviera](https://www.mecabricks.com/en/models/qxv4E8VdadJ) by Nicolas 'Scrubs' Jarraud,
-used with his kind permission – thank you for the model.
+used with his kind per­mis­sion – thank you for the model.
 
 ## License
 
 GPL-3.0-or-later, see [LICENSE](LICENSE).
 
-LEGO® is a trademark of the LEGO Group; all other names and marks mentioned here belong to their owners, none of whom sponsors, authorizes or endorses this project.
+LEGO® is a trade­mark of the LEGO Group; all other names and marks men­tioned here belong to their owners, none of whom spon­sors, autho­rizes or endorses this project.
+
+</div>
