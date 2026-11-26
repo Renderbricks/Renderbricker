@@ -90,16 +90,24 @@ def summarize(p, blog, vlog, tb, ok):
                        r"with modifiers (\d+), copies (\d+)", vlog)
     inst = [(t[4], t[1]) for t in links]                      # (copies, objects on them)
     inst_bad = sum(int(t[2]) + int(t[3]) for t in links)
+    # meshes left as imported for lack of memory (rbcore.headless: "SKIP '<mesh>': not enough free memory ...", then
+    # "SKIPPED for memory: N meshes (...)") - the run did not convert them: FAIL (candidate 1.4.0 final, 26.11.2026:
+    # 272 of Italian Riviera's 810 meshes skipped and the batch said OK)
+    said = [int(x) for x in re.findall(r"SKIPPED for memory: (\d+) meshes", blog)]
+    skipped = max(said) if said else len(re.findall(r"^SKIP '[^']+': not enough free memory", blog, re.M))
     status = "OK" if ok and not errors and all(u == "True" for u in untouched) and not any(folds) \
         and max(gapv + [0]) < 1e-3 and max(gape + [0]) < 1e-3 and not inst_bad else "CHECK"
+    if skipped:
+        status = "FAIL"
     d = dict(part=p, meshes=len(parts), untouched=all(u == "True" for u in untouched) and bool(untouched),
              folds=sum(folds), gapv=max(gapv + [0]), gape=max(gape + [0]), fans=fans, passes=passes,
-             time=tb, errors=errors[:3], status=status,
+             time=tb, errors=errors[:3], status=status, skipped=skipped,
              masters=int(inst[0][0]) if inst else 0, instances=int(inst[0][1]) if inst else 0, inst_bad=inst_bad)
     d["line"] = (f"{status:5s} {p}: meshes {d['meshes']}, untouched {d['untouched']}, folds {d['folds']}, "
                  f"seam gaps {d['gapv']:.4f}/{d['gape']:.4f}, fans {fans}, passes {passes}, "
                  f"copies {d['masters']}, links {d['instances']}"
-                 + (f" ({inst_bad} badly linked)" if inst_bad else "") + f", {tb:.0f} s"
+                 + (f" ({inst_bad} badly linked)" if inst_bad else "")
+                 + (f", {skipped} meshes skipped for lack of memory" if skipped else "") + f", {tb:.0f} s"
                  + (f"  ERR {errors[0]}" if errors else ""))
     return d
 

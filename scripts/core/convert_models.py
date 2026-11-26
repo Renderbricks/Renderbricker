@@ -234,10 +234,17 @@ def convert_steps(name, row, blender, rv, force, stale, vonly, prog, imp, out, l
         check = "CHECK: original changed"
     elif d["errors"]:
         check = "CHECK: error"
+    if d.get("skipped"):
+        check = f"FAIL: {d['skipped']} meshes skipped for lack of memory"
     row.update({"Objects": str(objs), "Meshes": str(d["meshes"]), "Rules": rv,
                 "Converted": str(datetime.date.today()), "Auto check": check, "Folds": str(d["folds"]),
                 "Seam gap": f"{max(d['gapv'], d['gape']):.3f}", "Build": f"{tb:.0f} s"})
     return row, "\n".join(lines + [d["line"]])
+
+
+def exit_code(lines):
+    """1 when a model failed (a FAIL line: import failed, an exception, meshes skipped for lack of memory), else 0."""
+    return 1 if any(line.lstrip().startswith("FAIL") for text in lines for line in text.splitlines()) else 0
 
 
 def default_jobs():
@@ -269,6 +276,7 @@ def main():
     print(f"      {len(names)} models, {jobs} in parallel", flush=True)
     prog = MultiProgress(f"Mecabricks convert ×{jobs}", len(names))
     t0 = time.time()
+    said = []                                       # every model's report line, for the exit code
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {}
         for name in names:
@@ -285,12 +293,17 @@ def main():
                 line = f"FAIL  {name}: {e!r}"
             prog.finished_item(name)
             print(line, flush=True)
+            said.append(line)
             write_table(table)                       # after every model, so a long batch can be followed
     write_table(table)
     print(f"      done: {len(names)} models in {time.time() - t0:.0f} s with {jobs} in parallel", flush=True)
     prog.title = f"Mecabricks convert {len(names)} models"
     prog.finish()
+    code = exit_code(said)
+    if code:
+        print(f"      FAILED: {sum(exit_code([s]) for s in said)} of {len(names)} models (FAIL lines above)", flush=True)
+    return code
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

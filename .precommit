@@ -2,3 +2,5 @@
 # repository root; each must finish in seconds. The full platform tests: python _dev/ci/run_all.py (_dev/README.md).
 # The vendored Physicalbricks library byte for byte as its source commit; SKIP where there is no _dev (a worktree)
 python -c "import os, subprocess, sys; t = os.path.join('_dev', 'tests', 'vendor_check.py'); sys.exit(subprocess.call([sys.executable, t, 'addon']) if os.path.isfile(t) else print('SKIP vendor_check: no _dev'))"
+# convert_models.py: meshes skipped for lack of memory make the run FAIL (candidate 1.4.0 final)
+python scripts/core/test_convert_report.py
