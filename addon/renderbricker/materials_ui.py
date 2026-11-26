@@ -6,6 +6,7 @@ registry (acting, switch, settings_of), switch.has_import() and reads AVAILABLE 
 switches by itself: only the button does. A panel's draw() reads only the settings object of the scene, AVAILABLE and
 scene['rb_phys_skipped']."""
 import sys
+import time
 
 import bpy
 
@@ -62,6 +63,104 @@ def sss_default(scene):
     scene[SSS_DEFAULT_SET] = True
 
 
+# The switch in slices with a bar in place of the two buttons (maintainer 26.11.2026: „Wir machen den Balken ...
+# Stabilität hat Prio“; rule for all add-ons: a bar for every longer operation, redrawn at most every 0.1-0.2 s).
+# The state is a module variable, never a scene property: not saved, not in the undo step.
+SLICE = 0.12            # seconds of work per timer event
+TIMER = 0.01            # the window timer's interval
+STALE = 2.0             # a run without a slice for this long counts as dead: the panel shows the buttons again
+RUN = None              # the SwitchRun in progress
+LAST = {}               # ticks, seconds and result of the last finished run (tests, measurements)
+
+
+class SwitchRun:
+    """One switch in progress: the library's generator of (done, total) and where it stands."""
+
+    def __init__(self, mode, steps):
+        self.mode, self.steps = mode, steps
+        self.done = self.total = self.ticks = 0
+        self.result = None
+        self.aborted = False
+        self.started = self.stamp = time.perf_counter()
+
+    def advance(self, budget):
+        """At least one step, more until `budget` seconds have passed; True when the switch ended (result set). An
+        exception of the library passes through."""
+        self.ticks += 1
+        end = time.perf_counter() + budget
+        try:
+            while True:
+                self.done, self.total = next(self.steps)
+                if time.perf_counter() >= end:
+                    return False
+        except StopIteration as stop:
+            self.result = stop.value
+            return True
+        finally:
+            self.stamp = time.perf_counter()
+
+
+def _guard(*_args):
+    """undo_pre / redo_pre / load_pre: the generator holds materials that would be stale afterwards - the run stops."""
+    if RUN is not None:
+        RUN.aborted = True
+
+
+def begin(mode):
+    """A SwitchRun through the acting copy's stepwise switch, or None (an older copy without it: switch in one call)."""
+    global RUN
+    stepwise = getattr(lib().registry, "switch_steps", None)
+    steps = stepwise(mode) if stepwise is not None else None
+    if steps is None:
+        return None
+    RUN = SwitchRun(mode, steps)
+    for handlers in (bpy.app.handlers.undo_pre, bpy.app.handlers.redo_pre, bpy.app.handlers.load_pre):
+        if _guard not in handlers:
+            handlers.append(_guard)
+    return RUN
+
+
+def end_run():
+    """Close the run's generator, take the guards away, keep its numbers in LAST. Harmless when called twice."""
+    global RUN
+    for handlers in (bpy.app.handlers.undo_pre, bpy.app.handlers.redo_pre, bpy.app.handlers.load_pre):
+        while _guard in handlers:
+            handlers.remove(_guard)
+    run, RUN = RUN, None
+    if run is None:
+        return
+    try:
+        run.steps.close()
+    except Exception:  # noqa: BLE001 closing a generator that already failed - nothing left to do
+        pass
+    LAST.update(ticks=run.ticks, seconds=time.perf_counter() - run.started, result=run.result)
+
+
+def running():
+    return RUN is not None and time.perf_counter() - RUN.stamp < STALE
+
+
+def progress_text(run):
+    if run.mode == 'PHYSICAL' and not run.total:
+        return "Loading Physicalbricks"
+    return f"{'Physicalbricks' if run.mode == 'PHYSICAL' else 'Mecabricks'}  {run.done} / {run.total}"
+
+
+def report_text(mode, networks, skipped):
+    if mode != 'PHYSICAL':
+        return "Mecabricks materials"
+    text = f"Physicalbricks: {networks} materials"
+    if skipped:
+        text += f", {skipped} edited materials left as they are"
+    return text
+
+
+def _redraw(context):
+    for area in context.screen.areas if context.screen else ():
+        if area.type == 'VIEW_3D':
+            area.tag_redraw()
+
+
 class MECSUB_OT_material_system(bpy.types.Operator):
     bl_idname = "mecsub.material_system"
     bl_label = "Materials"
@@ -72,29 +171,86 @@ class MECSUB_OT_material_system(bpy.types.Operator):
     @classmethod
     def poll(cls, context):
         L = lib()
-        return bool(L.AVAILABLE) and L.registry.acting() is not None and settings(context.scene) is not None
+        return (bool(L.AVAILABLE) and L.registry.acting() is not None and settings(context.scene) is not None
+                and not running())
 
     @classmethod
     def description(cls, context, properties):
         return dict((m[0], m[2]) for m in MODES).get(properties.mode, "")
 
+    def _prepare(self, context):
+        if self.mode == 'PHYSICAL':
+            burley_only(context.scene)
+            sss_default(context.scene)
+
     def execute(self, context):
+        """In one call: scripts, tests, the background."""
         L = lib()
         if not L.switch.has_import():
             self.report({'WARNING'}, NO_MODEL)
             return {'CANCELLED'}
-        if self.mode == 'PHYSICAL':
-            burley_only(context.scene)
-            sss_default(context.scene)
+        self._prepare(context)
         networks, skipped = L.registry.switch(self.mode)
-        if self.mode == 'PHYSICAL':
-            text = f"Physicalbricks: {networks} materials"
-            if skipped:
-                text += f", {skipped} edited materials left as they are"
-        else:
-            text = "Mecabricks materials"
-        self.report({'INFO'}, text)
+        self.report({'INFO'}, report_text(self.mode, networks, skipped))
         return {'FINISHED'}
+
+    def invoke(self, context, event):
+        """A click: in slices with the bar; one undo step for the whole switch (the modal operator pushes it when it
+        returns FINISHED)."""
+        L = lib()
+        if not L.switch.has_import():
+            self.report({'WARNING'}, NO_MODEL)
+            return {'CANCELLED'}
+        if bpy.app.background or context.window is None:
+            return self.execute(context)
+        self._prepare(context)
+        if begin(self.mode) is None:
+            networks, skipped = L.registry.switch(self.mode)
+            self.report({'INFO'}, report_text(self.mode, networks, skipped))
+            return {'FINISHED'}
+        self._timer = context.window_manager.event_timer_add(TIMER, window=context.window)
+        context.window_manager.modal_handler_add(self)
+        _redraw(context)
+        return {'RUNNING_MODAL'}
+
+    def _stop(self, context):
+        timer = getattr(self, "_timer", None)
+        if timer is not None:
+            context.window_manager.event_timer_remove(timer)
+            self._timer = None
+        _redraw(context)
+
+    def modal(self, context, event):
+        if event.type != 'TIMER':
+            return {'RUNNING_MODAL'}                   # every other event is swallowed while the switch runs
+        run = RUN
+        if run is None:
+            self._stop(context)
+            return {'CANCELLED'}
+        if run.aborted:
+            self._stop(context)
+            end_run()
+            self.report({'WARNING'}, "The switch was stopped by Undo - press the button again")
+            return {'CANCELLED'}
+        try:
+            finished = run.advance(SLICE)
+        except Exception as exc:  # noqa: BLE001 the run ends; FINISHED so an undo step brings back the file
+            self._stop(context)
+            end_run()
+            self.report({'ERROR'}, f"The switch stopped: {type(exc).__name__}: {exc}")
+            return {'FINISHED'}
+        if finished:
+            self._stop(context)
+            end_run()
+            networks, skipped = run.result
+            self.report({'INFO'}, report_text(self.mode, networks, skipped))
+            return {'FINISHED'}
+        _redraw(context)
+        return {'RUNNING_MODAL'}
+
+    def cancel(self, context):
+        self._stop(context)
+        end_run()
 
 
 CLASS_NAMES = {"solid": "Solid", "rubber": "Rubber", "glitter": "Glitter", "speckle": "Speckle", "milky": "Milky",
@@ -165,9 +321,19 @@ def draw_materials(L, context):
     head = col.row()
     head.label(text="Materials")
     buttons = col.row(align=True)
-    for mode, text, _tip in MODES:
-        buttons.operator(MECSUB_OT_material_system.bl_idname, text=text,
-                         depress=s.material_system == mode).mode = mode
+    if running():                       # the bar in place of the two buttons, the options below greyed out
+        run = RUN
+        text = progress_text(run)
+        if hasattr(buttons, "progress"):
+            buttons.progress(factor=run.done / run.total if run.total else 0.0, text=text)
+        else:
+            buttons.label(text=text)
+        col = col.column()
+        col.enabled = False
+    else:
+        for mode, text, _tip in MODES:
+            buttons.operator(MECSUB_OT_material_system.bl_idname, text=text,
+                             depress=s.material_system == mode).mode = mode
     head.enabled = buttons.enabled = bool(available)
     if not available:
         col.label(text=NEEDS_5, icon='INFO')

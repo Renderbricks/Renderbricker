@@ -197,6 +197,7 @@ def register():
 
 
 def unregister():
+    materials_ui.end_run()                   # a switch in progress: its guards go, its generator closes
     physicalbricks.registry.unregister()     # first: the other copies elect again
     import bpy.utils.previews
     for pc in panels._icons.values():
