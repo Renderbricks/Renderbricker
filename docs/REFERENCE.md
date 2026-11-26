@@ -23,7 +23,7 @@ time, the line turns red and says which one imports.
 
 ## Materials: Mecabricks or Physicalbricks
 
-![Materials: Mecabricks | Physicalbricks (1); in Physicalbricks Glow in the dark with its Strength (2), Yellowing (3) and SSS Factor (4)](images/tutorial/TM_materials_physicalbricks.webp)
+![Materials: Mecabricks | Physicalbricks (1); in Physicalbricks Glow in the dark with its Strength (2), Yellowing (3), SSS Factor (4), SSS (mm) (5) and the distances of the material groups (6)](images/tutorial/TM_materials_physicalbricks.webp)
 
 Below *Import from Mecabricks* stands **Mate­ri­als**, and below it, in a row of their own, two buttons that switch
 every Mecabricks mate­rial of the file: **Mecabricks** – the orig­i­nal Mecabricks mate­ri­als – and **Phys­i­cal­bricks** –
@@ -52,8 +52,14 @@ In Phys­i­cal­bricks, below the two buttons:
 - **Yel­low­ing** (0) – how yellow uncoloured plastic has turned with age and light (20 Nature): 0 the cast of a fresh
   part, 1 an old one. A model with a 20 Nature part starts at the record's value (0.38) the first time it is
   switched; a value set by hand stays.
-- **SSS Factor** (1) – how far light travels inside the plastic, for every colour at once: 1 as the colour has it,
-  2 twice as far – thin parts glow more in back light and the shading gets softer.
+- **SSS Factor** (0.67) – how far light travels inside the plastic, for every colour at once: 1 as the colour's
+  record has it, 2 twice as far – thin parts glow more in back light and the shading gets softer.
+- **SSS (mm)** (2.00) – the base value for every colour, as a dis­tance: how far light travels in the solid, rubber,
+  glitter and speckle colours, in mil­lime­tres; the other colours follow in proportion. Chang­ing it changes the SSS
+  Factor, and the factor changes it (3 mm is factor 1). The first switch of a scene to Phys­i­cal­bricks sets 2 mm; a
+  value set after­wards stays.
+- Below it, every group of colours with its dis­tance at the current factor – at 2 mm: solid, rubber, glitter and
+  speckle 2 mm, Phos­pho­res­cent White 3.33 mm, Neon Orange and Neon Green 5.33 mm.
 
 The sub-panel **Print** (closed at first, only in Phys­i­cal­bricks) sets the ink of printed parts:
 

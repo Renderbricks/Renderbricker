@@ -21,7 +21,7 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 - **Bevel maps for EEVEE** – an option that bakes the rounded edges of the smooth parts into new maps, so round rims come out clean in EEVEE.
 - **Phys­i­cal­bricks mate­ri­als** – one button switches every Mecabricks mate­rial of the file to Phys­i­cal­bricks, phys­i­cally based LEGO mate­ri­als (ABS with sub­sur­face scat­ter­ing, glass with absorp­tion in the volume, rubber, pearl, metal, glitter, speckle, opal), and back to the orig­i­nal mate­ri­als exactly as imported; Cycles and EEVEE, Blender 5.0 or newer. With it: **Parts Jitter**, every part moved and turned a little.
 
-  ![Materials: Mecabricks | Physicalbricks (1) with Glow in the dark (2), Yellowing (3) and SSS Factor (4)](docs/images/tutorial/TM_materials_physicalbricks.webp)
+  ![Materials: Mecabricks | Physicalbricks (1) with Glow in the dark (2), Yellowing (3), SSS Factor (4), SSS (mm) (5) and the distances of the material groups (6)](docs/images/tutorial/TM_materials_physicalbricks.webp)
 
 - **Real size** – models imported at scale 0.001 (the metric real size) work like those at scale 1; the render camera follows scale changes.
 

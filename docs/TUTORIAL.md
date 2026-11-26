@@ -405,12 +405,20 @@ Mecabricks mate­ri­als and Phys­i­cal­bricks – phys­i­cally based LEGO 
 (Blender 5.0 or newer). Nothing switches by itself; Apply works in either mode, and a file saved in Phys­i­cal­bricks
 opens in Physicalbricks.
 
-![Materials: Mecabricks | Physicalbricks (1) with Glow in the dark (2), Yellowing (3) and SSS Factor (4)](images/tutorial/TM_materials_physicalbricks.webp)
+![Materials: Mecabricks | Physicalbricks (1) with Glow in the dark (2), Yellowing (3), SSS Factor (4), SSS (mm) (5) and the distances of the material groups (6)](images/tutorial/TM_materials_physicalbricks.webp)
 
 1. **Mecabricks | Phys­i­cal­bricks** – the button of the current mode is pressed.
 2. **Glow in the dark** and its **Strength** – the after­glow of the phos­pho­res­cent colours.
 3. **Yel­low­ing** – how yellow uncoloured plastic has turned with age.
 4. **SSS Factor** – how far light travels inside the plastic, for every colour at once (1 to 2).
+5. **SSS (mm)** – the same as a dis­tance in mil­lime­tres: type one in, and the SSS Factor follows.
+6. Every group of colours with its dis­tance at the current factor – solid, rubber, glitter and speckle, Phos­pho­res­cent White, the neon colours.
+
+The same model with Mecabricks mate­ri­als (left) and Phys­i­cal­bricks (right), whole and in detail:
+
+![Italian Riviera rendered with Mecabricks materials (left) and Physicalbricks (right)](images/tutorial/TM_render_mecabricks_physicalbricks.webp)
+
+![Detail of the square: Mecabricks materials (left) and Physicalbricks (right)](images/tutorial/TM_detail_mecabricks_physicalbricks.webp)
 
 The sub-panel **Print** sets the ink of printed parts. All set­tings: [Ref­er­ence – Mate­ri­als](REFERENCE.md#materials-mecabricks-or-physicalbricks).
 
