@@ -259,6 +259,17 @@ CLASS_NAMES = {"solid": "Solid", "rubber": "Rubber", "glitter": "Glitter", "spec
                "transparent": "Transparent", "pearlescent": "Pearl", "opal": "Opal", "metal": "Metal",
                "chrome": "Chrome"}
 _SSS_GROUPS = {}
+_MODEL = {}
+
+
+def model_present():
+    """The file holds a Mecabricks model the library reads (switch.has_import). The panel asks on every redraw: the
+    answer is kept while the number of materials stays the same (an import, a new file, an undo change it)."""
+    key = (len(bpy.data.materials), bpy.data.filepath)
+    if _MODEL.get("key") != key:
+        L = lib()
+        _MODEL["key"], _MODEL["value"] = key, bool(L.AVAILABLE and L.switch.has_import())
+    return _MODEL["value"]
 
 
 def sss_groups():
@@ -333,9 +344,16 @@ def draw_materials(L, context):
         col = col.column()
         col.enabled = False
     else:
+        model = s.material_system == 'PHYSICAL' or model_present()
         for mode, text, _tip in MODES:
-            buttons.operator(MECSUB_OT_material_system.bl_idname, text=text,
-                             depress=s.material_system == mode).mode = mode
+            # the maintainer, 27.11.2026 (recording 16:21): „bevor wir kein Modell mit Mecabricks geladen haben, ist
+            # Physical Bricks deaktiviert“
+            where = buttons
+            if mode == 'PHYSICAL' and not model:
+                where = buttons.row(align=True)
+                where.enabled = False
+            where.operator(MECSUB_OT_material_system.bl_idname, text=text,
+                           depress=s.material_system == mode).mode = mode
     head.enabled = buttons.enabled = bool(available)
     if not available:
         col.label(text=NEEDS_5, icon='INFO')
@@ -343,6 +361,11 @@ def draw_materials(L, context):
     if s.material_system != 'PHYSICAL':
         return
     # no Burley | Random Walk choice for now (burley_only)
+    if hasattr(s, "dispersion"):        # the library's Dispersion setting; the sockets need Blender 5.3
+        # the maintainer, 27.11.2026: „dann fehlt hier oben noch ein Switch, dass wir Dispersion ausschalten können“
+        row = col.row()
+        row.prop(s, "dispersion")
+        row.enabled = bpy.app.version >= (5, 3, 0)
     glow = col.row(align=True)
     glow.prop(s, "glow_in_dark")
     strength = glow.row(align=True)
