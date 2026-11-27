@@ -4,7 +4,7 @@
 Part of Physicalbricks (see __init__.py)."""
 import bpy
 
-from . import host
+from . import glass, host
 from .colour import from_acescg, to_working
 from .constants import (
     CLASS_GROUPS,
@@ -15,6 +15,9 @@ from .constants import (
     FLAKE_DEFAULTS,
     FLAKE_INPUTS,
     GLASS,
+    GLASS_TINT,
+    GLASS_TINT_FLOOR,
+    GLASS_VOLUME,
     GLITTER_OPAQUE,
     IRIDESCENCE_INPUTS,
     SURFACE_FILM_INPUTS,
@@ -26,6 +29,8 @@ from .constants import (
     PARTICLE_INPUTS,
     REFRACTION,
     VIEWPORT,
+    WALL_FLOOR,
+    WALL_TINT,
 )
 from .groups import (
     base_nodes,
@@ -319,6 +324,7 @@ def build_network(material, with_surface=None, reading=None, after=()):
     single_glass = all(k in GLASS for k in kinds) and len(set(ids)) == 1
     shaders = []                                 # the physical class groups, in the order of the colours
     volume = None
+    tinted = []                                  # (class node, its colour source, index): glass that follows glass.py
     effects = []
     settings = None                              # the settings group node, one per network (Yellowing)
     for index, (base, record, kind) in enumerate(zip(bases, recs, kinds, strict=True), 1):
@@ -480,6 +486,10 @@ def build_network(material, with_surface=None, reading=None, after=()):
             if 'diffuse' in record and 'Diffuse Fac' in phys.inputs:   # materials version 32: the record's own share
                 phys.inputs['Diffuse Fac'].default_value = record['diffuse']   # before the Mecabricks value (360: 0.7)
             volume = phys
+            # fluorescent glass stays Volume: its glow lives in the volume's scatter (maintainer 27.11.2026 on the
+            # acceptance page of run 183: „Empfehlungen übernehmen“)
+            if single_glass and glass.follows(kind) and 'Surface Tint' in phys.inputs                     and not glow.get('strength', 0.0) > 0:
+                tinted.append((phys, colour_source or colour.outputs[0], index))   # Volume | Surface, below
         for name, key in EFFECT_INPUTS.items():           # pearl, metallic, chrome
             if name in phys.inputs and key in record.get('effect', {}):   # presence, never truthiness: coat 0
                 phys.inputs[name].default_value = effect_value(key, record['effect'][key])
@@ -543,6 +553,8 @@ def build_network(material, with_surface=None, reading=None, after=()):
     links.new(peevee.outputs['Shader'], out_e.inputs['Surface'])
     if volume is not None and single_glass:
         links.new(volume.outputs['Volume'], out_c.inputs['Volume'])
+        if any(entry[0] == volume for entry in tinted):
+            volume[GLASS_VOLUME] = out_c.name         # glass.apply links and unlinks it by this name
         # Eevee: glass goes through the library's Eevee shader like every other part (Physical Eevee above). It refracts
         # a LEGO part as the shell it is: the wall at the Eevee output's Thickness, in the part's space (mm). Unlinked,
         # Eevee takes the object's smallest bounding-box side (eevee_shader.cc:1405-1424) and a 2x2 brick refracted
@@ -570,6 +582,30 @@ def build_network(material, with_surface=None, reading=None, after=()):
         for link in list(out_e.inputs['Surface'].links):
             links.remove(link)
         links.new(eff.outputs['Eevee Effect'], out_e.inputs['Surface'])
+    # Glass Volume | Surface (glass.py): the wall tint - the 4 mm transmittance to the power of glass.wall_exponent()
+    # (Gamma) - times the record's Surface Tint (Mix, MULTIPLY) into the class group's Surface Tint; Factor 0 (Volume)
+    # passes the record's tint unchanged, 1 (Surface) tints the glass's surface. Built after the Eevee effect instance,
+    # so that it copies the record's tint and never this link: Eevee does not change with the mode
+    # A transmittance channel at 0 gets the class group's lower clamp first ('at least 0.0001'), so that no channel of
+    # the surface tint goes black (maintainer 27.11.2026 on the acceptance page of run 183: „Empfehlungen übernehmen“)
+    for phys, source, index in tinted:
+        floor = new('ShaderNodeVectorMath', 'Wall Floor #' + str(index))
+        floor[WALL_FLOOR] = True
+        floor.operation = 'MAXIMUM'
+        floor.inputs[1].default_value = (GLASS_TINT_FLOOR,) * 3
+        links.new(source, floor.inputs[0])
+        wall_tint = new('ShaderNodeGamma', 'Wall Tint #' + str(index))
+        wall_tint[WALL_TINT] = True
+        links.new(floor.outputs[0], wall_tint.inputs['Color'])
+        wall_tint.inputs['Gamma'].default_value = glass.wall_exponent()
+        tint = new('ShaderNodeMix', 'Glass Tint #' + str(index))
+        tint[GLASS_TINT] = True
+        tint.data_type = 'RGBA'
+        tint.blend_type = 'MULTIPLY'
+        tint.inputs[0].default_value = 0.0
+        tint.inputs[6].default_value = phys.inputs['Surface Tint'].default_value
+        links.new(wall_tint.outputs[0], tint.inputs[7])
+        links.new(tint.outputs[2], phys.inputs['Surface Tint'])
     # Phosphorescence (UPDATES #74): the afterglow of a glow-in-the-dark colour, added to the Cycles and the Eevee
     # surface; it shines only while the scene's Glow in the dark is on (strength = record strength x Glow strength)
     glowing = recs[0].get('phosphorescence') if len(set(ids)) == 1 and recs and recs[0] else None
@@ -585,6 +621,7 @@ def build_network(material, with_surface=None, reading=None, after=()):
                 links.new(source, add.inputs[0])
             links.new(emit.outputs[0], add.inputs[1])
             links.new(add.outputs[0], out.inputs['Surface'])
+    glass.apply(tree, glass.mode())                # the settings' Glass: one code path for building and the toggle
     for host_nodes in after:
         host_nodes(material)
     layout(tree, made)                             # the steps and their frames: layout.network_columns

@@ -201,7 +201,9 @@ def step_of(node):
         return 5                   # (the three labels of files before group version 37 are rebuilt when they open)
     if label == 'Physical Mix':
         return 4
-    if label.startswith('Physical #'):
+    if label.startswith(('Physical #', 'Wall Floor #', 'Wall Tint #', 'Glass Tint #')):
+        # the glass's wall tint (glass.py) stands left of its class group in step 3: it reads the colour after step 2
+        # (yellowing, colour variation) and feeds only the class group, so in step 1 beside Colour #n it would run back
         return 3
     if decoration_part(label) is not None:          # print, yellowing, colour variation (DECORATION_PARTS)
         return 2

@@ -126,6 +126,26 @@ PHYS_VERSION = 48
 # 4 LDU, the wall of an LDraw brick (run 148)
 EEVEE_WALL_MM = 1.6
 
+# Glass Volume | Surface (glass.py; the maintainer 27.11.2026: „Einen Schalter für Volumen möglich?“ - „Bauen wir von
+# Dir empfohlen.“): the classes whose glass follows the switch - their Volume is only the nested rb_phys_transparent's,
+# and their Surface Tint reaches its glass's Base Color (Renderbricks R&D run 183, inspect_glass_volume.json). Milky
+# never follows: its look is the scattering in the volume
+SURFACE_CLASSES = ('transparent', 'glitter', 'opal')
+
+# walls of EEVEE_WALL_MM one pass through the surface stands for (glass.wall_exponent): Cycles tints the Principled's
+# transmission with sqrt(Base Color) per interface (intern/cycles/kernel/svm/closure.h:346), so one wall - two
+# interfaces - is Base Color once; a ray through a part's two walls gets the tint twice. 1.0: the tint of one wall,
+# 0.5 = sqrt, the two walls of a brick together one wall; decided on the sheet of run 183
+GLASS_SURFACE_WALLS = 1.0
+
+WALL_TINT = 'rb_phys_wall_tint'       # on the Gamma node 'Wall Tint #<i>': T_4mm ** glass.wall_exponent()
+GLASS_TINT = 'rb_phys_glass_tint'     # on the Mix node 'Glass Tint #<i>': Factor 0 Volume, 1 Surface
+GLASS_VOLUME = 'rb_phys_glass_volume'  # on the class node whose Volume feeds the Cycles output: that output's name
+WALL_FLOOR = 'rb_phys_wall_floor'     # on the Vector Math 'Wall Floor #<i>' (MAXIMUM) before the Wall Tint
+# the Wall Floor's lower clamp of the 4 mm transmittance: the class group's own ('at least 0.0001' before the
+# absorption's logarithm), so that no channel of the surface tint is black (maintainer 27.11.2026, run 183)
+GLASS_TINT_FLOOR = 1e-4
+
 # Release 1 brings the materials clean (user 04.11.2026: "Im ersten Release werden wir noch keine Effekte haben. Die
 # kommen erst später."): the panel offers no surface layer (micro surface, unevenness, stripes, the wear) and no ink
 # wear, only the clean print. The layers' machinery stays whole and tested; True shows them in the panel again. At the
@@ -197,10 +217,10 @@ MIN_CLAMP_INDIRECT = 50.0
 FRAME_LABEL = 'Physical network (records, Cycles reference; Eevee follows)'
 
 # the layout of the networks (layout.layout writes it on the outer frame); a file holding a network of another layout
-# gets it rebuilt when it opens (switch.upgrade_on_load). 3: part 4c - direct links, the systematic order (spec
-# 2026-11-12); 2: part 4b, never released (the Outputs frame in every case with its taps, trace reroutes); missing = 1:
-# library part 4
-LAYOUT_VERSION = 3
+# gets it rebuilt when it opens (switch.upgrade_on_load). 4: the glass's wall tint (Wall Tint, Glass Tint; setting
+# glass_mode); 3: part 4c - direct links, the systematic order (spec 2026-11-12); 2: part 4b, never released (the
+# Outputs frame in every case with its taps, trace reroutes); missing = 1: library part 4
+LAYOUT_VERSION = 4
 LAYOUT = 'rb_phys_layout'
 
 # the mark part 4b's traces left on a node tree ('<layout>:<major>.<minor>' of the Blender that laid them); files of

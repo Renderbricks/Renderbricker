@@ -3,7 +3,8 @@
 (Renderbricker beside Nicolas' Lite or Advanced). The library reads it through host.settings_of, whose default is
 getattr(scene, 'rb_phys', None) - a host that has its own settings object supplies settings_of instead.
 
-    RbPhysSettings      the 17 values the library reads: material system, subsurface, SSS factor, Yellowing, glow,
+    RbPhysSettings      the 19 values the library reads: material system, subsurface, Dispersion, Glass, SSS factor,
+                        Yellowing, glow,
                         the print's ink, Parts Jitter - names, types, limits, defaults, labels and tooltips as
                         Renderbricks Dev's panel has them (except a sentence on an import option only Dev has);
                         each update calls the library and does nothing below Blender 5.0 (constants.AVAILABLE) -
@@ -50,6 +51,14 @@ def update_dispersion(self, context):
     if AVAILABLE:
         from . import groups
         groups.set_dispersion(self.dispersion)
+
+
+def update_glass_mode(self, context):
+    """Glass Volume | Surface at once on every glass network of the file (glass.set_mode); in mode Mecabricks there is
+    none, and the next switch to Physical builds the networks in this mode (network.build_network)."""
+    if AVAILABLE:
+        from . import glass
+        glass.set_mode(self.glass_mode)
 
 
 def update_glow(self, context):
@@ -102,6 +111,17 @@ class RbPhysSettings(bpy.types.PropertyGroup):
         description="Glass splits light into its colours by wavelength (Blender 5.3+). Off renders the glass faster",
         default=True,
         update=update_dispersion,
+    )
+    # the maintainer 27.11.2026: „Einen Schalter für Volumen möglich?“ - „Bauen wir von Dir empfohlen.“ (glass.py)
+    glass_mode: EnumProperty(
+        name="Glass",
+        description="How transparent parts get their colour in Cycles",
+        items=(("VOLUME", "Volume", ("The colour comes from the thickness of the part, as in real glass: thick "
+                                     "places are darker")),
+               ("SURFACE", "Surface", ("The colour sits on the surface: renders faster. Thick places do not get "
+                                       "darker and the faint haze of the glass is missing"))),
+        default="VOLUME",
+        update=update_glass_mode,
     )
     glow_in_dark: BoolProperty(
         name="Glow in the dark",
@@ -248,7 +268,8 @@ def _cast(prop, value):
 def _node_values():
     """What the file's node data holds of the settings, in mode Physical: the eight values of surface.VALUES from the
     Value nodes of rb_phys_surface_settings, the subsurface method of rb_phys_solid, Dispersion from
-    the marked glass of rb_phys_transparent (5.3+), and from the first afterglow
+    the marked glass of rb_phys_transparent (5.3+), Glass from the first glass tint (glass.mode_of_file; none in a
+    file without one), and from the first afterglow
     emission Glow in the dark (its Strength above 0) - and Glow strength only then (with glow off the emission is 0,
     scene.afterglow_strength). Parts Jitter is not in the node data."""
     values = {}
@@ -266,6 +287,10 @@ def _node_values():
                   and 'Transmission Dispersion Scale' in n.inputs), None) if transparent else None
     if glass is not None:                             # Blender 5.3+: Dispersion from the glass's scale
         values['dispersion'] = glass.inputs['Transmission Dispersion Scale'].default_value > 0
+    from . import glass as glass_module
+    glass_mode = glass_module.mode_of_file()
+    if glass_mode is not None:                        # Glass from the first glass tint's Factor
+        values['glass_mode'] = glass_mode
     glow = next((n for m in bpy.data.materials if m.node_tree is not None for n in m.node_tree.nodes
                  if n.bl_idname == 'ShaderNodeEmission' and AFTERGLOW in n), None)
     if glow is not None:

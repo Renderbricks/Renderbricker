@@ -366,6 +366,11 @@ def draw_materials(L, context):
         row = col.row()
         row.prop(s, "dispersion")
         row.enabled = bpy.app.version >= (5, 3, 0)
+    if hasattr(s, "glass_mode"):        # the library's Glass Volume | Surface, in every Blender from 5.0
+        # the maintainer, 27.11.2026: „Einen Schalter für Volumen möglich?“ - „Bauen wir von Dir empfohlen.“
+        row = col.row(align=True)
+        row.label(text="Glass")
+        row.prop(s, "glass_mode", expand=True)
     glow = col.row(align=True)
     glow.prop(s, "glow_in_dark")
     strength = glow.row(align=True)
