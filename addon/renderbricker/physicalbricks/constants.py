@@ -172,6 +172,13 @@ MIN_BOUNCES = 32                     # glass: internal reflections and the haze 
 
 CLAMP_BEFORE = 'rb_phys_clamp_before'   # on the scene in Physical: its Cycles Clamp Indirect before (restored)
 
+# on the scene in Physical: its Cycles Volume Biased before (restored). Physical renders volumes with ray marching:
+# the glass's absorption volume is homogeneous, ray marching matched null scattering below the seed noise and needs
+# no volume octree - Banana_Mech_AllShader (Advanced import, 104 glass materials) 36.7 s -> 13.3 s, viewport sync
+# 7.3 s -> 1.8 s (Renderbricker R&D perf_switch_261126; maintainer 27.11.2026: "Biased automatisch setzen, vorher
+# Bildprüfung")
+BIASED_BEFORE = 'rb_phys_biased_before'
+
 # on the glass Principled of rb_phys_transparent (group version 37): physical.blend is built with 5.3, whose builder
 # links the group input 'Abbe Number' to 'Transmission Dispersion Abbe Number' (5.0-5.2 open the file without those
 # sockets); groups.wire_dispersion sets 'Transmission Dispersion Scale' 1 and links where a link is missing

@@ -46,12 +46,31 @@ def wire_dispersion(tree=None):
         return False
     feed = next((n for n in feeds if not n.outputs['Abbe Number'].hide), feeds[0])
     feed.outputs['Abbe Number'].hide = False
-    scale = 0.0 if os.environ.get(NO_DISPERSION) else 1.0
+    scale = 0.0 if os.environ.get(NO_DISPERSION) or not dispersion_on() else 1.0
     for node in glass:
         if not node.inputs[DISPERSION_ABBE].is_linked:
             tree.links.new(feed.outputs['Abbe Number'], node.inputs[DISPERSION_ABBE])
         node.inputs[DISPERSION_SCALE].default_value = scale
     return True
+
+
+def dispersion_on():
+    """The settings group's Dispersion (on where a host's settings lack it, as before the switch existed)."""
+    from . import host
+    settings = host.settings_of(bpy.context.scene)
+    return bool(getattr(settings, 'dispersion', True))
+
+
+def set_dispersion(on):
+    """Dispersion on / off at once (the maintainer, 27.11.2026: „das sollen die User entscheiden, ob sie Dispersion an
+    oder aus haben wollen“): 'Transmission Dispersion Scale' 1 / 0 on the marked glass of the file's
+    rb_phys_transparent. False where this Blender has no dispersion sockets or the file no marked glass."""
+    tree = bpy.data.node_groups.get(CLASS_GROUPS['transparent'])
+    glass = [n for n in tree.nodes if n.get(DISPERSION_MARK)] if tree is not None else []
+    glass = [n for n in glass if DISPERSION_SCALE in n.inputs]
+    for node in glass:
+        node.inputs[DISPERSION_SCALE].default_value = 1.0 if on else 0.0
+    return bool(glass)
 
 
 def rename_old_prefix():

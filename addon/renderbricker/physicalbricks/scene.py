@@ -7,6 +7,7 @@ import bpy
 
 from . import host
 from .constants import (
+    BIASED_BEFORE,
     BOUNCES,
     BOUNCES_BEFORE,
     CLAMP_BEFORE,
@@ -82,8 +83,9 @@ def forget_eevee_raytracing():
 def apply_cycles_bounces(physical):
     """Cycles ray depth and indirect clamp of the scene: in Physical every bounce limit at least MIN_BOUNCES (glass:
     internal reflections and the haze of the volume need them - Blender's glossy 4 / volume 0 give dark edges and dark
-    studs) and Clamp Indirect at least MIN_CLAMP_INDIRECT unless it is off (dispersion, see constants); back to
-    Mecabricks: the scene's own values from before."""
+    studs), Clamp Indirect at least MIN_CLAMP_INDIRECT unless it is off (dispersion, see constants) and Volume
+    Biased (ray marching, no volume octree - see BIASED_BEFORE); back to Mecabricks: the scene's own values from
+    before."""
     scene = bpy.context.scene
     cycles = getattr(scene, 'cycles', None)
     if cycles is None:
@@ -98,6 +100,9 @@ def apply_cycles_bounces(physical):
             scene[CLAMP_BEFORE] = cycles.sample_clamp_indirect
         if 0.0 < cycles.sample_clamp_indirect < MIN_CLAMP_INDIRECT:
             cycles.sample_clamp_indirect = MIN_CLAMP_INDIRECT
+        if BIASED_BEFORE not in scene:
+            scene[BIASED_BEFORE] = bool(cycles.volume_biased)
+        cycles.volume_biased = True
         return
     if BOUNCES_BEFORE in scene:
         for name, value in zip(BOUNCES, scene[BOUNCES_BEFORE], strict=False):
@@ -106,3 +111,6 @@ def apply_cycles_bounces(physical):
     if CLAMP_BEFORE in scene:
         cycles.sample_clamp_indirect = float(scene[CLAMP_BEFORE])
         del scene[CLAMP_BEFORE]
+    if BIASED_BEFORE in scene:
+        cycles.volume_biased = bool(scene[BIASED_BEFORE])
+        del scene[BIASED_BEFORE]

@@ -46,6 +46,12 @@ def update_physical_subsurface(self, context):
         scenes.set_subsurface_method(self.physical_subsurface)
 
 
+def update_dispersion(self, context):
+    if AVAILABLE:
+        from . import groups
+        groups.set_dispersion(self.dispersion)
+
+
 def update_glow(self, context):
     if AVAILABLE:
         scenes.apply_afterglow()
@@ -90,6 +96,12 @@ class RbPhysSettings(bpy.types.PropertyGroup):
                ("RANDOM_WALK", "Random Walk", "Volume paths (Cycles' Random Walk Skin): sharper detail than Burley")),
         default="BURLEY",
         update=update_physical_subsurface,
+    )
+    dispersion: BoolProperty(
+        name="Dispersion",
+        description="Glass splits light into its colours by wavelength (Blender 5.3+). Off renders the glass faster",
+        default=True,
+        update=update_dispersion,
     )
     glow_in_dark: BoolProperty(
         name="Glow in the dark",
@@ -235,7 +247,8 @@ def _cast(prop, value):
 
 def _node_values():
     """What the file's node data holds of the settings, in mode Physical: the eight values of surface.VALUES from the
-    Value nodes of rb_phys_surface_settings, the subsurface method of rb_phys_solid, and from the first afterglow
+    Value nodes of rb_phys_surface_settings, the subsurface method of rb_phys_solid, Dispersion from
+    the marked glass of rb_phys_transparent (5.3+), and from the first afterglow
     emission Glow in the dark (its Strength above 0) - and Glow strength only then (with glow off the emission is 0,
     scene.afterglow_strength). Parts Jitter is not in the node data."""
     values = {}
@@ -248,6 +261,11 @@ def _node_values():
     principled = next((n for n in solid.nodes if n.bl_idname == 'ShaderNodeBsdfPrincipled'), None) if solid else None
     if principled is not None:
         values['physical_subsurface'] = 'BURLEY' if principled.subsurface_method == 'BURLEY' else 'RANDOM_WALK'
+    transparent = bpy.data.node_groups.get('rb_phys_transparent')
+    glass = next((n for n in transparent.nodes if n.get('rb_phys_dispersion')
+                  and 'Transmission Dispersion Scale' in n.inputs), None) if transparent else None
+    if glass is not None:                             # Blender 5.3+: Dispersion from the glass's scale
+        values['dispersion'] = glass.inputs['Transmission Dispersion Scale'].default_value > 0
     glow = next((n for m in bpy.data.materials if m.node_tree is not None for n in m.node_tree.nodes
                  if n.bl_idname == 'ShaderNodeEmission' and AFTERGLOW in n), None)
     if glow is not None:
