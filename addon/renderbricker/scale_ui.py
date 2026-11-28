@@ -63,6 +63,10 @@ def _frame_views(root_names):
             ob.select_set(True)
     if roots[0] is not None and roots[0].name in view_layer.objects:
         view_layer.objects.active = roots[0]
+    from mathutils import Vector
+    view_layer.update()                            # matrix_world at the new size (it was the import's, 1000x)
+    corners =[o.matrix_world @ Vector(c) for o in parts if o.type == 'MESH' for c in o.bound_box]
+    size = max((max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3)), default=0.0)
     for window in bpy.context.window_manager.windows:
         for area in window.screen.areas:
             if area.type != 'VIEW_3D':
@@ -70,11 +74,25 @@ def _frame_views(root_names):
             region = next((r for r in area.regions if r.type == 'WINDOW'), None)
             if region is None:
                 continue
+            if size > 0.0:
+                _clip_hold(area.spaces.active, size)
             try:
                 with bpy.context.temp_override(window=window, area=area, region=region):
                     bpy.ops.view3d.view_selected(use_all_regions=False)
             except (RuntimeError, TypeError) as exc:
                 print(f"Renderbricker: the view not framed on the arrival - {type(exc).__name__}: {exc}")
+
+
+def _clip_hold(space, size):
+    """The view's clip widened so that it holds a model of this size seen from its framing distance; only widened,
+    and the far end no more than 1e5 times the near end (depth precision)."""
+    start = min(space.clip_start, size / 100.0)
+    end = max(space.clip_end, size * 100.0)
+    end = max(size * 100.0, min(end, start * 1e5))
+    if start != space.clip_start:
+        space.clip_start = start
+    if end != space.clip_end:
+        space.clip_end = end
 
 
 def _dev_real_size(panel):
@@ -103,7 +121,7 @@ def _panel_field(scene, value):
         panel["material_scale"] = shown
 
 
-def _follow(context, res, real, camera=True):
+def _follow(context, res, real, camera=True, views=True):
     from . import camera_ui
     value = core.scale.target(real)
     followed = set()                               # a camera of several scenes moves once (branch review, finding 3)
@@ -117,7 +135,7 @@ def _follow(context, res, real, camera=True):
         core.engine.sync(scene)
         if res["factor"] != 1.0:
             camera_ui.clip_follow(scene, res["factor"])
-    if res["all"] and res["factor"] != 1.0:
+    if views and res["all"] and res["factor"] != 1.0:
         _views_follow(res["factor"])
     for scene in bpy.data.scenes:
         _SHOWN[scene.name] = real
@@ -166,8 +184,10 @@ def after_import(scene):
         for sc in bpy.data.scenes:
             _panel_field(sc, core.scale.target(real))
         return 'none'
-    _follow(bpy.context, res, real, camera=False)
-    if res["changed"] and not res["all"]:
+    # the file keeps its size: the views are framed on the arrival, never scaled - also when it is the file's only model
+    # (finding 28.11.2026: an empty file with its view set for real size showed nothing, the clip scaled to 0.01)
+    _follow(bpy.context, res, real, camera=False, views=False)
+    if res["changed"]:
         _frame_views(res["roots"])                 # the view on the arrival at the file's size, as the importer framed it
     s.summary = (s.summary + " " if s.summary else "") + \
         f"Brought to the size of the file (Real Dimensions {'on' if real else 'off'})."
