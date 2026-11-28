@@ -119,7 +119,8 @@ class RbPhysSettings(bpy.types.PropertyGroup):
         items=(("VOLUME", "Volume", ("The colour comes from the thickness of the part, as in real glass: thick "
                                      "places are darker")),
                ("SURFACE", "Surface", ("The colour sits on the surface: renders faster. Thick places do not get "
-                                       "darker and the faint haze of the glass is missing"))),
+                                       "darker, the faint haze of the glass is missing and fluorescent colours "
+                                       "do not glow"))),
         default="VOLUME",
         update=update_glass_mode,
     )

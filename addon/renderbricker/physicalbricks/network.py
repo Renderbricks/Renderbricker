@@ -486,9 +486,9 @@ def build_network(material, with_surface=None, reading=None, after=()):
             if 'diffuse' in record and 'Diffuse Fac' in phys.inputs:   # materials version 32: the record's own share
                 phys.inputs['Diffuse Fac'].default_value = record['diffuse']   # before the Mecabricks value (360: 0.7)
             volume = phys
-            # fluorescent glass stays Volume: its glow lives in the volume's scatter (maintainer 27.11.2026 on the
-            # acceptance page of run 183: „Empfehlungen übernehmen“)
-            if single_glass and glass.follows(kind) and 'Surface Tint' in phys.inputs                     and not glow.get('strength', 0.0) > 0:
+            # fluorescent glass follows too, its glow is lost in Surface - the only way Surface renders faster in a
+            # model with fluorescent glass (maintainer 28.11.2026 on the sheet of run 185: „ja“)
+            if single_glass and glass.follows(kind) and 'Surface Tint' in phys.inputs:
                 tinted.append((phys, colour_source or colour.outputs[0], index))   # Volume | Surface, below
         for name, key in EFFECT_INPUTS.items():           # pearl, metallic, chrome
             if name in phys.inputs and key in record.get('effect', {}):   # presence, never truthiness: coat 0

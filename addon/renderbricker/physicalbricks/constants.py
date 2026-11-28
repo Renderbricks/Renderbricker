@@ -135,8 +135,9 @@ SURFACE_CLASSES = ('transparent', 'glitter', 'opal')
 # walls of EEVEE_WALL_MM one pass through the surface stands for (glass.wall_exponent): Cycles tints the Principled's
 # transmission with sqrt(Base Color) per interface (intern/cycles/kernel/svm/closure.h:346), so one wall - two
 # interfaces - is Base Color once; a ray through a part's two walls gets the tint twice. 1.0: the tint of one wall,
-# 0.5 = sqrt, the two walls of a brick together one wall; decided on the sheet of run 183
-GLASS_SURFACE_WALLS = 1.0
+# 0.5 = sqrt, the two walls of a brick together one wall; 2.0 decided on the sheet of run 185 (maintainer 28.11.2026:
+# „2,0“; closest to Volume, median ΔE 2.7, and to the photos, 3.6)
+GLASS_SURFACE_WALLS = 2.0
 
 WALL_TINT = 'rb_phys_wall_tint'       # on the Gamma node 'Wall Tint #<i>': T_4mm ** glass.wall_exponent()
 GLASS_TINT = 'rb_phys_glass_tint'     # on the Mix node 'Glass Tint #<i>': Factor 0 Volume, 1 Surface
