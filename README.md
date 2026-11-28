@@ -23,7 +23,8 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 
   ![Materials: Mecabricks | Physicalbricks (1) with Glow in the dark (2), Yellowing (3), SSS Factor (4), SSS (mm) (5) and the distances of the material groups (6)](docs/images/tutorial/TM_materials_physicalbricks.webp)
 
-- **Real size** – models imported at scale 0.001 (the metric real size) work like those at scale 1; the render camera follows scale changes.
+- **Real Dimen­sions** – a switch under *Import from Mecabricks*, on by default: the Mecabricks models of a file get the size of the real LEGO parts (a 2 x 4 brick 32 mm long instead of 32 m). A model imported later is brought to the same size, so a file never holds two sizes; the render camera and the view follow.
+- **Load bar for imports** – while the Mecabricks add-on imports, a bar in place of *Import from Mecabricks* shows how far it is.
 
 ## Requirements
 

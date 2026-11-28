@@ -183,9 +183,10 @@ Ren­der­bricks one – nothing of yours is over­writ­ten:
   set to every­thing it can do: ray tracing and global illu­mi­na­tion at full res­o­lu­tion, soft shadows
   with the most rays and steps, also in the view­port, a sharp world probe. In Cycles, and with the
   render camera off, the lamp is hidden.
-- **Models at real size** (import scale 0.001, as the reworked Mecabricks importers use): EEVEE's
-  shadow and ray-tracing sizes follow the scale of the parts, and when the scale is changed in the
-  Mecabricks panel the camera *Ren­der­bricks* moves with the model – the picture stays as it was.
+- **Models at real size** (*Real Dimen­sions* on, see *Import from Mecabricks*): EEVEE's shadow and
+  ray-tracing sizes follow the size of the parts, and when the size changes – with *Real Dimen­sions*
+  or the scale in the Mecabricks panel – the camera *Ren­der­bricks* moves with the model; the picture
+  stays as it was.
 - **Samples:** Low 128, Medium 256, Good 512, High 1024 set the render samples (Cycles and EEVEE)
   while the render camera is on; the current level is high­lighted, ON starts on *Low*. OFF brings
   your own samples back.
