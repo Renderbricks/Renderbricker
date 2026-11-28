@@ -55,11 +55,16 @@ def arrived(scene):
 
 def new_materials(scene):
     """The names in bpy.data.materials the last snapshot did not have - what an import brought (plan material-names,
-    task 7: a file in Physicalbricks brings them in line); [] without a snapshot."""
+    task 7: a file in Physicalbricks brings them in line) - and every material an importer made again under a name a
+    Physicalbricks material stores (rb_phys_mb_name, the library's file format): a switch by the button renames
+    without a new snapshot, so the snapshot may still hold that name (branch review, finding 1). [] without a
+    snapshot."""
     known = _KNOWN.get(scene.name)
     if known is None:
         return []
-    return [m.name for m in bpy.data.materials if m.name not in known[2]]
+    stored = {m.get("rb_phys_mb_name") for m in bpy.data.materials} - {None}
+    return [m.name for m in bpy.data.materials
+            if m.name not in known[2] or (m.name in stored and not m.get("rb_phys_mb_name"))]
 
 
 def check(scene):

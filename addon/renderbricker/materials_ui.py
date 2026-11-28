@@ -209,6 +209,8 @@ def after_import(scene, names):
         return 'none'
     if running() or getattr(getattr(scene, "mecsub", None), "running", False):
         _LATER.extend(names)
+        if not bpy.app.background and not bpy.app.timers.is_registered(_later):
+            bpy.app.timers.register(_later, first_interval=1.0)   # once the switch or Apply has ended
         return 'none'
     todo = reconcile_names(names)
     if not todo:
@@ -230,9 +232,26 @@ def after_import(scene, names):
     return 'direct'
 
 
+def _later():
+    """Timer: names that waited for a switch or Apply are brought in line once neither runs (branch review,
+    finding 8: not only at the next import)."""
+    scene = bpy.context.scene
+    if not _LATER or scene is None:
+        return None
+    if running() or getattr(getattr(scene, "mecsub", None), "running", False):
+        return 1.0
+    try:
+        after_import(scene, [])
+    except Exception as exc:  # noqa: BLE001 a timer must never raise
+        print(f"Renderbricker: the waiting materials not brought in line - {type(exc).__name__}: {exc}")
+    return None
+
+
 def forget():
     """Another file: no names wait."""
     _LATER.clear()
+    if bpy.app.timers.is_registered(_later):
+        bpy.app.timers.unregister(_later)
 
 
 def _redraw(context):
