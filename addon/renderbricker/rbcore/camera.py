@@ -766,7 +766,8 @@ def follow_scale(scene, cam=None, pivot=None, factor=None):
     if factor is not None:
         f = factor
         old = cam.get(CAM_UNIT)
-        cam[CAM_UNIT] = (old * f) if old else world_unit(scene)
+        if old:                                    # without one the next follow_scale stores it, moving nothing
+            cam[CAM_UNIT] = old * f
         pivot = pivot if pivot is not None else Vector((0.0, 0.0, 0.0))
         cam.location = pivot + (cam.location - pivot) * f
         cam.data.clip_start = cam.data.clip_start * f

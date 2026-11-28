@@ -41,8 +41,9 @@ def mb_name(material):
 
 
 def mb_materials():
-    return [m for m in bpy.data.materials if m.node_tree is not None and mb_name(m).startswith("mb:")
-            and mb_name(m) != "mb:nodes"]
+    """Local Mecabricks materials (a linked one cannot be written)."""
+    return [m for m in bpy.data.materials if m.library is None and m.node_tree is not None
+            and mb_name(m).startswith("mb:") and mb_name(m) != "mb:nodes"]
 
 
 def scale_nodes(material):
@@ -59,22 +60,50 @@ def _is_part(ob):
                for s in ob.material_slots)
 
 
+def _model_only(ob, memo):
+    """ob and everything below it is a Mecabricks part or an object that carries nothing but parts (the import Empty,
+    a sub-assembly Empty) - a user's turntable, rig or lamp holder is not (branch review, finding 1)."""
+    key = ob.name
+    if key not in memo:
+        if ob.type == 'MESH':
+            ok = _is_part(ob)
+        elif ob.type == 'EMPTY':
+            ok = True
+        else:
+            ok = False
+        memo[key] = ok and all(_model_only(c, memo) for c in ob.children)
+    return memo[key]
+
+
 def roots():
-    """{topmost ancestor: [its parts]} - every object of the file (all scenes), hidden ones included."""
+    """{model root: [its parts]} - every local object of the file (all scenes), hidden ones included. The root is
+    the highest ancestor under which there is nothing but the model; a user's object above it stays out."""
     out = {}
+    memo = {}
     for ob in bpy.data.objects:
         if ob.library is not None or not _is_part(ob):
             continue
         top = ob
-        while top.parent is not None:
+        while top.parent is not None and top.parent.library is None and _model_only(top.parent, memo):
             top = top.parent
         out.setdefault(top, []).append(ob)
     return out
 
 
+def _chain_scale(ob):
+    """The object's world scale from its parent chain (scale and parent inverse) - fresh without a depsgraph update,
+    also for an object of another scene (branch review, finding 2)."""
+    s = 1.0
+    while ob is not None:
+        s *= sum(abs(v) for v in ob.scale) / 3.0
+        s *= sum(abs(v) for v in ob.matrix_parent_inverse.to_scale()) / 3.0
+        ob = ob.parent
+    return s
+
+
 def unit(parts):
-    """The median of the parts' mean absolute world scale (as camera.world_unit measures)."""
-    values = sorted(sum(abs(v) for v in p.matrix_world.to_scale()) / 3.0 for p in parts)
+    """The median of the parts' mean absolute world scale, from their parent chains."""
+    values = sorted(_chain_scale(p) for p in parts)
     if not values:
         return MECABRICKS
     u = values[len(values) // 2]

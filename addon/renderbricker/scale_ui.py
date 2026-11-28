@@ -70,15 +70,27 @@ def _frame_views(root_names):
                 pass
 
 
+def _dev_real_size(panel):
+    """Renderbricks Dev's REAL_SIZE when the panel group belongs to Dev (its package has scene_setup with it), else
+    None - found from the module that defines the group, wherever the add-on is installed (an extension: bl_ext...;
+    branch review, finding 6)."""
+    import sys
+    parts = type(panel).__module__.split(".")
+    for n in range(len(parts), 0, -1):
+        found = getattr(sys.modules.get(".".join(parts[:n]) + ".scene_setup"), "REAL_SIZE", None)
+        if found:
+            return found
+    return None
+
+
 def _panel_field(scene, value):
     """The importer's panel field material_scale shows the models' size - written as a value, never through its
     update (that would rescale the models again; set_size has set them and their Scale nodes). Nicolas' field holds
     the Empty's scale (0.001 / 1); Renderbricks Dev's shows 1 = real size (scene_setup.REAL_SIZE, settings/scale.py)."""
-    import sys
     panel = getattr(scene, "mb_settings", None)
     if panel is None or not hasattr(panel, "material_scale"):
         return
-    dev = getattr(sys.modules.get("mecabricks advanced.scene_setup"), "REAL_SIZE", None)
+    dev = _dev_real_size(panel)
     shown = value / dev if dev else value
     if abs(panel.material_scale - shown) > shown * 1e-6:                # float32
         panel["material_scale"] = shown
@@ -87,11 +99,13 @@ def _panel_field(scene, value):
 def _follow(context, res, real, camera=True):
     from . import camera_ui
     value = core.scale.target(real)
+    followed = set()                               # a camera of several scenes moves once (branch review, finding 3)
     for scene in bpy.data.scenes:
         _panel_field(scene, value)
         if camera and res["all"] and res["factor"] != 1.0:
             cam = bpy.data.objects.get(core.camera.CAMERA_NAME)
-            if cam is not None and cam.type == 'CAMERA' and scene.camera == cam:
+            if cam is not None and cam.type == 'CAMERA' and scene.camera == cam and cam.name not in followed:
+                followed.add(cam.name)
                 core.camera.follow_scale(scene, cam, factor=res["factor"])
         core.engine.sync(scene)
         if res["factor"] != 1.0:
@@ -187,6 +201,8 @@ def on_undo(*_args):
         return
     real = bool(s.real_dimensions)
     res = core.scale.set_size(real)
+    if res["changed"] or res["materials"]:         # healed: the panel field, EEVEE sizes and clip too (finding 9)
+        _follow(bpy.context, res, real, camera=False)
     shown = _SHOWN.get(scene.name, real)
     if shown != real:
         _views_follow(core.scale.target(real) / core.scale.target(shown))
