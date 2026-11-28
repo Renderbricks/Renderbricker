@@ -439,7 +439,11 @@ def draw_import(L, context, depress=False):
     ok = mecabricks_import_available()
     row = L.row()
     row.scale_y = 1.3
-    row.operator("mecsub.import_mecabricks", icon='IMPORT', depress=depress and ok)
+    from . import load_bar
+    if load_bar.active():                                    # an import runs: its bar in place of the button
+        load_bar.draw(row)
+    else:
+        row.operator("mecsub.import_mecabricks", icon='IMPORT', depress=depress and ok)
     from . import scale_ui
     scale_ui.draw(L, context)                                # Real Dimensions directly under the button
     if not ok:

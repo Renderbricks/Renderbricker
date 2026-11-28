@@ -16,8 +16,9 @@ the button is greyed out, with a note and links below it to [Mecabricks Lite](ht
 [Mecabricks Advanced](https://www.mecabricks.com/en/shop/product/4) (paid) and the [Mecabricks shop](https://www.mecabricks.com/en/shop). The col­lec­tion of an imported model is put
 into the col­lec­tion list (see *Col­lec­tion / Selected* below), so Apply works right after the import –
 which­ever way the model is imported: this button, *File > Import* or the importer's own panel.
-While the import runs, the status bar at the bottom of the window shows how far it is – *Con­fig­u­ra­tions n /
-total*, then *Parts n / total* – with a bar; it goes when the model is there. The import cannot be stopped there.
+While the import runs, a bar in place of the button shows how far it is – *Import­ing Con­fig­u­ra­tions n /
+total*, then *Import­ing Parts n / total*; the button comes back when the model is there. Clicks into Blender
+during the import are ignored. The import cannot be stopped there.
 
 **Real Dimen­sions** (on), directly under the button, is the size of the Mecabricks models in this file. On: the
 size of the real LEGO parts – a 2 x 4 brick is 32 mm long. Off: the size Mecabricks imports them in, a thou­sand

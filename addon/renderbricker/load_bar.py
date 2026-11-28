@@ -1,14 +1,21 @@
-"""A load bar in the status bar for imports with Nicolas' Mecabricks Lite or Advanced (maintainer 28.11.2026: „Wir
-brauchen einen Ladebalken.“ – „Der Balken ist unten wie bei Dev.“).
+"""A load bar in place of the button Import from Mecabricks while Nicolas' Mecabricks Lite or Advanced imports
+(maintainer 28.11.2026: „Wir brauchen einen Ladebalken.“ – „Den Ladebalken zum Import doch oben in den Import Button
+einbauen. Unten links macht er keinen Sinn.“).
 
 Nicolas' import runs as one blocking call, whoever starts it (this add-on's button or File > Import). Without touching
 his files, wrap() puts thin wrappers around three methods of his loaders at run time - SceneLoader.read_file (the
 amounts of the model file), ConfigurationLoader.load (one per configuration) and PartLoader.load (one per part) - and
-counts the work with the weights of Renderbricks Dev's own bar (mecabricks advanced/progress.py). The status bar shows
-the stage and the bar; as the import blocks, the wrappers redraw the window at most every REDRAW seconds. A loader
+counts the work with the weights of Renderbricks Dev's own bar (mecabricks advanced/progress.py). The panel draws
+the bar with the stage where the button is (camera_ui.draw_import); as the import blocks, the wrappers redraw the
+window at most every REDRAW seconds. On Windows they also take the operating system's messages from the queue:
+without it a click into the blocked window made Windows grey it out as not responding (maintainer 28.11.2026: „das
+sollte nicht passieren, wenn man währenddessen auf Blender klickt“) - clicks and keys that come during the import are
+dropped, so Blender does not act on them after it. A loader
 without those methods (another version of his add-on, or Renderbricks Dev with its own bar) is left alone: the import
 runs as before, without the bar. A failure inside a wrapper never stops the import.
 
+    active()   an import with the bar runs
+    draw(row)  the bar into a row of the panel
     wrap()     wrap the loaders of every Nicolas package loaded now; the number of packages wrapped
     unwrap()   the original methods back
     STATE      the bar of the import that runs (tests read it)"""
@@ -31,14 +38,61 @@ def _count(content):
             'shell': sum(len(v) for v in content.get('geometries', {}).values())}
 
 
-def _draw(self, context):
-    row = self.layout.row(align=True)
-    row.label(text="Mecabricks import", icon='IMPORT')
-    row.progress(factor=min(STATE['done'] / STATE['total'], 0.99), type='BAR', text=STATE['stage'])
+def active():
+    return bool(STATE['active'])
+
+
+def draw(row):
+    """The bar in the row of the button Import from Mecabricks."""
+    row.progress(factor=min(STATE['done'] / STATE['total'], 0.99), type='BAR',
+                 text=f"Importing  {STATE['stage']}" if STATE['stage'] else "Importing")
+
+
+_WM = {"mouse": (0x0200, 0x020E), "keys": (0x0100, 0x0109), "nc_mouse": (0x00A0, 0x00AD)}   # winuser.h ranges
+
+
+def _pump():
+    """Windows: the input messages of the blocked import dropped, the queue looked at (PeekMessage marks the window
+    responsive). Nothing elsewhere."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    msg = wintypes.MSG()
+    for first, last in _WM.values():
+        while user32.PeekMessageW(ctypes.byref(msg), None, first, last, 1):      # PM_REMOVE
+            STATE['dropped'] = STATE.get('dropped', 0) + 1
+    # the rest handed to Blender's own window procedure (GHOST queues them as events for after the import): Windows
+    # counts a window as responding only while its thread takes messages, a look (PM_NOREMOVE) was not enough
+    for _ in range(64):
+        if not user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):              # PM_REMOVE
+            break
+        user32.TranslateMessage(ctypes.byref(msg))
+        user32.DispatchMessageW(ctypes.byref(msg))
+    STATE['pumped'] = time.perf_counter()
+
+
+def _no_ghost():
+    """Windows: the blocked window is not replaced by its greyed "not responding" copy (DisableProcessWindowsGhosting:
+    a look at the queue did not keep Windows 11 from flagging a long import as hung - measured 28.11.2026); Blender goes
+    on drawing it, the bar stays visible. Once per session, for this process."""
+    if sys.platform == "win32" and not STATE.get('no_ghost'):
+        import ctypes
+        ctypes.windll.user32.DisableProcessWindowsGhosting()
+        STATE['no_ghost'] = True
+
+
+def _redraw_panels():
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
 
 
 def _show(force=False):
-    """The status bar text; the window redrawn when REDRAW seconds have passed (the import blocks the event loop)."""
+    """The window redrawn - the panel with the bar - when REDRAW seconds have passed (the import blocks the event
+    loop)."""
     if bpy.app.background:
         return
     now = time.perf_counter()
@@ -46,9 +100,8 @@ def _show(force=False):
         return
     STATE['stamp'] = now
     try:
-        workspace = bpy.context.workspace
-        if workspace is not None:
-            workspace.status_text_set(_draw)
+        _pump()
+        _redraw_panels()
         bpy.ops.wm.redraw_timer(type='DRAW_WIN_SWAP', iterations=1)
         STATE['redraws'] += 1
     except Exception:  # noqa: BLE001 the bar must never stop the import
@@ -57,9 +110,11 @@ def _show(force=False):
 
 def _start(content):
     counts = _count(content)
-    STATE.update(active=True, counts=counts, seen=dict.fromkeys(counts, 0), stamp=0.0, redraws=0,
+    STATE.update(active=True, counts=counts, seen=dict.fromkeys(counts, 0), stamp=0.0, redraws=0, dropped=0,
                  total=sum(COST[k] * n for k, n in counts.items()) or 1.0,
                  done=COST['shell'] * counts['shell'], stage="Shells")
+    if not bpy.app.background:
+        _no_ghost()
     _show(force=True)
 
 
@@ -78,9 +133,8 @@ def finish():
     if bpy.app.background:
         return
     try:
-        workspace = bpy.context.workspace
-        if workspace is not None:
-            workspace.status_text_set(None)
+        _pump()
+        _redraw_panels()                        # the button is back
     except Exception:  # noqa: BLE001 nothing to clean
         pass
 
@@ -107,6 +161,26 @@ def _wrap_item(original, kind, label):
         return result
     load.rb_load_bar = original
     return load
+
+
+def _wrap_pump(original):
+    """A stage without items (nodes, details, shells, textures): Windows' queue looked at before and after it."""
+    def stage(self, *args, **kwargs):
+        try:
+            if not bpy.app.background:
+                _pump()
+        except Exception:  # noqa: BLE001 never stop the import
+            pass
+        try:
+            return original(self, *args, **kwargs)
+        finally:
+            try:
+                if not bpy.app.background:
+                    _pump()
+            except Exception:  # noqa: BLE001 never stop the import
+                pass
+    stage.rb_load_bar = original
+    return stage
 
 
 def _wrap_scene_load(original):
@@ -146,9 +220,11 @@ def wrap():
         if hasattr(scene.read_file, 'rb_load_bar'):
             wrapped += 1
             continue
-        for cls, name, make in ((scene, 'read_file', _wrap_read), (scene, 'load', _wrap_scene_load),
+        stages = [(scene, n, _wrap_pump) for n in ('load_nodes', 'load_details', 'load_shells', 'load_textures',
+                                                   'make_empty') if callable(getattr(scene, n, None))]
+        for cls, name, make in stages + [(scene, 'read_file', _wrap_read), (scene, 'load', _wrap_scene_load),
                                 (config, 'load', lambda f: _wrap_item(f, 'configuration', "Configurations")),
-                                (part, 'load', lambda f: _wrap_item(f, 'part', "Parts"))):
+                                (part, 'load', lambda f: _wrap_item(f, 'part', "Parts"))]:
             original = getattr(cls, name)
             _ORIGINALS.append((cls, name, original))
             setattr(cls, name, make(original))
