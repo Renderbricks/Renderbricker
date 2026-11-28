@@ -56,7 +56,7 @@ def _panel_field(scene, value):
         return
     dev = getattr(sys.modules.get("mecabricks advanced.scene_setup"), "REAL_SIZE", None)
     shown = value / dev if dev else value
-    if abs(panel.material_scale - shown) > shown * 1e-9:
+    if abs(panel.material_scale - shown) > shown * 1e-6:                # float32
         panel["material_scale"] = shown
 
 

@@ -19,6 +19,14 @@ which­ever way the model is imported: this button, *File > Import* or the impor
 While the import runs, the status bar at the bottom of the window shows how far it is – *Con­fig­u­ra­tions n /
 total*, then *Parts n / total* – with a bar; it goes when the model is there. The import cannot be stopped there.
 
+**Real Dimen­sions** (on), directly under the button, is the size of the Mecabricks models in this file. On: the
+size of the real LEGO parts – a 2 x 4 brick is 32 mm long. Off: the size Mecabricks imports them in, a thou­sand
+times larger – the same brick is 32 m long. Switch­ing changes every Mecabricks model of the file with its
+mate­ri­als, the Ren­der­bricks camera and the view; a model imported later is brought to the same size, which­ever way
+it is imported, so a file never holds two sizes. Rounded edges, sub­sur­face scat­ter­ing and print relief look the
+same at both sizes. Your own lights, cameras and objects stay as they are. A file opened shows the size its
+models have.
+
 Below the button the panel names the importer that is enabled – Mecabricks Advanced, Mecabricks Lite or
 Ren­der­bricks – with its version; the log file names it too. If two importers are enabled at the same
 time, the line turns red and says which one imports.

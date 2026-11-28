@@ -112,13 +112,13 @@ def set_size(real):
     written = 0
     for material in mb_materials():
         for node in scale_nodes(material):
-            if abs(node.outputs[0].default_value - want) > want * 1e-9:
+            if abs(node.outputs[0].default_value - want) > want * 1e-6:      # float32
                 node.outputs[0].default_value = want
                 written += 1
     for top in found:                                  # Renderbricks Dev: one Scale group per import (scene_setup.py)
         tree = top.get("mb_scale") if hasattr(top, "get") else None
         node = tree.nodes.get("Scale") if isinstance(tree, bpy.types.NodeTree) else None
-        if node is not None and abs(node.outputs[0].default_value - want) > want * 1e-9:
+        if node is not None and abs(node.outputs[0].default_value - want) > want * 1e-6:
             node.outputs[0].default_value = want
             written += 1
     return {"factor": f if changed else 1.0, "changed": changed, "models": len(found),

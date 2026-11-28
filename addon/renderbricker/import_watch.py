@@ -108,7 +108,15 @@ def _settle():
         return SETTLE
     _PENDING[0] = None
     names = new_materials(scene)                 # before check() takes the new snapshot
+    new = arrived(scene)
     added = check(scene)
+    if new or names:
+        # the size first (Real Dimensions): a network built afterwards reads the Scale node at the file's size
+        from . import scale_ui
+        try:
+            scale_ui.after_import(scene)
+        except Exception as exc:  # noqa: BLE001 the watch must never break the session
+            print(f"Renderbricker: the import not brought to the file's size - {type(exc).__name__}: {exc}")
     if names:
         from . import materials_ui
         try:
@@ -144,8 +152,9 @@ def on_load(*_args):
 
 
 def forget():
-    from . import materials_ui
+    from . import materials_ui, scale_ui
     materials_ui.forget()
+    scale_ui.forget()
     if bpy.app.timers.is_registered(_settle):
         bpy.app.timers.unregister(_settle)
     _KNOWN.clear()
