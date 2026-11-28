@@ -16,7 +16,7 @@ Part of Physicalbricks (see __init__.py)."""
 import re
 from dataclasses import dataclass, field
 
-from .constants import NET
+from .constants import MB_NAME, NET
 
 DEV_NAME = re.compile(r'^mb:(\d+(?:,\d+)*)(?::|$)')       # Renderbricks Dev: mb:<id,id...>:<names>...
 # Nicolas' Lite and Advanced: mb:<scope>:<part>:<id,id...> (PartLoader.get_material_name; scope 'o', 'c' ...)
@@ -79,6 +79,11 @@ def base_material_nodes(tree):
     return sorted(nodes, key=lambda n: int(n.label.split('#')[1]))
 
 
+def mb_name(material):
+    """The Mecabricks name of a material: the one it stored when it went Physical (constants.MB_NAME), else its name."""
+    return material.get(MB_NAME) or material.name
+
+
 def colour_ids_from_name(name):
     """The colour ids in a material name, in base order: Renderbricks Dev's mb:<id,id...>:... or Nicolas'
     mb:<scope>:<part>:<id,id...> (Lite and Advanced), a Blender suffix .NNN dropped; None for any other name - a
@@ -99,7 +104,7 @@ def colour_id_of(node, material):
     (the library holds no Mecabricks colour table; plan 2026-11-08, part 1, task 2)."""
     if 'mb_colour_id' in node:
         return int(node['mb_colour_id'])
-    ids = colour_ids_from_name(material.name)
+    ids = colour_ids_from_name(mb_name(material))
     if not ids:
         return None
     number = re.search(r'#(\d+)$', node.label)
@@ -128,7 +133,7 @@ def read_dev(material):
     bases = base_material_nodes(tree)
     if None in (mix, eevee, scale, normal, out_c, out_e) or not bases:
         return None
-    if not (any('mb_colour_id' in b for b in bases) or DEV_NAME.match(material.name)):
+    if not (any('mb_colour_id' in b for b in bases) or DEV_NAME.match(mb_name(material))):
         return None
     return Reading(case='dev', bases=bases, colour_ids=[colour_id_of(b, material) for b in bases],
                    scale=scale, normal=normal, height=normal.outputs.get('Height'), mix=mix,
@@ -155,7 +160,7 @@ def read_advanced(material):
     """Nicolas' Mecabricks Advanced as shipped: both outputs, his Eevee Shader and Customize, no mb_colour_id, and his
     name mb:<scope>:<part>:<ids> (a Dev file is read by read_dev first)."""
     tree = material.node_tree
-    if tree is None or not NICOLAS_NAME.match(SUFFIX.sub('', material.name)):
+    if tree is None or not NICOLAS_NAME.match(SUFFIX.sub('', mb_name(material))):
         return None
     mix, eevee, customize = find(tree, 'Mix Shader'), find(tree, 'Eevee Shader'), find(tree, 'Customize')
     scale, normal = find(tree, 'Scale'), find(tree, 'Normal')
@@ -178,7 +183,7 @@ def read_lite(material):
     Normal group has no Height; its seams and moulding marks are roughness layers inside it (MaterialBuilder.
     assemble_normals), read with the normal - Lite has no normal-map textures."""
     tree = material.node_tree
-    if tree is None or not NICOLAS_NAME.match(SUFFIX.sub('', material.name)):
+    if tree is None or not NICOLAS_NAME.match(SUFFIX.sub('', mb_name(material))):
         return None
     if find(tree, 'Eevee Shader') is not None or find(tree, 'Customize') is not None:
         return None

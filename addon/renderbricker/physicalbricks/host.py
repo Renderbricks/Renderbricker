@@ -30,6 +30,7 @@ nothing of the add-on itself.
 Several loaded copies: registry.py gives the acting copy's hooks the merged hooks of every host, and every other copy
 its own snapshot - so the module's attributes are read at call time (host.settings_of(...)), never bound by import."""
 from . import node_size
+from .readers import mb_name
 
 
 def _settings_of(scene):
@@ -38,7 +39,7 @@ def _settings_of(scene):
 
 def _parts_of(scene):
     return [ob for ob in scene.objects if ob.type == 'MESH'
-            and any(s.material is not None and s.material.name.startswith('mb:') for s in ob.material_slots)]
+            and any(s.material is not None and mb_name(s.material).startswith('mb:') for s in ob.material_slots)]
 
 
 settings_of = _settings_of

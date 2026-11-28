@@ -43,7 +43,8 @@ is; the panel then says *N edited mate­ri­als left as they are*. A mate­rial 
 too, and the switch goes on with the others.
 
 Phys­i­cal­bricks mate­ri­als have their own names: switch­ing to Phys­i­cal­bricks names every mate­rial
-PB_*colour*_*part*, for example PB_Transparent_Blue_3001; switch­ing back to Mecabricks gives each its Mecabricks
+PB_*colour number*_*colour*_*part*, the LEGO colour number first with four digits, for example
+PB_0043_Transparent_Blue_3001; switch­ing back to Mecabricks gives each its Mecabricks
 name again. A name you give a Phys­i­cal­bricks mate­rial your­self stays until you switch back to Mecabricks. A model
 imported into a file that is in Phys­i­cal­bricks is brought in line by itself: mate­ri­als the file already has are
 reused, new ones are switched and named, with the bar.

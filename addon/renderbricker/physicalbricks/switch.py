@@ -7,14 +7,16 @@ Part of Physicalbricks (see __init__.py)."""
 import bpy
 
 from . import host
-from .constants import AVAILABLE, BOUNCES, BOUNCES_BEFORE, CLAMP_BEFORE, NET
+from .constants import AVAILABLE, BOUNCES, BOUNCES_BEFORE, CLAMP_BEFORE, MB_NAME, NET
 from .groups import groups_current, load_groups, rename_old_prefix
 from .layout import NOTE, current
+from .names import duplicates, merge_duplicates, name_physical, restore_name
 from .network import build_network, remove_network, revert_v1
-from .readers import read
+from .readers import mb_name, read
 from .scene import apply_cycles_bounces, forget_eevee_raytracing, set_subsurface_method
 from .surface import (
     apply_surface,
+    built_with_surface,
     set_built_with_surface,
     surface_active,
     yellowing_default,
@@ -25,9 +27,18 @@ from .surface import (
 def understood(material):
     """A Mecabricks material one of the readers knows (readers.read; the trees of Renderbricks Dev, and with plan
     part 3 those of Nicolas' Advanced and Lite)."""
-    if material.node_tree is None or not material.name.startswith('mb:'):
+    if material.node_tree is None or not mb_name(material).startswith('mb:'):
         return False
     return read(material) is not None
+
+
+
+def switchable(material):
+    """A Mecabricks material the switch takes: mb_name starts with 'mb:', is not 'mb:nodes', does not start with
+    'mb:dust', and the material has a tree."""
+    name = mb_name(material)
+    return (name.startswith('mb:') and name != 'mb:nodes' and not name.startswith('mb:dust')
+            and material.node_tree is not None)
 
 
 def has_import():
@@ -36,14 +47,14 @@ def has_import():
 
 
 def _holds_network(material):
-    return (material.name.startswith('mb:') and material.node_tree is not None
+    return (mb_name(material).startswith('mb:') and material.node_tree is not None
             and any(n.get(NET) for n in material.node_tree.nodes))
 
 
 def current_mode():
-    """'PHYSICAL' when a material named mb:... holds a node marked NET, else 'MECABRICKS': the file decides, not a
-    setting. Stops at the first hit and calls no reader; in mode Mecabricks it looks at every node of every such
-    material - for the work on load and for tests, not for a panel's draw()."""
+    """'PHYSICAL' when a material whose mb_name is mb:... holds a node marked NET, else 'MECABRICKS': the file
+    decides, not a setting. Stops at the first hit and calls no reader; in mode Mecabricks it looks at every node of
+    every such material - for the work on load and for tests, not for a panel's draw()."""
     return 'PHYSICAL' if any(_holds_network(m) for m in bpy.data.materials) else 'MECABRICKS'
 
 
@@ -183,6 +194,29 @@ def _switch_to_rest(steps, mode):
     return sum(1 for m in bpy.data.materials if _holds_network(m)), scene.get('rb_phys_skipped', 0)
 
 
+def _switch_one(material, physical, with_surface):
+    """One material to Physical or back: 'built' (network built and PB-named), 'skipped' (Physical, no network - it
+    keeps or gets back its Mecabricks name) or None (the way back: the network removed, the Mecabricks name back).
+    A material whose switch raises is cleaned back to its Mecabricks nodes and name and counts as skipped."""
+    try:
+        revert_v1(material.node_tree)
+        remove_network(material)
+        # the hosts' own nodes go in before the layout, which places them in their steps too (layout.py)
+        if physical and build_network(material, with_surface=with_surface, after=host.AFTER_NETWORK):
+            name_physical(material)
+            return 'built'
+        restore_name(material)                     # a material without a network is a Mecabricks material again
+        return 'skipped' if physical else None
+    except Exception as exc:  # noqa: BLE001 one material must not leave the file half switched (26.11.2026)
+        print(f"Physicalbricks: {material.name} not switched - {type(exc).__name__}: {exc}")
+        try:
+            remove_network(material)               # back to its Mecabricks nodes
+            restore_name(material)
+        except Exception as exc2:  # noqa: BLE001 reported, the other materials go on
+            print(f"Physicalbricks: {material.name} could not be cleaned - {type(exc2).__name__}: {exc2}")
+        return 'skipped' if physical else None
+
+
 def set_material_system_steps(mode, surface=None, settings=None):
     """set_material_system as a generator: yields (0, total) once the groups are loaded, then (done, total) after each
     material; returns (built, skipped). Without an import, or when the groups cannot be loaded, it returns (0, 0)
@@ -203,33 +237,21 @@ def set_material_system_steps(mode, surface=None, settings=None):
     set_built_with_surface(with_surface)
     built = skipped = 0
     surfaced = False
+    # an importer's duplicates of PB materials first, in both directions: the way back never meets a holder of the
+    # name it restores (names.py)
+    merge_duplicates()
     # the materials of the start, taken before the loop: a host hook that adds a material changes no iteration
-    materials = [m for m in bpy.data.materials
-                 if m.name.startswith('mb:') and m.name != 'mb:nodes' and m.node_tree is not None
-                 and not m.name.startswith('mb:dust')]
+    materials = [m for m in bpy.data.materials if switchable(m)]
     total = len(materials)
     yield 0, total
     for done, material in enumerate(materials, 1):
-        try:
-            revert_v1(material.node_tree)
-            remove_network(material)
-            # the hosts' own nodes go in before the layout, which places them in their steps too (layout.py)
-            if not physical:
-                pass
-            elif build_network(material, with_surface=with_surface, after=host.AFTER_NETWORK):
-                built += 1
-                surfaced = surfaced or (with_surface and any(n.label == 'Physical Surface'
-                                                             for n in material.node_tree.nodes))
-            else:
-                skipped += 1
-        except Exception as exc:  # noqa: BLE001 one material must not leave the file half switched (26.11.2026)
-            print(f"Physicalbricks: {material.name} not switched - {type(exc).__name__}: {exc}")
-            try:
-                remove_network(material)               # back to its Mecabricks nodes
-            except Exception as exc2:  # noqa: BLE001 reported, the other materials go on
-                print(f"Physicalbricks: {material.name} could not be cleaned - {type(exc2).__name__}: {exc2}")
-            if physical:
-                skipped += 1
+        state = _switch_one(material, physical, with_surface)
+        if state == 'built':
+            built += 1
+            surfaced = surfaced or (with_surface and any(n.label == 'Physical Surface'
+                                                         for n in material.node_tree.nodes))
+        elif state == 'skipped':
+            skipped += 1
         yield done, total
     # the step frames' notes are texts with a fake user (text.cc:289-292): those no frame uses any more go
     for text in [t for t in bpy.data.texts if t.name.startswith(NOTE) and t.users == int(t.use_fake_user)]:
@@ -246,6 +268,63 @@ def set_material_system_steps(mode, surface=None, settings=None):
     apply_cycles_bounces(physical)
     return built, skipped
 
+def _new_material(material):
+    """Switchable, without a network and without a stored name: a material an import brought."""
+    return (switchable(material) and not material.get(MB_NAME)
+            and not any(n.get(NET) for n in material.node_tree.nodes))
+
+
+def reconcilable(names=None):
+    """In mode Physical: the names among the candidates (None: every material) that a reconciliation would touch -
+    duplicates of PB materials and new Mecabricks materials. [] in mode Mecabricks or below Blender 5.0."""
+    if not AVAILABLE or current_mode() != 'PHYSICAL':
+        return []
+    twins = {m.name for m, _target in duplicates(names)}
+    pool = bpy.data.materials if names is None else [bpy.data.materials.get(n) for n in names]
+    return [m.name for m in pool if m is not None and (m.name in twins or _new_material(m))]
+
+
+def reconcile_steps(names=None):
+    """A model imported into a file in Physical brought in line, as a generator of (done, total) -> (built, skipped,
+    merged): duplicates merged, networks of an older library named, then only the new materials among `names` (None:
+    every material) switched and named. Mode Mecabricks, no groups or below 5.0: (0, 0, 0) without a yield. The
+    Cycles settings are not touched - the file is in Physical already."""
+    if not AVAILABLE or current_mode() != 'PHYSICAL' or not load_groups():
+        return 0, 0, 0
+    merged = merge_duplicates(names)
+    for material in list(bpy.data.materials):          # an older library's file: named, nothing rebuilt; a list:
+                                                       # a rename re-sorts bpy.data.materials (lib_id.cc:1888)
+        if (not material.get(MB_NAME) and switchable(material)
+                and any(n.get(NET) for n in material.node_tree.nodes)):
+            name_physical(material)
+    pool = bpy.data.materials if names is None else [bpy.data.materials.get(n) for n in names]
+    new = [m for m in pool if m is not None and _new_material(m)]
+    with_surface = built_with_surface()
+    built = skipped = 0
+    yield 0, len(new)
+    for done, material in enumerate(new, 1):
+        state = _switch_one(material, True, with_surface)
+        built += state == 'built'
+        skipped += state == 'skipped'
+        yield done, len(new)
+    if built:
+        apply_surface(host.settings_of(bpy.context.scene))
+        yellowing_viewport()
+    scene = bpy.context.scene
+    scene['rb_phys_skipped'] = scene.get('rb_phys_skipped', 0) + skipped
+    return built, skipped, merged
+
+
+def reconcile(names=None):
+    """reconcile_steps drained -> (built, skipped, merged)."""
+    gen = reconcile_steps(names)
+    while True:
+        try:
+            next(gen)
+        except StopIteration as stop:
+            return stop.value if stop.value is not None else (0, 0, 0)
+
+
 def _older_models(scene, state):
     """Whether the scene already holds a model of an earlier import (a mesh outside this import's collection with an
     mb: material) - an older file, in Mecabricks mode unless someone switched it. The import's objects are taken
@@ -256,7 +335,7 @@ def _older_models(scene, state):
     for obj in scene.objects:
         if obj.type != 'MESH' or obj in ours:
             continue
-        if any(s.material and s.material.name.startswith('mb:') for s in obj.material_slots):
+        if any(s.material and mb_name(s.material).startswith('mb:') for s in obj.material_slots):
             return True
     return False
 

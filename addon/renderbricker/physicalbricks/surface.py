@@ -6,6 +6,7 @@ Part of Physicalbricks (see __init__.py)."""
 import bpy
 
 from . import host
+from .readers import mb_name
 
 SETTINGS_GROUP = 'rb_phys_surface_settings'
 
@@ -145,7 +146,7 @@ def yellowing_default(scene, state=None, *, nicolas=False):
     if settings is None or scene.get(YELLOWING_SET):
         return
     for material in bpy.data.materials:
-        for colour_id in _colour_ids(material.name, nicolas):
+        for colour_id in _colour_ids(mb_name(material), nicolas):
             record = records.of(material, colour_id)
             if record and 'yellowing' in record:
                 scene[YELLOWING_SET] = True

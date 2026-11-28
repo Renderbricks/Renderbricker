@@ -67,7 +67,7 @@ import sys
 
 import bpy
 
-from . import host, settings
+from . import customize, host, settings
 from . import switch as switching
 
 PROTOCOL = 1
@@ -205,6 +205,7 @@ def register(name):
     _on_load.rb_phys_entry = {'name': name, 'version': (_numbers(package.VERSION), package.REVISION),
                               'package': package, 'hooks': host.snapshot(), 'protocol': PROTOCOL, 'pointer': False}
     bpy.app.handlers.load_post.append(_on_load)
+    customize.install(lambda: acting() is _package())   # Advanced's Customize into PB-named materials (names.py)
     elect()
 
 
@@ -214,6 +215,7 @@ def unregister():
     elect."""
     while _on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_on_load)
+    customize.remove()
     entry = getattr(_on_load, 'rb_phys_entry', None)
     if entry is not None:
         if entry.get('pointer'):
@@ -245,6 +247,16 @@ def switch_steps(mode):
         return None
     steps = getattr(package.switch, 'switch_to_steps', None)
     return None if steps is None else steps(mode)
+
+
+def reconcile_steps(names=None):
+    """switch.reconcile_steps(names) through the acting copy: a generator of (done, total) -> (built, skipped, merged)
+    for a model imported into a file in Physical - or None as switch_steps returns None (optional, probed by a host)."""
+    package = acting()
+    if _deferred(package):
+        return None
+    steps = getattr(package.switch, 'reconcile_steps', None)
+    return None if steps is None else steps(names)
 
 
 def settings_of(scene):

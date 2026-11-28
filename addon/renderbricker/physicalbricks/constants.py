@@ -182,6 +182,7 @@ REFRACTION = 'rb_phys_refraction'   # on a glass material in Physical: its raytr
 
 RT_BEFORE = 'rb_phys_raytracing_before'   # on the scene until 2.1.17.64: its Eevee raytracing before; dropped on load
 
+MB_NAME = 'rb_phys_mb_name'       # on a material in Physical: its Mecabricks name (file format; readers.mb_name)
 VIEWPORT = 'rb_phys_viewport'      # on a material in Physical: its viewport (Solid) colour before (restored)
 
 BOUNCES_BEFORE = 'rb_phys_bounces_before'   # on the scene in Physical: its Cycles bounce limits before (restored)

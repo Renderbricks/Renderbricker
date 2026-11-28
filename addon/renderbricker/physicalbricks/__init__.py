@@ -25,6 +25,8 @@ and the two output links restored, so the Mecabricks tree is bit-identical. Blen
                   title in capitals, then its note), on Blender's grid of 20
     scene.py      scene settings that follow the material system (subsurface, Cycles bounces)
     switch.py     switching every material of the file; the import and file-open hooks
+    names.py      the PB_<colour>_<part> names in Physicalbricks, the Mecabricks name stored and given back
+    customize.py  Advanced's Customize and Scale values into the PB-named materials (Advanced finds mb: names)
     records.py    the colour records (data/materials.json)
     readers.py    what the network reads from a Mecabricks material's tree, one reader per importer (Dev, Lite,
                   Advanced)
