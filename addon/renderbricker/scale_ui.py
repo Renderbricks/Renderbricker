@@ -55,6 +55,14 @@ def _frame_views(root_names):
     parts = [o for r in roots if r is not None for o in [r] + list(r.children_recursive)]
     if not parts:
         return
+    view_layer = bpy.context.view_layer
+    for ob in view_layer.objects:                  # the arrival selected, as the importer leaves it
+        ob.select_set(False)
+    for ob in parts:
+        if ob.name in view_layer.objects:
+            ob.select_set(True)
+    if roots[0] is not None and roots[0].name in view_layer.objects:
+        view_layer.objects.active = roots[0]
     for window in bpy.context.window_manager.windows:
         for area in window.screen.areas:
             if area.type != 'VIEW_3D':
@@ -63,11 +71,10 @@ def _frame_views(root_names):
             if region is None:
                 continue
             try:
-                with bpy.context.temp_override(window=window, area=area, region=region,
-                                               selected_objects=parts, selected_editable_objects=parts):
+                with bpy.context.temp_override(window=window, area=area, region=region):
                     bpy.ops.view3d.view_selected(use_all_regions=False)
-            except (RuntimeError, TypeError):
-                pass
+            except (RuntimeError, TypeError) as exc:
+                print(f"Renderbricker: the view not framed on the arrival - {type(exc).__name__}: {exc}")
 
 
 def _dev_real_size(panel):
