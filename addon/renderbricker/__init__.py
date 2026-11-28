@@ -32,11 +32,11 @@ if "props" in locals():
     # only the modules the old version bound: installing over an older version reloads this file in its namespace,
     # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
     for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",
-               "widgets", "convert", "operators", "guide", "materials_ui", "panels", "edit"):
+               "widgets", "convert", "operators", "guide", "materials_ui", "panels", "edit", "load_bar"):
         if _n in globals():
             importlib.reload(globals()[_n])
 from . import (collection_list, common, hyphens, import_watch, importer, props, render, camera_ui, logfile, widgets, convert,
-               operators, guide, materials_ui, panels, edit)
+               operators, guide, materials_ui, panels, edit, load_bar)
 from . import physicalbricks        # the vendored library (UPDATES #59): not in the reload list, not in OWNER
 
 # the package reads and writes like one module: renderbricker.NAME finds NAME in the module that holds it,
@@ -96,6 +96,23 @@ classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Setti
            camera_ui.MECSUB_OT_transparent, camera_ui.MECSUB_OT_sun_step, camera_ui.MECSUB_OT_sun_reset,
            camera_ui.MECSUB_OT_import_mecabricks, camera_ui.MECSUB_OT_sun_picture,
            camera_ui.MECSUB_OT_render_engine)
+
+
+def _wrap_loaders():
+    """Timer: the load bar around Nicolas' loaders (load_bar.py) once his add-on is loaded - it may register after
+    this one; tries again every 2 s for a minute."""
+    _WRAP_TRIES[0] += 1
+    if load_bar.wrap() or _WRAP_TRIES[0] >= 30:
+        return None
+    return 2.0
+
+
+_WRAP_TRIES = [0]
+
+
+@persistent
+def _wrap_on_load(*_args):
+    load_bar.wrap()
 
 
 @persistent
@@ -160,7 +177,8 @@ HANDLERS = ((bpy.app.handlers.depsgraph_update_post, _engine_watch),
             (bpy.app.handlers.save_post, edit._cache_on_save),
             (bpy.app.handlers.save_post, operators.cache_after_save),             # ask about the cache (#41)
             (bpy.app.handlers.depsgraph_update_post, import_watch.on_depsgraph),  # an imported model goes into
-            (bpy.app.handlers.load_post, import_watch.on_load))                   # the collection list (#41)
+            (bpy.app.handlers.load_post, import_watch.on_load),                   # the collection list (#41)
+            (bpy.app.handlers.load_post, _wrap_on_load))                          # the import's load bar
 
 
 def register():
@@ -181,6 +199,8 @@ def register():
         if fn not in lst:
             lst.append(fn)
     bpy.app.timers.register(_unlock, first_interval=0.1)     # after (re)installing in a stuck session
+    _WRAP_TRIES[0] = 0
+    bpy.app.timers.register(_wrap_loaders, first_interval=1.0)   # the import's load bar (load_bar.py)
     bpy.types.TOPBAR_MT_render.prepend(render._render_menu)
     kc = bpy.context.window_manager.keyconfigs.addon
     if kc:                                   # F12 / Ctrl+F12 switch the level in the main thread (run 72)
@@ -200,7 +220,10 @@ def register():
 def unregister():
     materials_ui.end_run()                   # a switch in progress: its guards go, its generator closes
     physicalbricks.registry.unregister()     # first: the other copies elect again
-    import bpy.utils.previews
+    import bpy.utils.previews                # (binds bpy locally for the whole function - nothing above uses bpy)
+    if bpy.app.timers.is_registered(_wrap_loaders):
+        bpy.app.timers.unregister(_wrap_loaders)
+    load_bar.unwrap()                        # Nicolas' loaders as they were
     for pc in panels._icons.values():
         bpy.utils.previews.remove(pc)
     panels._icons.clear()
