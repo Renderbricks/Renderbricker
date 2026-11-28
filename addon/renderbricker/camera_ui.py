@@ -103,6 +103,8 @@ class MECSUB_OT_render_camera(bpy.types.Operator):
 
 CLIP_START = 0.001        # 1 mm of the model at real size (a stud is 1.6 mm): not cut when zooming in (UPDATES #19)
 CLIP_RANGE = 1e6          # clip end / clip start beyond this: the depth buffer too coarse, z-fighting speckles
+CLIP_FAR = 1e5            # clip end in clip starts: 100 m of the model - pulling the view back cuts nothing (maintainer
+                          # 28.11.2026: „Far Clipping war noch zu kurz“; Blender's 1000 is 1 m of a model at scale 1)
 CLIP_KEY = "rb_clip_prev"
 
 
@@ -116,8 +118,8 @@ def clip_target(scene):
 
 def viewport_clip(context, on, keep=True):
     """3D views of all screens: Clip Start down to 1 mm of the model (on) - and up to it where an earlier version left
-    it too small for the depth buffer -, the values from before back (off). keep=False (Apply) sets it without
-    remembering."""
+    it too small for the depth buffer -, Clip End up to 100 m of the model (CLIP_FAR), the values from before back
+    (off). keep=False (Apply) sets it without remembering."""
     import json
     sc = context.scene
     if on:
@@ -127,18 +129,22 @@ def viewport_clip(context, on, keep=True):
             for i, a in enumerate(scr.areas):
                 if a.type == 'VIEW_3D':
                     sp = a.spaces.active
+                    far = CLIP_FAR * target
                     coarse = sp.clip_start < target and sp.clip_end / max(sp.clip_start, 1e-12) > CLIP_RANGE
-                    if sp.clip_start > target or coarse:
-                        prev.append([scr.name, i, sp.clip_start])
+                    if sp.clip_start > target or coarse or sp.clip_end < far:
+                        prev.append([scr.name, i, sp.clip_start, sp.clip_end])
                         sp.clip_start = target
+                        sp.clip_end = min(max(sp.clip_end, far), CLIP_RANGE * target)
         if keep and prev and CLIP_KEY not in sc:
             sc[CLIP_KEY] = json.dumps(prev)
     else:
         prev = json.loads(sc.get(CLIP_KEY, "[]"))
-        for name, i, v in prev:
+        for name, i, v, *end in prev:                 # files of 1.4.0 before 28.11.2026: no clip end stored
             scr = bpy.data.screens.get(name)
             if scr and i < len(scr.areas) and scr.areas[i].type == 'VIEW_3D':
                 scr.areas[i].spaces.active.clip_start = v
+                if end:
+                    scr.areas[i].spaces.active.clip_end = end[0]
         sc.pop(CLIP_KEY, None)
 
 
