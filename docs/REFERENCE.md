@@ -20,6 +20,8 @@ While the import runs, a bar in place of the button shows how far it is – *Imp
 total*, then *Import­ing Parts n / total*; the button comes back when the model is there. Clicks into Blender
 during the import are ignored. The import cannot be stopped there.
 
+![During the import: the load bar in place of Import from Mecabricks (1), Real Dimensions directly below (2)](images/tutorial/T02c_import_bar.webp)
+
 **Real Dimen­sions** (on), directly under the button, is the size of the Mecabricks models in this file. On: the
 size of the real LEGO parts – a 2 x 4 brick is 32 mm long. Off: the size Mecabricks imports them in, a thou­sand
 times larger – the same brick is 32 m long. Switch­ing changes every Mecabricks model of the file with its
@@ -34,7 +36,7 @@ time, the line turns red and says which one imports.
 
 ## Materials: Mecabricks or Physicalbricks
 
-![Materials: Mecabricks | Physicalbricks (1); in Physicalbricks Glow in the dark with its Strength (2), Yellowing (3), SSS Factor (4), SSS (mm) (5) and the distances of the material groups (6)](images/tutorial/TM_materials_physicalbricks.webp)
+![Materials: Mecabricks | Physicalbricks (1); in Physicalbricks Dispersion (2), Glass: Volume | Surface (3), Glow in the dark with its Strength (4), Yellowing (5), SSS Factor (6), SSS (mm) (7) and the distances of the material groups (8)](images/tutorial/TM_materials_physicalbricks.webp)
 
 Below *Import from Mecabricks* stands **Mate­ri­als**, and below it, in a row of their own, two buttons that switch
 every Mecabricks mate­rial of the file: **Mecabricks** – the orig­i­nal Mecabricks mate­ri­als – and **Phys­i­cal­bricks** –
@@ -70,6 +72,12 @@ that holds Random Walk from another add-on is switched with Burley.
 
 In Phys­i­cal­bricks, below the two buttons:
 
+- **Dis­per­sion** (on) – glass splits light into its colours, the rainbow fringes of real glass. Off renders the glass
+  faster. Blender 5.3 or newer; greyed out before.
+- **Glass: Volume | Surface** (Volume) – how trans­par­ent parts get their colour in Cycles. Volume: from the thick­ness
+  of the part, as in real glass – thick places are darker. Surface: the colour sits on the surface and renders much
+  faster; thick places do not get darker, the faint haze of the glass is missing and flu­o­res­cent colours do not
+  glow.
 - **Glow in the dark** (on) – phos­pho­res­cent colours (Phos­pho­res­cent White, Phos­pho­res­cent Green, White Glow) shine
   with their after­glow: visible in dark scenes, a faint tint in daylight. Off: their plain day­light look.
   **Strength** (0.1) – bright­ness of the after­glow: 1 is the strength of the mate­rial record.

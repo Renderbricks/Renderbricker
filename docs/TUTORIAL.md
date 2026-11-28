@@ -101,6 +101,9 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
    bar in place of the button shows how far it is.
    **Real Dimen­sions** directly under the button (on) gives the model the size of the real LEGO
    parts – a 2 x 4 brick 32 mm long; leave it on. Every model imported later gets the same size.
+
+   ![During the import: the load bar in place of Import from Mecabricks (1), Real Dimensions directly below (2)](images/tutorial/T02c_import_bar.webp)
+
 3. Save the scene (*File → Save As*). Ren­der­bricker offers the name of the imported model; the cache
    file will carry the same name:
 
@@ -408,14 +411,16 @@ Mecabricks mate­ri­als and Phys­i­cal­bricks – phys­i­cally based LEGO 
 (Blender 5.0 or newer). Nothing switches by itself; Apply works in either mode, and a file saved in Phys­i­cal­bricks
 opens in Physicalbricks.
 
-![Materials: Mecabricks | Physicalbricks (1) with Glow in the dark (2), Yellowing (3), SSS Factor (4), SSS (mm) (5) and the distances of the material groups (6)](images/tutorial/TM_materials_physicalbricks.webp)
+![Materials: Mecabricks | Physicalbricks (1) with Dispersion (2), Glass: Volume | Surface (3), Glow in the dark (4), Yellowing (5), SSS Factor (6), SSS (mm) (7) and the distances of the material groups (8)](images/tutorial/TM_materials_physicalbricks.webp)
 
 1. **Mecabricks | Phys­i­cal­bricks** – the button of the current mode is pressed.
-2. **Glow in the dark** and its **Strength** – the after­glow of the phos­pho­res­cent colours.
-3. **Yel­low­ing** – how yellow uncoloured plastic has turned with age.
-4. **SSS Factor** – how far light travels inside the plastic, for every colour at once (1 to 2).
-5. **SSS (mm)** – the same as a dis­tance in mil­lime­tres: type one in, and the SSS Factor follows.
-6. Every group of colours with its dis­tance at the current factor – solid, rubber, glitter and speckle, Phos­pho­res­cent White, the neon colours.
+2. **Dis­per­sion** – glass splits light into its colours; off renders glass faster (Blender 5.3 or newer).
+3. **Glass: Volume | Surface** – the colour of trans­par­ent parts from their thick­ness, as in real glass, or on their surface: faster, but without the darker thick places.
+4. **Glow in the dark** and its **Strength** – the after­glow of the phos­pho­res­cent colours.
+5. **Yel­low­ing** – how yellow uncoloured plastic has turned with age.
+6. **SSS Factor** – how far light travels inside the plastic, for every colour at once (1 to 2).
+7. **SSS (mm)** – the same as a dis­tance in mil­lime­tres: type one in, and the SSS Factor follows.
+8. Every group of colours with its dis­tance at the current factor – solid, rubber, glitter and speckle, Phos­pho­res­cent White, the neon colours.
 
 The same model with Mecabricks mate­ri­als (left) and Phys­i­cal­bricks (right), whole and in detail:
 
