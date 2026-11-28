@@ -96,16 +96,18 @@ def _scaled(value, f, other, want):
 def set_size(real):
     """Every model whose size is not `real` scaled by the factor about the world origin; every Scale value node and
     Dev's Scale group set to target(real). Writes nothing where all agree. Returns {"factor", "changed", "models",
-    "all", "materials"}."""
+    "all", "materials", "roots" (the names of the models scaled)}."""
     if bpy.context.view_layer is not None:
         bpy.context.view_layer.update()
     want, other = target(real), target(not real)
     f = want / other
     found = roots()
     changed = 0
+    moved = []
     for top, parts in found.items():
         if is_real(unit(parts)) == real:
             continue
+        moved.append(top.name)
         top.location = top.location * f
         top.scale = [_scaled(v, f, other, want) for v in top.scale]
         changed += 1
@@ -122,4 +124,4 @@ def set_size(real):
             node.outputs[0].default_value = want
             written += 1
     return {"factor": f if changed else 1.0, "changed": changed, "models": len(found),
-            "all": bool(found) and changed == len(found), "materials": written}
+            "all": bool(found) and changed == len(found), "materials": written, "roots": moved}

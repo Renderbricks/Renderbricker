@@ -46,6 +46,30 @@ def _views_follow(factor):
                     r3d.view_distance = r3d.view_distance * factor
 
 
+def _frame_views(root_names):
+    """Every 3D view framed on the parts of the models just brought to the file's size (the importer framed them as
+    they came in, a thousand times larger or smaller). Nothing in the background."""
+    if bpy.app.background:
+        return
+    roots = [bpy.data.objects.get(n) for n in root_names]
+    parts = [o for r in roots if r is not None for o in [r] + list(r.children_recursive)]
+    if not parts:
+        return
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type != 'VIEW_3D':
+                continue
+            region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+            if region is None:
+                continue
+            try:
+                with bpy.context.temp_override(window=window, area=area, region=region,
+                                               selected_objects=parts, selected_editable_objects=parts):
+                    bpy.ops.view3d.view_selected(use_all_regions=False)
+            except (RuntimeError, TypeError):
+                pass
+
+
 def _panel_field(scene, value):
     """The importer's panel field material_scale shows the models' size - written as a value, never through its
     update (that would rescale the models again; set_size has set them and their Scale nodes). Nicolas' field holds
@@ -122,8 +146,8 @@ def after_import(scene):
             _panel_field(sc, core.scale.target(real))
         return 'none'
     _follow(bpy.context, res, real, camera=False)
-    if res["changed"] and res["factor"] != 1.0 and not res["all"]:
-        _views_follow(res["factor"])               # the importer framed the views on the model as it came in
+    if res["changed"] and not res["all"]:
+        _frame_views(res["roots"])                 # the view on the arrival at the file's size, as the importer framed it
     s.summary = (s.summary + " " if s.summary else "") + \
         f"Brought to the size of the file (Real Dimensions {'on' if real else 'off'})."
     if not bpy.app.background:
