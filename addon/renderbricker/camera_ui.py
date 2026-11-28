@@ -148,6 +148,20 @@ def viewport_clip(context, on, keep=True):
         sc.pop(CLIP_KEY, None)
 
 
+def clip_follow(scene, factor):
+    """The clip values stored for the way back (CLIP_KEY: start, and end where stored) times factor - Real
+    Dimensions changed the size of the models."""
+    import json
+    raw = scene.get(CLIP_KEY)
+    if not raw:
+        return
+    prev = json.loads(raw)
+    for entry in prev:
+        for i in range(2, len(entry)):
+            entry[i] = entry[i] * factor
+    scene[CLIP_KEY] = json.dumps(prev)
+
+
 class MECSUB_OT_frame_camera(bpy.types.Operator):
     bl_idname = "mecsub.frame_camera"
     bl_label = "Frame camera"
@@ -426,6 +440,8 @@ def draw_import(L, context, depress=False):
     row = L.row()
     row.scale_y = 1.3
     row.operator("mecsub.import_mecabricks", icon='IMPORT', depress=depress and ok)
+    from . import scale_ui
+    scale_ui.draw(L, context)                                # Real Dimensions directly under the button
     if not ok:
         col = L.column(align=True)
         col.scale_y = 0.8

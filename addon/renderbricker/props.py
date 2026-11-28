@@ -614,6 +614,12 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
         description="Write the results of Apply, Check and Convert headless into <scene>_Renderbricker.log "
                     "next to the scene (appended, with date, settings and the full problem list). "
                     "Needs a saved scene")
+    # Real Dimensions (scale_ui.py; maintainer 28.11.2026): the size of the file's Mecabricks models - no update
+    # callback, only the operator and the handlers act on it
+    real_dimensions: bpy.props.BoolProperty(
+        name="Real Dimensions", default=True,
+        description="On: Mecabricks models have the size of the real LEGO parts. Off: Mecabricks' size, a thousand "
+                    "times larger")
     summary: StringProperty(default="")
     problems: CollectionProperty(type=MECSUB_Problem)
     running: bpy.props.BoolProperty(default=False)

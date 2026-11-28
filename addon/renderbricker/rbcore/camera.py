@@ -756,11 +756,24 @@ def _scale_pivot(scene):
     return top.matrix_world.translation.copy() if top is not None and top.type != 'MESH' else None
 
 
-def follow_scale(scene, cam=None):
-    """Keep the render camera's picture when the parts' scale changed since it was framed. True if moved."""
+def follow_scale(scene, cam=None, pivot=None, factor=None):
+    """Keep the render camera's picture when the parts' scale changed since it was framed. True if moved.
+    factor given (Real Dimensions scaled every model about the world origin): the camera moves by it about `pivot`
+    (the world origin when None) and its stored unit follows, so the next depsgraph update finds nothing to do."""
     cam = cam or scene.camera
     if cam is None or cam.type != 'CAMERA' or not cam.name.startswith(CAMERA_NAME) or not render_camera_is_on(scene):
         return False
+    if factor is not None:
+        f = factor
+        old = cam.get(CAM_UNIT)
+        cam[CAM_UNIT] = (old * f) if old else world_unit(scene)
+        pivot = pivot if pivot is not None else Vector((0.0, 0.0, 0.0))
+        cam.location = pivot + (cam.location - pivot) * f
+        cam.data.clip_start = cam.data.clip_start * f
+        cam.data.clip_end = max(CLIP_END * min(f, 1.0), cam.data.clip_end * f)
+        if cam.data.type == 'ORTHO':
+            cam.data.ortho_scale = cam.data.ortho_scale * f
+        return True
     u = world_unit(scene)
     old = cam.get(CAM_UNIT)
     cam[CAM_UNIT] = u
