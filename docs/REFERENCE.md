@@ -32,8 +32,8 @@ rubber, pearl, metal, glitter, speckle, opal. The button of the current mode is 
 models imported with Mecabricks Lite or Advanced, in Cycles and EEVEE, and needs Blender 5.0 or newer.
 Ren­der­bricker itself runs from Blender 4.5 LTS; there the two buttons are greyed out with the note
 *Phys­i­cal­bricks needs Blender 5.0+*. Nothing switches by itself – after an import the mate­ri­als
-are Mecabricks' until the button is pressed. A file without a Mecabricks model stays at Mecabricks, with the
-message *No Mecabricks model in the file*.
+are Mecabricks' until the button is pressed – except in a file that is in Phys­i­cal­bricks already, see below. A file
+without a Mecabricks model stays at Mecabricks, with the message *No Mecabricks model in the file*.
 
 Phys­i­cal­bricks adds its own nodes to each mate­rial and leaves the Mecabricks nodes as they are; **Mecabricks** takes
 its nodes out again, so the mate­ri­als come back exactly as imported – Ren­der­bricker's bevel maps for EEVEE
@@ -41,6 +41,12 @@ included. Apply works in either mode. A file saved in Phys­i­cal­bricks opens
 mate­rial that Phys­i­cal­bricks cannot read – one edited by hand, or of a colour it has no record of – is left as it
 is; the panel then says *N edited mate­ri­als left as they are*. A mate­rial whose con­ver­sion fails is left as it is
 too, and the switch goes on with the others.
+
+Phys­i­cal­bricks mate­ri­als have their own names: switch­ing to Phys­i­cal­bricks names every mate­rial
+PB_*colour*_*part*, for example PB_Transparent_Blue_3001; switch­ing back to Mecabricks gives each its Mecabricks
+name again. A name you give a Phys­i­cal­bricks mate­rial your­self stays until you switch back to Mecabricks. A model
+imported into a file that is in Phys­i­cal­bricks is brought in line by itself: mate­ri­als the file already has are
+reused, new ones are switched and named, with the bar.
 
 While the switch runs, a bar stands in place of the two buttons – *Loading Phys­i­cal­bricks*, then *Phys­i­cal­bricks
 n / total* – and the options below are greyed out; it moves on about once a second. One undo takes the whole switch

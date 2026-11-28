@@ -20,7 +20,7 @@ from bpy.app.handlers import persistent
 from . import collection_list, props
 
 SETTLE = 0.5                # seconds the numbers have to stand still before the scene is compared
-_KNOWN = {}                 # scene name -> (collection names, object names) at the last comparison
+_KNOWN = {}                 # scene name -> (collection names, object names, material names) at the last comparison
 _COUNTS = {}                # scene name -> (collections, objects) of the file at the last look
 _PENDING = [None]           # the scene whose numbers are settling, and the numbers of the last tick
 
@@ -31,7 +31,8 @@ def _counts():
 
 def snapshot(scene):
     """Remember what the scene holds now - nothing of it counts as arrived later."""
-    _KNOWN[scene.name] = ({c.name for c in collection_list.scene_collections(scene)}, {o.name for o in scene.objects})
+    _KNOWN[scene.name] = ({c.name for c in collection_list.scene_collections(scene)}, {o.name for o in scene.objects},
+                          {m.name for m in bpy.data.materials})
     _COUNTS[scene.name] = _counts()
 
 
@@ -41,7 +42,7 @@ def arrived(scene):
     known = _KNOWN.get(scene.name)
     if known is None:
         return []
-    had_collections, had_objects = known
+    had_collections, had_objects = known[0], known[1]
     new = []
     for c in collection_list.scene_collections(scene):
         if c.name in had_collections or c.name in props.OWN_COLLECTIONS:
@@ -50,6 +51,15 @@ def arrived(scene):
         if meshes and not any(o.name in had_objects for o in meshes):
             new.append(c)
     return [c for c in new if not any(c in p.children_recursive for p in new)]
+
+
+def new_materials(scene):
+    """The names in bpy.data.materials the last snapshot did not have - what an import brought (plan material-names,
+    task 7: a file in Physicalbricks brings them in line); [] without a snapshot."""
+    known = _KNOWN.get(scene.name)
+    if known is None:
+        return []
+    return [m.name for m in bpy.data.materials if m.name not in known[2]]
 
 
 def check(scene):
@@ -92,7 +102,15 @@ def _settle():
         _PENDING[0] = (name, now)
         return SETTLE
     _PENDING[0] = None
-    if check(scene):
+    names = new_materials(scene)                 # before check() takes the new snapshot
+    added = check(scene)
+    if names:
+        from . import materials_ui
+        try:
+            materials_ui.after_import(scene, names)
+        except Exception as exc:  # noqa: BLE001 the watch must never break the session
+            print(f"Renderbricker: the materials of the import not brought in line - {type(exc).__name__}: {exc}")
+    if added:
         for win in bpy.context.window_manager.windows:
             for area in win.screen.areas:
                 area.tag_redraw()
@@ -121,6 +139,8 @@ def on_load(*_args):
 
 
 def forget():
+    from . import materials_ui
+    materials_ui.forget()
     if bpy.app.timers.is_registered(_settle):
         bpy.app.timers.unregister(_settle)
     _KNOWN.clear()

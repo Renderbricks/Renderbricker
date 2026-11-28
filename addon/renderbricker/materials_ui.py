@@ -4,7 +4,10 @@ The row below Import from Mecabricks, its options in mode Physicalbricks and the
 The work is the vendored Physicalbricks library's (renderbricker.physicalbricks): this module calls only its
 registry (acting, switch, settings_of), switch.has_import() and reads AVAILABLE and EFFECTS of its own copy. Nothing
 switches by itself: only the button does. A panel's draw() reads only the settings object of the scene, AVAILABLE and
-scene['rb_phys_skipped']."""
+scene['rb_phys_skipped']. After an import into a file in Physicalbricks (import_watch) after_import brings the new
+materials in line - the importer's duplicates merged, the new ones switched and named, with the bar (plan
+material-names, task 7)."""
+import json
 import sys
 import time
 
@@ -73,6 +76,7 @@ TIMER = 0.01            # the window timer's interval
 STALE = 2.0             # a run without a slice for this long counts as dead: the panel shows the buttons again
 RUN = None              # the SwitchRun in progress
 LAST = {}               # ticks, seconds and result of the last finished run (tests, measurements)
+_LATER = []             # names of an import that came while a switch or Apply ran: reconciled with the next import
 
 
 class SwitchRun:
@@ -108,11 +112,13 @@ def _guard(*_args):
         RUN.aborted = True
 
 
-def begin(mode):
-    """A SwitchRun through the acting copy's stepwise switch, or None (an older copy without it: switch in one call)."""
+def begin(mode, steps=None):
+    """A SwitchRun over `steps`, else through the acting copy's stepwise switch; None when there are none (an older
+    copy without it: switch in one call)."""
     global RUN
-    stepwise = getattr(lib().registry, "switch_steps", None)
-    steps = stepwise(mode) if stepwise is not None else None
+    if steps is None:
+        stepwise = getattr(lib().registry, "switch_steps", None)
+        steps = stepwise(mode) if stepwise is not None else None
     if steps is None:
         return None
     RUN = SwitchRun(mode, steps)
@@ -157,13 +163,128 @@ def report_text(mode, networks, skipped):
     return text
 
 
+def reconcile_text(built, skipped, merged):
+    text = f"Physicalbricks: {built} new materials"
+    if merged:
+        text += f", {merged} already in the file"
+    if skipped:
+        text += f", {skipped} edited materials left as they are"
+    return text
+
+
+def reconcile_names(names):
+    """The names among `names` the acting copy would bring in line (switch.reconcilable); [] when it has no
+    reconciliation (an older copy) or the file is in Mecabricks."""
+    package = lib().registry.acting()
+    reconcilable = getattr(getattr(package, "switch", None), "reconcilable", None)
+    return reconcilable(names) if reconcilable is not None else []
+
+
+def _reconcile_steps(names):
+    stepwise = getattr(lib().registry, "reconcile_steps", None)
+    return stepwise(names) if stepwise is not None else None
+
+
+def _drain(steps):
+    """A reconciliation in one go through begin / advance / end_run, so LAST holds its result."""
+    run = begin('PHYSICAL', steps)
+    if run is None:
+        return None
+    try:
+        while not run.advance(SLICE):
+            pass
+    finally:
+        end_run()
+    return run.result
+
+
+def after_import(scene, names):
+    """After an import (import_watch): in a file in Physicalbricks the new materials brought in line - 'none' (nothing
+    to do, the file in Mecabricks, or a switch or Apply running: the names wait for the next import), 'bar' (the
+    operator with the bar started) or 'direct' (in one go: background, no window, or the operator could not start)."""
+    names = list(dict.fromkeys(_LATER + list(names)))
+    _LATER.clear()
+    s = settings(scene)
+    if not names or s is None or getattr(s, "material_system", None) != 'PHYSICAL':
+        return 'none'
+    if running() or getattr(getattr(scene, "mecsub", None), "running", False):
+        _LATER.extend(names)
+        return 'none'
+    todo = reconcile_names(names)
+    if not todo:
+        return 'none'
+    windows = list(bpy.context.window_manager.windows) if not bpy.app.background else []
+    if windows:
+        try:
+            with bpy.context.temp_override(window=windows[0]):
+                bpy.ops.mecsub.materials_reconcile('INVOKE_DEFAULT', names=json.dumps(todo))
+            return 'bar'
+        except RuntimeError:
+            pass
+    steps = _reconcile_steps(todo)
+    if steps is None:
+        return 'none'
+    _drain(steps)
+    if windows:
+        bpy.ops.ed.undo_push(message="Physicalbricks materials")
+    return 'direct'
+
+
+def forget():
+    """Another file: no names wait."""
+    _LATER.clear()
+
+
 def _redraw(context):
     for area in context.screen.areas if context.screen else ():
         if area.type == 'VIEW_3D':
             area.tag_redraw()
 
 
-class MECSUB_OT_material_system(bpy.types.Operator):
+class _Stepwise:
+    """The modal part the switch and the reconciliation share: a timer, a slice of work per event, the guard against
+    Undo, the bar (the module's RUN). Each operator reports its own result (_report)."""
+
+    def _stop(self, context):
+        timer = getattr(self, "_timer", None)
+        if timer is not None:
+            context.window_manager.event_timer_remove(timer)
+            self._timer = None
+        _redraw(context)
+
+    def modal(self, context, event):
+        if event.type != 'TIMER':
+            return {'RUNNING_MODAL'}                   # every other event is swallowed while the switch runs
+        run = RUN
+        if run is None:
+            self._stop(context)
+            return {'CANCELLED'}
+        if run.aborted:
+            self._stop(context)
+            end_run()
+            self.report({'WARNING'}, "The switch was stopped by Undo - press the button again")
+            return {'CANCELLED'}
+        try:
+            finished = run.advance(SLICE)
+        except Exception as exc:  # noqa: BLE001 the run ends; FINISHED so an undo step brings back the file
+            self._stop(context)
+            end_run()
+            self.report({'ERROR'}, f"The switch stopped: {type(exc).__name__}: {exc}")
+            return {'FINISHED'}
+        if finished:
+            self._stop(context)
+            end_run()
+            self._report(run.result)
+            return {'FINISHED'}
+        _redraw(context)
+        return {'RUNNING_MODAL'}
+
+    def cancel(self, context):
+        self._stop(context)
+        end_run()
+
+
+class MECSUB_OT_material_system(_Stepwise, bpy.types.Operator):
     bl_idname = "mecsub.material_system"
     bl_label = "Materials"
     bl_options = {'REGISTER', 'UNDO'}
@@ -215,45 +336,49 @@ class MECSUB_OT_material_system(bpy.types.Operator):
         _redraw(context)
         return {'RUNNING_MODAL'}
 
-    def _stop(self, context):
-        timer = getattr(self, "_timer", None)
-        if timer is not None:
-            context.window_manager.event_timer_remove(timer)
-            self._timer = None
-        _redraw(context)
+    def _report(self, result):
+        networks, skipped = result
+        self.report({'INFO'}, report_text(self.mode, networks, skipped))
 
-    def modal(self, context, event):
-        if event.type != 'TIMER':
-            return {'RUNNING_MODAL'}                   # every other event is swallowed while the switch runs
-        run = RUN
-        if run is None:
-            self._stop(context)
-            return {'CANCELLED'}
-        if run.aborted:
-            self._stop(context)
-            end_run()
-            self.report({'WARNING'}, "The switch was stopped by Undo - press the button again")
-            return {'CANCELLED'}
+
+class MECSUB_OT_materials_reconcile(_Stepwise, bpy.types.Operator):
+    """After an import into a file in Physicalbricks: the new materials switched and named, the importer's duplicates
+    merged (import_watch starts it; INTERNAL, not in the search)."""
+    bl_idname = "mecsub.materials_reconcile"
+    bl_label = "Physicalbricks materials"
+    bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
+
+    names: bpy.props.StringProperty(default="[]")
+
+    def _names(self):
         try:
-            finished = run.advance(SLICE)
-        except Exception as exc:  # noqa: BLE001 the run ends; FINISHED so an undo step brings back the file
-            self._stop(context)
-            end_run()
-            self.report({'ERROR'}, f"The switch stopped: {type(exc).__name__}: {exc}")
+            return list(json.loads(self.names))
+        except ValueError:
+            return []
+
+    def execute(self, context):
+        """In one call: scripts, tests, the background."""
+        steps = _reconcile_steps(self._names())
+        if steps is not None:
+            result = _drain(steps)
+            if result is not None:
+                self._report(result)
+        return {'FINISHED'}
+
+    def invoke(self, context, event):
+        if bpy.app.background or context.window is None or running():
+            return self.execute(context)
+        steps = _reconcile_steps(self._names())
+        if steps is None or begin('PHYSICAL', steps) is None:
             return {'FINISHED'}
-        if finished:
-            self._stop(context)
-            end_run()
-            networks, skipped = run.result
-            self.report({'INFO'}, report_text(self.mode, networks, skipped))
-            return {'FINISHED'}
+        self._timer = context.window_manager.event_timer_add(TIMER, window=context.window)
+        context.window_manager.modal_handler_add(self)
         _redraw(context)
         return {'RUNNING_MODAL'}
 
-    def cancel(self, context):
-        self._stop(context)
-        end_run()
-
+    def _report(self, result):
+        built, skipped, merged = result
+        self.report({'INFO'}, reconcile_text(built, skipped, merged))
 
 CLASS_NAMES = {"solid": "Solid", "rubber": "Rubber", "glitter": "Glitter", "speckle": "Speckle", "milky": "Milky",
                "transparent": "Transparent", "pearlescent": "Pearl", "opal": "Opal", "metal": "Metal",
