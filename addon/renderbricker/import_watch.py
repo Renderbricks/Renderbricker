@@ -93,6 +93,18 @@ def import_busy():
     return False
 
 
+def _no_relationship_lines():
+    """After an import the 3D views without Relationship Lines (maintainer 29.11.2026: „Nach dem Import die
+    Relationship Lines ausschalten.“) - the dashed lines from every part to its Empty fill the view."""
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type != 'VIEW_3D':
+                continue
+            for space in area.spaces:
+                if space.type == 'VIEW_3D' and space.overlay.show_relationship_lines:
+                    space.overlay.show_relationship_lines = False
+
+
 def _settle():
     """Timer: wait until the numbers stand still and no import runs, then compare once."""
     if _PENDING[0] is None:
@@ -117,6 +129,7 @@ def _settle():
             scale_ui.after_import(scene)
         except Exception as exc:  # noqa: BLE001 the watch must never break the session
             print(f"Renderbricker: the import not brought to the file's size - {type(exc).__name__}: {exc}")
+        _no_relationship_lines()
     if names:
         from . import materials_ui
         try:
