@@ -19,6 +19,7 @@ Entering Edit Mode from the header's Mode menu cannot be intercepted (an add-on 
 operator); on a copy in the scene file it succeeds, and _watch then switches to the import as well. On a copy from the
 cache Blender refuses before anything happens - only Tab works there."""
 import bpy
+from . import props
 from . import rbcore as core
 
 EDITING = {}              # import name -> names of the objects switched to it for editing
@@ -31,7 +32,7 @@ def _settings(context):
     core.LEVELS = s.render_level
     core.VIEW_LEVEL, core.RENDER_LEVEL = s.view_level, s.render_level
     core.SHADING = "mecabricks" if s.variant == 'A' else "geometric"
-    core.SMOOTH_MAPS = bool(s.smooth_maps) and s.edges != 'BEVEL'
+    core.SMOOTH_MAPS = props.maps_on(s)
     core.EDGES = "bevel" if s.edges == 'BEVEL' else "shader"          # as common.edge_settings (UPDATES #43)
     core.EDGE_RADIUS, core.BEVEL_SEGMENTS = s.edge_radius, s.bevel_segments
 

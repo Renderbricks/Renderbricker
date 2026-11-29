@@ -515,6 +515,18 @@ def _sss_mm_set(self, value):
         s.sss_factor = value / base            # the library's update writes its settings group
 
 
+# Bevel Maps for EEVEE and Use Several Blender Processes left out of 1.4.0 (maintainer 29.11.2026: „Bevel Map und Use
+# Several Blender Processes erst mal weglassen. Die Funktion macht aktuell wenig Sinn und muss überarbeitet werden.“):
+# not in the panel; no maps are baked whatever a scene stored. Apply keeps its standard, several processes.
+MAPS_OFFERED = False
+CORES_OFFERED = False
+
+
+def maps_on(s):
+    """The bevel maps for EEVEE are baked: offered, the option on and the edges rounded by the shader."""
+    return MAPS_OFFERED and bool(s.smooth_maps) and s.edges != 'BEVEL'
+
+
 class MECSUB_Settings(bpy.types.PropertyGroup):
     # No "All" since 1.2.8 (maintainer, 2026-10-10: it converted other models in the scene by accident). The
     # numbers are those 1.2.7 stored (All 0, Selected 1, Collection 2): a scene saved with All reads as "" and

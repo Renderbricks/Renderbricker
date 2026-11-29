@@ -429,7 +429,7 @@ class _Stepped:
 def maps_on(s):
     """The bevel maps for EEVEE are baked: the option is on and the edges are rounded by the shader - a bevelled
     copy has its rounding in the mesh and needs no map (UPDATES #43)."""
-    return bool(s.smooth_maps) and s.edges != 'BEVEL'
+    return props.maps_on(s)
 
 
 class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
@@ -496,7 +496,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                          f"Shift+click on Apply converts all again")
             props.refresh_state(context)
             context.scene[widgets.APPLIED_KEY] = widgets.apply_key(context)
-            context.scene[widgets.APPLIED_MAPS] = bool(s.smooth_maps)
+            context.scene[widgets.APPLIED_MAPS] = props.maps_on(s)
             self.report({'INFO'}, "Renderbricker: " + s.summary)
             if not bpy.app.background:      # at the mouse - the summary line alone was overlooked (user, 2026-09-29)
                 n = self.skipped
@@ -753,7 +753,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             s.summary += self.cache_part
         if not self.cancelled:
             context.scene[widgets.APPLIED_KEY] = widgets.apply_key(context)
-            context.scene[widgets.APPLIED_MAPS] = bool(s.smooth_maps)
+            context.scene[widgets.APPLIED_MAPS] = props.maps_on(s)
             if self.done and not bpy.app.background:
                 from . import camera_ui
                 camera_ui.viewport_clip(context, True, keep=False)     # 0.1 cm for real-size parts (#19)

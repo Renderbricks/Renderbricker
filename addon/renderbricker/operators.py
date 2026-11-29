@@ -814,7 +814,7 @@ def headless_args(context, out):
             "--", out, "--view-level", str(s.view_level), "--render-level", str(s.render_level),
             "--shading", "mecabricks" if s.variant == 'A' else "geometric", "--jobs", "auto",
             "--low-memory", s.low_memory.lower(),
-            "--smooth-maps", "1" if s.smooth_maps and s.edges != 'BEVEL' else "0",
+            "--smooth-maps", "1" if props.maps_on(s) else "0",
             "--edges", "bevel" if s.edges == 'BEVEL' else "shader", "--edge-radius", f"{s.edge_radius:.3f}",
             "--bevel-segments", str(s.bevel_segments),
             "--bevel-shader", "1" if s.edges == 'BEVEL' and s.edge_shader_too else "0"]

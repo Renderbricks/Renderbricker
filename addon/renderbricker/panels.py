@@ -73,7 +73,8 @@ class MECSUB_PT_panel(bpy.types.Panel):
             n = len(left)
             col.label(text=f"{n} edited part{'s' if n != 1 else ''} not in the cache", icon='INFO')
             col.operator("mecsub.cache_switch", text="Update Cache", icon='FILE_REFRESH').target = True
-        body.prop(s, "use_cores")
+        if props.CORES_OFFERED:
+            body.prop(s, "use_cores")
         widgets.draw_low_memory(body, s)
         body.prop(s, "use_cache")
         logfile.draw_log(body, s)

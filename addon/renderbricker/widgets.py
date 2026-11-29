@@ -191,7 +191,7 @@ def draw_edges(L, s):
         box.alert = True
         for k, line in enumerate(EDGES_NOTE[pending]):
             box.label(text=line, icon='ERROR' if k == 0 else 'BLANK1')
-    if s.edges != 'BEVEL':                  # a bevelled copy has its rounding in the mesh: no maps, no option
+    if props.MAPS_OFFERED and s.edges != 'BEVEL':   # a bevelled copy has its rounding in the mesh: no maps, no option
         L.prop(s, "smooth_maps")         # (maintainer 2026-10-13: "Sollte bei Bevels einfach weg sein")
 
 
@@ -335,7 +335,7 @@ def apply_button(L, context, **kw):
     when the Edges settings ask for it (UPDATES #52)."""
     sc = context.scene
     s = sc.mecsub
-    if sc.get(APPLIED_KEY) == apply_key(context) and (sc.get(APPLIED_MAPS) or not s.smooth_maps):
+    if sc.get(APPLIED_KEY) == apply_key(context) and (sc.get(APPLIED_MAPS) or not props.maps_on(s)):
         return L.operator("mecsub.apply", text="Apply: up to date", icon='CHECKMARK', **kw)
     if edges_pending(context):
         row = L.row()
