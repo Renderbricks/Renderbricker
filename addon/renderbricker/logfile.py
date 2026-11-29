@@ -38,7 +38,7 @@ def open_file(path):
 
 class MECSUB_OT_open_log(bpy.types.Operator):
     bl_idname = "mecsub.open_log"
-    bl_label = "Open log file"
+    bl_label = "Open Log File"
     bl_description = "Open <scene>_Renderbricker.log next to the scene in the system's text editor"
 
     @classmethod

@@ -440,7 +440,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                       "these settings are skipped - Shift+click converts all again. Esc cancels")
     bl_options = {'REGISTER', 'UNDO'}
     label = "Apply"
-    force: bpy.props.BoolProperty(name="Convert all again", default=False, options={'SKIP_SAVE'})
+    force: bpy.props.BoolProperty(name="Convert All Again", default=False, options={'SKIP_SAVE'})
 
     def collect(self, context):
         """(to do, up to date): meshes in scope, split by whether their copies already come from the
@@ -804,7 +804,7 @@ class MECSUB_OT_check(_Stepped, bpy.types.Operator):
 
 class MECSUB_OT_levels(_Stepped, bpy.types.Operator):
     bl_idname = "mecsub.levels"
-    bl_label = "Set levels"
+    bl_label = "Set Levels"
     bl_description = ("Point the links to the copies of the chosen viewport / render level, computing copies "
                       "that do not exist yet (no rules run). Esc cancels")
     bl_options = {'REGISTER', 'UNDO'}

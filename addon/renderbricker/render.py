@@ -275,7 +275,7 @@ def _views_finish(sc):
 
 class MECSUB_OT_render_views(bpy.types.Operator):
     bl_idname = "mecsub.render_views"
-    bl_label = "Render all views"
+    bl_label = "Render All Views"
     bl_description = ("Render the six views of the render camera one after the other with the render level, each "
                       "into its own slot of the Render window (Slot 1 Front ... Slot 6 Bottom). Esc in the Render "
                       "window stops the chain; the camera returns to the view it had")
@@ -300,8 +300,8 @@ class MECSUB_OT_render_views(bpy.types.Operator):
 
 def _render_menu(self, context):
     layout = self.layout
-    layout.operator(MECSUB_OT_render.bl_idname, text="Render Image (Renderbricker levels)", icon='RENDER_STILL')
-    op = layout.operator(MECSUB_OT_render.bl_idname, text="Render Animation (Renderbricker levels)", icon='RENDER_ANIMATION')
+    layout.operator(MECSUB_OT_render.bl_idname, text="Render Image (Renderbricker Levels)", icon='RENDER_STILL')
+    op = layout.operator(MECSUB_OT_render.bl_idname, text="Render Animation (Renderbricker Levels)", icon='RENDER_ANIMATION')
     op.animation = True
     layout.separator()
 

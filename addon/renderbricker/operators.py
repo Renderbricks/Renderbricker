@@ -44,7 +44,7 @@ def toggle_steps(context):
 
 class MECSUB_OT_toggle(convert._Phased, bpy.types.Operator):
     bl_idname = "mecsub.toggle"
-    bl_label = "Subdivision on/off"
+    bl_label = "Subdivision On/Off"
     bl_description = "Switch the links between the subdivided copy and the original mesh (viewport and render)"
     bl_options = {'REGISTER', 'UNDO'}
     label = "Subdivision"
@@ -321,7 +321,7 @@ def _ask_cache():
 
 class MECSUB_OT_cache_after_save(bpy.types.Operator):
     bl_idname = "mecsub.cache_after_save"
-    bl_label = "Cache file"
+    bl_label = "Cache File"
     bl_description = ("The scene was saved under another name or in another folder: move or copy the cache file "
                       "to it, or decide later")
     bl_options = {'INTERNAL'}

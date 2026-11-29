@@ -1,14 +1,14 @@
 # Troubleshooting
 
-**"Save the scene first".** Several Blender processes, the cache file and *Convert headless* work with the
+**"Save the scene first".** Several Blender Processes, the cache file and *Convert headless* work with the
 scene file on disk. Save the scene (Ctrl+S) and press the button again.
 
-**"Cache missing: …" – the objects show their original meshes.** The cache file was moved,
+**"Cache Missing: …" – the objects show their original meshes.** The cache file was moved,
 renamed or deleted. Put it back next to the scene under `<scene>_rbcache.blend`: when the scene is
 opened, the add-on finds it and links it again (save the scene afterwards). Or press **Apply** to
 build a new cache.
 
-**"Cache of another scene: …".** You saved the scene under another name or in another folder,
+**"Cache of Another Scene: …".** You saved the scene under another name or in another folder,
 and it still links the cache of the old file. Press **Move cache here** (one scene, one cache) or
 **Copy cache here** (both scene files keep a cache).
 
@@ -30,7 +30,7 @@ can come from faces that are already broken in the import; at render size they a
 visible – render a close-up before you worry. See [Known issues](KNOWN_ISSUES.md).
 
 **The render shows the viewport level.** Render with **F12 / Ctrl+F12** or the *Render* menu
-entries *(Renderbricker levels)*. If you changed the F12 key in your keymap, use the menu entries.
+entries *(Renderbricker Levels)*. If you changed the F12 key in your keymap, use the menu entries.
 
 **The panel stays greyed out after a crash.** A progress state was left behind. Open the scene
 again – the panel unlocks when a file is loaded.

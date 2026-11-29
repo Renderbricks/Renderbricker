@@ -364,7 +364,7 @@ class MECSUB_OT_materials_reconcile(_Stepwise, bpy.types.Operator):
     """After an import into a file in Physicalbricks: the new materials switched and named, the importer's duplicates
     merged (import_watch starts it; INTERNAL, not in the search)."""
     bl_idname = "mecsub.materials_reconcile"
-    bl_label = "Physicalbricks materials"
+    bl_label = "Physicalbricks Materials"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     names: bpy.props.StringProperty(default="[]")

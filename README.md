@@ -12,14 +12,14 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 
 - **Rule-based creases** – sharp where the real part is sharp, round where it is round; the rules are doc­u­mented with the part and finding they come from in [docs/RULES.md](docs/RULES.md).
 - **One copy per part** – thou­sands of links share one sub­di­vided mesh; view­port and render level can differ (the render level is switched in for F12 and back after­wards).
-- **Cache file** – the copies can live in `<scene>_rbcache.blend` next to the scene, linked as library over­rides, so the scene file stays small; move or copy the cache with the scene, switch it off to take the copies back into the scene.
-- **Several Blender pro­cesses** – Apply and the head­less con­ver­sion share the parts among several Blenders in the back­ground; how many depends on the pro­ces­sor and the free memory.
+- **Cache File Next to the Scene** – the copies can live in `<scene>_rbcache.blend` next to the scene, linked as library over­rides, so the scene file stays small; move or copy the cache with the scene, switch it off to take the copies back into the scene.
+- **Several Blender Pro­cesses** – Apply and the head­less con­ver­sion share the parts among several Blenders in the back­ground; how many depends on the pro­ces­sor and the free memory.
 - **Checks** – the orig­i­nal is ver­i­fied untouched, folds and seam gaps are mea­sured after every conversion.
 - **Render Camera** – a camera, a phys­i­cal sky and render set­tings of their own, switched on and off without touch­ing yours: six views around the model, sun sliders, trans­par­ent back­ground, sample levels, all views in one go.
 - **Cycles | EEVEE** – either engine in the view­port and for ren­der­ing; EEVEE gets a sun lamp that follows the sky and comes close to Cycles.
 - **Edges: Shader or Bevel** – the sharp edges of the parts rounded by the importer's mate­rial, or with a real bevel in the smooth copies: a round outline, the same in Cycles and EEVEE, clean in close-ups; one radius for both.
 - **Bevel Maps for EEVEE** – an option that bakes the rounded edges of the smooth parts into new maps, so round rims come out clean in EEVEE.
-- **Phys­i­cal­bricks mate­ri­als** – one button switches every Mecabricks mate­rial of the file to Phys­i­cal­bricks, phys­i­cally based LEGO mate­ri­als (ABS with sub­sur­face scat­ter­ing, glass with absorp­tion in the volume, rubber, pearl, metal, glitter, speckle, opal), and back to the orig­i­nal mate­ri­als exactly as imported; Cycles and EEVEE, Blender 5.0 or newer. With it: **Parts Jitter**, every part moved and turned a little.
+- **Phys­i­cal­bricks Mate­ri­als** – one button switches every Mecabricks mate­rial of the file to Phys­i­cal­bricks, phys­i­cally based LEGO mate­ri­als (ABS with sub­sur­face scat­ter­ing, glass with absorp­tion in the volume, rubber, pearl, metal, glitter, speckle, opal), and back to the orig­i­nal mate­ri­als exactly as imported; Cycles and EEVEE, Blender 5.0 or newer. With it: **Parts Jitter**, every part moved and turned a little.
 
   ![Materials: Mecabricks | Physicalbricks (1) with Dispersion (2), Glass: Volume | Surface (3), Glow in the dark (4), Yellowing (5), SSS Factor (6), SSS (mm) (7) and the distances of the material groups (8)](docs/images/tutorial/TM_materials_physicalbricks.webp)
 

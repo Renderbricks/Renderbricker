@@ -139,9 +139,9 @@ all of them stay as they are.
 | 4 | Edges | **Shader** | the importer's material rounds the sharp edges; *Bevel* gives the smooth copies real rounded edges – see [Going further](#edges-shader-or-bevel) |
 | 5 | Radius (mm) | **0.1** | how far the rounding of an edge reaches, for both *Shader* and *Bevel* |
 | 6 | Bevel Maps for EEVEE | **off** | clean round rims in EEVEE renders – see [Going further](#bevel-maps-for-eevee) |
-| 7 | Several Blender processes | **on** | larger scenes are converted by several Blenders at once |
+| 7 | Use Several Blender Processes | **on** | larger scenes are converted by several Blenders at once |
 | 8 | Low Memory | **Auto** | only for very large parts or little memory – see [Going further](#low-memory) |
-| 9 | Cache file | **on** | the copies go into a file of their own, the scene file stays small |
+| 9 | Cache File Next to the Scene | **on** | the copies go into a file of their own, the scene file stays small |
 
 Every mesh in the listed col­lec­tions is treated as a Mecabricks part: Ren­der­bricker does not tell LEGO parts
 from other meshes. Keep your own models out of these collections.
@@ -206,7 +206,7 @@ to it selects and frames it – see [Trou­bleshoot­ing](TROUBLESHOOTING.md) an
 
 **What it is for:** ren­der­ing with your own camera, world and set­tings – in full quality.
 
-1. Press **F12** (or *Render → Render Image (Ren­der­bricker levels)*). The render window opens – also when
+1. Press **F12** (or *Render → Render Image (Ren­der­bricker Levels)*). The render window opens – also when
    Blender is set to *Keep User Inter­face* (*Pref­er­ences → Inter­face → Render In*).
 
 **Check:** the render shows the smooth level 2; the view­port stays at level 1 – the parts switch

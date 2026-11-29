@@ -143,10 +143,10 @@ def draw_cache_box(L, only_trouble=False):
     col = box.column(align=True)        # two lines: at the default sidebar width one line was cut
     name = os.path.basename(st[1])      # (tutorial pictures, 2026-09-29)
     if not st[3]:
-        col.label(text="Cache missing:", icon='ERROR')
+        col.label(text="Cache Missing:", icon='ERROR')
         col.label(text=name, icon='BLANK1')
     elif st[1] != st[2]:
-        col.label(text="Cache of another scene:", icon='ERROR')
+        col.label(text="Cache of Another Scene:", icon='ERROR')
         col.label(text=name, icon='BLANK1')
         sub = box.column(align=True)
         if not progress_in(sub, bpy.context.scene.mecsub, "move_cache"):

@@ -212,7 +212,7 @@ class MECSUB_OT_guide_start(bpy.types.Operator):
 
 class MECSUB_OT_guide_nav(bpy.types.Operator):
     bl_idname = "mecsub.guide_nav"
-    bl_label = "Guide step"
+    bl_label = "Guide Step"
     bl_description = "Go to the previous or next step of the guide"
     delta: IntProperty(default=1)
 
@@ -224,7 +224,7 @@ class MECSUB_OT_guide_nav(bpy.types.Operator):
 
 class MECSUB_OT_guide_exit(bpy.types.Operator):
     bl_idname = "mecsub.guide_exit"
-    bl_label = "Exit guide"
+    bl_label = "Exit Guide"
     bl_description = "Close the guide and show the full panel"
 
     def execute(self, context):

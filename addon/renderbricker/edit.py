@@ -120,7 +120,7 @@ class MECSUB_OT_edit_mode(bpy.types.Operator):
 
 class MECSUB_OT_edit_finish(bpy.types.Operator):
     bl_idname = "mecsub.edit_finish"
-    bl_label = "Convert edited parts"
+    bl_label = "Convert Edited Parts"
     bl_description = "Convert the parts edited in Edit Mode again and switch their links back on"
     bl_options = {'REGISTER', 'UNDO'}
 

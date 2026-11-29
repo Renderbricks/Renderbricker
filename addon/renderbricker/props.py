@@ -94,7 +94,7 @@ def _ask_level(which, value):
 
 class MECSUB_OT_level_confirm(bpy.types.Operator):
     bl_idname = "mecsub.level_confirm"
-    bl_label = "Subdivision level above 2"
+    bl_label = "Subdivision Level Above 2"
     bl_description = "Confirm a subdivision level above 2"
     bl_options = {'INTERNAL'}
     which: StringProperty(default="render")
@@ -288,7 +288,7 @@ class MECSUB_MT_collection_remove(bpy.types.Menu):
 
 class MECSUB_OT_collection_add(bpy.types.Operator):
     bl_idname = "mecsub.collection_add"
-    bl_label = "Add collection"
+    bl_label = "Add Collection"
     bl_description = ("With a part selected: add the collection of that part to the list (one part of the model is "
                       "enough). With nothing selected: choose from the collections that hold parts. Every mesh in "
                       "a listed collection is treated as a Mecabricks part - Renderbricker does not tell LEGO "
@@ -339,7 +339,7 @@ class MECSUB_OT_collection_add(bpy.types.Operator):
 
 class MECSUB_OT_collection_remove(bpy.types.Operator):
     bl_idname = "mecsub.collection_remove"
-    bl_label = "Remove collection"
+    bl_label = "Remove Collection"
     bl_description = ("Remove the selected collection from the list; with no entry selected, choose which one "
                       "(the collection itself stays in the scene)")
     bl_options = {'REGISTER', 'UNDO'}

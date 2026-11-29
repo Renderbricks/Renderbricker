@@ -164,7 +164,7 @@ def clip_follow(scene, factor):
 
 class MECSUB_OT_frame_camera(bpy.types.Operator):
     bl_idname = "mecsub.frame_camera"
-    bl_label = "Frame camera"
+    bl_label = "Frame Camera"
     bl_description = ("Move the camera \"Renderbricks\" so that all visible parts fill the picture again (its "
                       "direction stays), e.g. after adding parts")
     bl_options = {'REGISTER', 'UNDO'}
@@ -184,7 +184,7 @@ class MECSUB_OT_frame_camera(bpy.types.Operator):
 
 class MECSUB_OT_camera_view(bpy.types.Operator):
     bl_idname = "mecsub.camera_view"
-    bl_label = "Camera view"
+    bl_label = "Camera View"
     bl_description = ("Turn the camera \"Renderbricks\" around the model and frame it: Front is the view of the "
                       "setup scene, Right / Back / Left go round in 90° steps, Top and Bottom look straight down "
                       "and up. For Bottom the sky is mirrored vertically, so the sun lights the underside (the "
@@ -239,7 +239,7 @@ def sun_poll(context):
 
 class MECSUB_OT_sun_step(bpy.types.Operator):
     bl_idname = "mecsub.sun_step"
-    bl_label = "Sun step"
+    bl_label = "Sun Step"
     bl_options = {'REGISTER', 'UNDO'}
     key: bpy.props.StringProperty(options={'SKIP_SAVE'})
     direction: IntProperty(default=1, options={'SKIP_SAVE'})
@@ -308,7 +308,7 @@ class MECSUB_OT_render_engine(bpy.types.Operator):
     its engine on or off - pressed, the 3D views show it and F12 renders with it; pressed again, the views go
     back to the shading they had"""
     bl_idname = "mecsub.render_engine"
-    bl_label = "Render engine"
+    bl_label = "Render Engine"
     bl_options = {'REGISTER', 'UNDO'}
     engine: EnumProperty(items=(('CYCLES', "Cycles", ""), ('EEVEE', "EEVEE", "")), options={'SKIP_SAVE'})
 
@@ -499,7 +499,7 @@ def render_samples(sc):
 
 class MECSUB_OT_samples(bpy.types.Operator):
     bl_idname = "mecsub.samples"
-    bl_label = "Render samples"
+    bl_label = "Render Samples"
     bl_options = {'REGISTER', 'UNDO'}
     samples: IntProperty(default=1024, min=1)
 
