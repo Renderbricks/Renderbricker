@@ -427,7 +427,8 @@ class MECSUB_OT_import_mecabricks(bpy.types.Operator):
         return mecabricks_import_available()
 
     def execute(self, context):
-        from . import load_bar
+        from . import import_watch, load_bar
+        import_watch.no_relationship_lines()                # before the import too (maintainer 29.11.2026)
         load_bar.wrap()                                     # the load bar in the status bar (load_bar.py)
         bpy.ops.import_mecabricks.zmbx('INVOKE_DEFAULT')    # the model's collection goes into the list by itself:
         return {'FINISHED'}                                 # import_watch.py, whoever imports (UPDATES #41)
