@@ -28,7 +28,7 @@ size of the real LEGO parts – a 2 x 4 brick is 32 mm long. Off: the size Mecab
 times larger – the same brick is 32 m long. Switch­ing changes every Mecabricks model of the file with its
 mate­ri­als, the Ren­der­bricks camera and the view; a model imported later is brought to the same size, which­ever way
 it is imported, so a file never holds two sizes. Rounded edges, sub­sur­face scat­ter­ing and print relief look the
-same at both sizes. Your own lights, cameras and objects stay as they are. A file opened shows the size its
+same at both sizes. The scene's length unit follows the switch: cen­time­tres when it is on, metres when it is off. Your own lights, cameras and objects stay as they are. A file opened shows the size its
 models have.
 
 Below the button the panel names the importer that is enabled – Mecabricks Advanced, Mecabricks Lite or

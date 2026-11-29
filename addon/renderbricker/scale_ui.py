@@ -121,12 +121,24 @@ def _panel_field(scene, value):
         panel["material_scale"] = shown
 
 
+def _units(scene, real):
+    """The scene's length unit follows the size (maintainer 29.11.2026: „Real Dimension: ON = Units auf cm. OFF =
+    Meter.“): on, centimetres; off, metres - metric, the unit scale untouched."""
+    units = scene.unit_settings
+    unit = 'CENTIMETERS' if real else 'METERS'
+    if units.system != 'METRIC':
+        units.system = 'METRIC'
+    if units.length_unit != unit:
+        units.length_unit = unit
+
+
 def _follow(context, res, real, camera=True, views=True):
     from . import camera_ui
     value = core.scale.target(real)
     followed = set()                               # a camera of several scenes moves once (branch review, finding 3)
     for scene in bpy.data.scenes:
         _panel_field(scene, value)
+        _units(scene, real)
         if camera and res["all"] and res["factor"] != 1.0:
             cam = bpy.data.objects.get(core.camera.CAMERA_NAME)
             if cam is not None and cam.type == 'CAMERA' and scene.camera == cam and cam.name not in followed:
@@ -243,7 +255,8 @@ class MECSUB_OT_real_dimensions(bpy.types.Operator):
     bl_description = ("On (the standard): Mecabricks models have the size of the real LEGO parts - a 2 x 4 brick is "
                       "32 mm long. Off: the size Mecabricks imports them in, a thousand times larger - the same brick "
                       "is 32 m long. Switching changes every Mecabricks model of this file with its materials, the "
-                      "Renderbricks camera and the view; a model imported later is brought to the same size. Your own "
+                      "Renderbricks camera and the view, and sets the scene's length unit to centimetres (on) or metres "
+                      "(off); a model imported later is brought to the same size. Your own "
                       "lights, cameras and objects stay as they are")
     bl_options = {'REGISTER', 'UNDO'}
 
