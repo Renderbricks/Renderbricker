@@ -21,8 +21,8 @@ The scene links them as *library overrides*, so its own file stays small.
 **Custom normals.** The shading directions Mecabricks stores in the import. Variant A carries them
 into the subdivided copy, so the parts shade as Mecabricks made them.
 
-**Headless.** Blender without a window, started from a terminal – used by *Convert headless* and
-by the background Blenders of *Use several Blender processes*.
+**Headless.** Blender without a window, started from a terminal – used by *Convert Headless* and
+by the background Blenders of *Use Several Blender Processes*.
 
 **Renderbricks Sky / Renderbricks Sun.** The world of the render camera: Blender's physical sky (Sky Texture) with a sun at a height and direction set by the sun sliders. Cycles is lit by the sky and its sun disc; EEVEE takes that sun only very weakly, so with EEVEE a sun lamp *Renderbricks Sun* follows the sky, with the strength and colour the sun has in Cycles.
 

@@ -63,7 +63,7 @@ markers in the picture), a **check** that tells you it worked, and some­times a
 Steps: [0 Install](#step-0-install-renderbricker) · [1 Import](#step-1-import-from-mecabricks-and-save) ·
 [2 Set­tings](#step-2-the-settings-at-a-glance) · [3 Apply](#step-3-apply) ·
 [4 Compare](#step-4-compare-with-the-import) · [5 Check](#step-5-check) · [6 Render](#step-6-render-with-f12) ·
-[7 Render camera](#step-7-the-render-camera) · [8 Save As](#step-8-save-as-and-the-cache-file) ·
+[7 Render Camera](#step-7-the-render-camera) · [8 Save As](#step-8-save-as-and-the-cache-file) ·
 [9 Large scenes](#step-9-large-scenes) · [10 Edit a part](#step-10-edit-a-part) · [11 Remove](#step-11-remove) ·
 [Going further](#going-further) · [Summary](#summary)
 
@@ -134,11 +134,11 @@ all of them stay as they are.
 | | Setting | Default | In short |
 |---|---|---|---|
 | 1 | Collection / Selected | **Collection** | which parts: the ones in the collections of the list – the imported model is in it already – or the selected ones |
-| 2 | Variant | **A – Mecabricks normals** | keeps the shading of the import; *B* gives crisper logos on the studs |
+| 2 | Variant | **A – Mecabricks Normals** | keeps the shading of the import; *B* gives crisper logos on the studs |
 | 3 | Levels | **Viewport 1 / Render 2** | smooth enough to work with, full quality in the render |
 | 4 | Edges | **Shader** | the importer's material rounds the sharp edges; *Bevel* gives the smooth copies real rounded edges – see [Going further](#edges-shader-or-bevel) |
 | 5 | Radius (mm) | **0.1** | how far the rounding of an edge reaches, for both *Shader* and *Bevel* |
-| 6 | Bevel maps for EEVEE | **off** | clean round rims in EEVEE renders – see [Going further](#bevel-maps-for-eevee) |
+| 6 | Bevel Maps for EEVEE | **off** | clean round rims in EEVEE renders – see [Going further](#bevel-maps-for-eevee) |
 | 7 | Several Blender processes | **on** | larger scenes are converted by several Blenders at once |
 | 8 | Low Memory | **Auto** | only for very large parts or little memory – see [Going further](#low-memory) |
 | 9 | Cache file | **on** | the copies go into a file of their own, the scene file stays small |
@@ -221,7 +221,7 @@ set­tings of its own, without touch­ing yours.
 
 ![The render camera: ON and its buttons (1–8)](images/tutorial/T08_render_camera.webp)
 
-1. **Render camera: ON** creates the camera *Ren­der­bricks* framing the whole model and the world
+1. **Render Camera: ON** creates the camera *Ren­der­bricks* framing the whole model and the world
    *Ren­der­bricks Sky*. **OFF** brings back your camera, world and set­tings exactly as they were.
    Right below, **Cycles** and **EEVEE** switch the view­port to that engine (*Ren­dered*, with the sky) and F12 renders with it; pressed again, the view is as before. EEVEE gets a
    sun lamp that follows the sky, so it comes close to Cycles. In Blender 5.0 and newer the camera
@@ -233,13 +233,13 @@ set­tings of its own, without touch­ing yours.
    **Rota­tion** (0° to 360°), **Alti­tude** (0 to 10,000 m on the first half of the slider, up to
    100,000 m on the second) and **Strength** (0.01 to 0.1; it starts at 0.06 under ACES 2.0, 0.03 under
    AgX – ACES 2.0 renders darker). The arrows beside a slider go one step
-   (10°, 1,000 m, 0.01), the round arrow sets it back to the standard. **Sun in picture:** *off* (the start) hides the sun disc
+   (10°, 1,000 m, 0.01), the round arrow sets it back to the standard. **Sun in Picture:** *off* (the start) hides the sun disc
    from the camera – it still gives the high­lights and sharp shadows.
 4. **Trans­par­ent** leaves the sky out of the picture, glass included.
 5. **Res­o­lu­tion Scale** – e.g. 50 % for quick tests.
 6. **Samples:** *Low* 128 (the start), *Medium* 256, *Good* 512, *High* 1024.
 7. **Render (F12)** renders the current view into its own slot of the Render window.
-8. **All views** renders the six views one after the other; **Esc** stops the chain.
+8. **All Views** renders the six views one after the other; **Esc** stops the chain.
 
 ![Render of the Front view, 128 samples](images/tutorial/T08a_render_front.webp)
 
@@ -247,9 +247,9 @@ set­tings of its own, without touch­ing yours.
 > **Ctrl** for coarse steps. A double-click lets you type an exact value.
 
 **Check:** the Front view at *Low* (1920 × 1080, 10 seconds on an RTX 5090 includ­ing the switch to
-level 2). *All views* at 50 % gives the six slots below in about half a minute.
+level 2). *All Views* at 50 % gives the six slots below in about half a minute.
 
-![All views: the six slots of the Render window](images/tutorial/T08b_all_views.webp)
+![All Views: the six slots of the Render window](images/tutorial/T08b_all_views.webp)
 
 **Cycles or EEVEE:** the same view with both engines, imported with the current Mecabricks add-on,
 con­verted with Ren­der­bricker 1.3.0 and ren­dered in Blender 5.3 at 256 samples each. EEVEE comes close in
@@ -293,14 +293,14 @@ in another folder still links the old cache – here you decide where it belongs
 
 Right after *Save As* under another name or in another folder, Ren­der­bricker asks what to do with the cache file:
 
-1. **Move cache here** takes the cache along – the scene it was before then shows its orig­i­nal meshes.
-2. **Copy cache here** keeps one cache for each file – it needs the disk space twice.
+1. **Move Cache Here** takes the cache along – the scene it was before then shows its orig­i­nal meshes.
+2. **Copy Cache Here** keeps one cache for each file – it needs the disk space twice.
 3. **Not now** leaves every­thing as it is. Confirm with **OK**.
 
 ![After Not now: the cache of another scene (1) with Move and Copy (2, 3)](images/tutorial/T09_save_as.webp)
 
-After *Not now* the panel keeps saying **Cache of another scene** (1) and offers **Move cache here** (2) and
-**Copy cache here** (3) until you decide. *File → Save Copy* asks nothing: the open scene keeps its cache.
+After *Not now* the panel keeps saying **Cache of another scene** (1) and offers **Move Cache Here** (2) and
+**Copy Cache Here** (3) until you decide. *File → Save Copy* asks nothing: the open scene keeps its cache.
 
 **Check:** the panel shows *Cache file:* with the new name, e.g.
 `Italian_Riviera_Tutorial_SaveAs_rbcache.blend`.
@@ -309,12 +309,12 @@ After *Not now* the panel keeps saying **Cache of another scene** (1) and offers
 
 ## Step 9: Large scenes
 
-**What it is for:** Convert head­less does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the con­verted parts; the open scene stays as it is. It does not render. Blender stays free
+**What it is for:** Convert Head­less does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the con­verted parts; the open scene stays as it is. It does not render. Blender stays free
 meanwhile.
 
-1. Press **Convert head­less** and confirm with **Con­tinue**. The scene is saved first. On a com­puter with little memory, tick **Close Blender now and open the result when it is done** in the ques­tion: Blender closes, the ter­mi­nal con­verts, and the result opens by itself.
+1. Press **Convert Head­less** and confirm with **Con­tinue**. The scene is saved first. On a com­puter with little memory, tick **Close Blender now and open the result when it is done** in the ques­tion: Blender closes, the ter­mi­nal con­verts, and the result opens by itself.
 
-![The question of Convert headless](images/tutorial/T10_headless_question.webp)
+![The question of Convert Headless](images/tutorial/T10_headless_question.webp)
 
 A ter­mi­nal shows the progress; the result is written next to the scene as a new file:
 
@@ -362,7 +362,7 @@ Apply, so edits belong on the imported mesh – Ren­der­bricker switches to it
 **Check:** the summary reads *Edited: 30340.002: con­verted again* (3). With the cache file the new
 copy is still in the scene file – the panel says so under Apply (2). **Save** the scene: the edited
 parts go into the cache by them­selves (the other copies are carried over, nothing is con­verted
-again), and the note disappears. **Update cache** does it at once.
+again), and the note disappears. **Update Cache** does it at once.
 
 **Why only Tab:** an add-on can take over a key, but not Blender's own *Mode* menu in the header.
 From that menu, parts from the cache file refuse Edit Mode (*error chang­ing modes*) – use Tab.
@@ -446,18 +446,18 @@ The sub-panel **Print** sets the ink of printed parts. All set­tings: [Ref­er�
 
 The importer rounds the sharp edges of a part in its mate­rial: with a Bevel node in Cycles and a baked map in EEVEE. That is **Edges: Shader**, the default. With **Edges: Bevel**, Apply gives these edges a real bevel in the smooth copies: the outline of the part is round too, and the edges look the same in Cycles and EEVEE, also on parts without a map. **Seg­ments** sets its facets, 1 to 3, start 2 (3 rounds the outline most). **Radius (mm)** sets the round­ing for both, in mil­lime­tres of the real part: 0.08 to 0.2, start 0.1 – finer than the importer shows by itself (about 0.2). Studs, logos and the cham­fers Mecabricks mod­elled keep their own rounding. Chang­ing the switch makes Apply convert the parts again; a bev­elled copy has about a fifth more faces.
 
-### Bevel maps for EEVEE
+### Bevel Maps for EEVEE
 
 Only with *Edges: Shader*.
 
 EEVEE cannot round edges the way Cycles does. The import shows a small baked map there, made for the coarse
-mesh – round rims come out scalloped. With **Bevel maps for EEVEE** on, Apply bakes the rounded edges of every
+mesh – round rims come out scalloped. With **Bevel Maps for EEVEE** on, Apply bakes the rounded edges of every
 con­verted part from its smooth copy into a new map of the same size: round rims are clean arcs. It takes about a
 second per part; Cycles is not changed, and **Remove** takes the maps out again.
 
 ### Rendering on another computer
 
-**Save render scene** writes `<scene>_render.blend` next to the scene: every con­verted part at the render level,
+**Save Render Scene** writes `<scene>_render.blend` next to the scene: every con­verted part at the render level,
 parts and mate­ri­als inside the file. It renders without Ren­der­bricker and without the cache file – on a render
 farm, for example.
 
@@ -475,9 +475,9 @@ How the Blender pro­cesses share the parts. *Off* gives each its share at once 
 memory – slower, but safe on com­put­ers with 16 or 32 GB or with very large parts. *Auto* switches it
 on only when a single part is so large that oth­er­wise just a few Blenders could run.
 
-### Log file
+### Log File
 
-**Log file** writes the results of Apply, Check and Convert head­less, with the full list of
+**Log File** writes the results of Apply, Check and Convert Head­less, with the full list of
 prob­lems, into `<scene>_Renderbricker.log` next to the scene.
 
 ---
@@ -491,7 +491,7 @@ prob­lems, into `<scene>_Renderbricker.log` next to the scene.
   your setup.
 - The copies live in the **cache file** next to the scene – after *Save As*, Ren­der­bricker asks whether to move or copy it.
 - **Tab** on a con­verted part edits its import; leaving Edit Mode con­verts it again, saving puts it into the cache.
-- **Convert head­less** handles large scenes in the back­ground; **Remove** goes back to the import.
+- **Convert Head­less** handles large scenes in the back­ground; **Remove** goes back to the import.
 
 Next: all set­tings in the [Ref­er­ence](REFERENCE.md); the rules and where each comes from in
 [RULES.md](RULES.md).

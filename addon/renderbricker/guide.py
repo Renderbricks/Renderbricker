@@ -124,13 +124,13 @@ GUIDE = (
         "Edges: Shader lets the importer's material round the sharp edges, as before. Bevel rounds them in the "
         "smoothed parts themselves - the same in Cycles and EEVEE, cleaner in close-ups, a few more faces. "
         "Radius sets the rounding of both; studs and logos keep the rounding they have.",
-        "Bevel maps for EEVEE: only with Edges: Shader - clean round rims in EEVEE for parts that have a map.",
-        "Use several Blender processes: larger scenes are converted by several Blenders in the background "
+        "Bevel Maps for EEVEE: only with Edges: Shader - clean round rims in EEVEE for parts that have a map.",
+        "Use Several Blender Processes: larger scenes are converted by several Blenders in the background "
         "at the same time - how many depends on the processor and the free memory.",
         "Low Memory: only for very large parts or little memory (16 or 32 GB) - Auto decides.",
         "Cache file: the copies are stored in <scene>_rbcache.blend next to the scene, so the scene file "
         "stays small.",
-        "Log file: the results of Apply, Check and Convert headless are also written into "
+        "Log File: the results of Apply, Check and Convert Headless are also written into "
         "<scene>_Renderbricker.log, with the full list of problems; the icon next to it opens it.")),
     ("Apply", _g_apply, (
         "Apply decides for every edge of every part whether the real part is sharp or round there, "
@@ -154,7 +154,7 @@ GUIDE = (
         "The Render menu has the same: Render Image / Animation (Renderbricker levels).",
         "The render window opens also when Blender is set to keep the interface (Preferences > Interface > "
         "Render In) - unless an Image Editor shows the Render Result already.",
-        "Render camera ON: the camera \"Renderbricks\" frames the whole model, a world \"Renderbricks Sky\" "
+        "Render Camera ON: the camera \"Renderbricks\" frames the whole model, a world \"Renderbricks Sky\" "
         "(Physical Sky) and the Renderbricks render settings are used. OFF brings your own camera, world and "
         "render settings back - nothing is overwritten.",
         "The camera icon frames the model again, e.g. after adding parts.",
@@ -163,10 +163,10 @@ GUIDE = (
         "Front, Right, Back, Left, Top, Bottom turn the camera around the model: Front is the view of the "
         "render setup, the others go round in 90° steps or look from above and below.",
         "Below: the sun fixed or turning with the camera, the sun sliders (elevation, rotation, altitude, "
-        "strength), Sun in picture, Transparent, Resolution Scale, the samples, Render (F12) and All views "
+        "strength), Sun in Picture, Transparent, Resolution Scale, the samples, Render (F12) and All Views "
         "(each view into its own slot).")),
     ("Done - what next", _g_next, (
-        "Convert headless does the same as Apply, but outside Blender in a console window – for large scenes. "
+        "Convert Headless does the same as Apply, but outside Blender in a console window – for large scenes. "
         "It writes a new scene file with the converted parts; the open scene stays as it is. It does not "
         "render.",
         "Tutorial shows every step with pictures, Documentation explains every setting and button.",

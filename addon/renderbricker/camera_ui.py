@@ -5,14 +5,14 @@ from . import rbcore as core
 from . import common, convert, importer, props, widgets
 
 
-_VIEW_BEFORE = {}           # 3D viewport -> (view, relationship lines, statistics) before Render camera ON
+_VIEW_BEFORE = {}           # 3D viewport -> (view, relationship lines, statistics) before Render Camera ON
 
 
 _PROPS_BEFORE = {}      # Properties editor: its tab before the render camera was switched on
 
 
 def properties_output(context, on):
-    """Render camera ON: the Properties editors show the Output tab (resolution, scale, file); OFF: the
+    """Render Camera ON: the Properties editors show the Output tab (resolution, scale, file); OFF: the
     tab they had before (user, 2026-09-28)."""
     screen = context.screen
     if screen is None:
@@ -34,7 +34,7 @@ def properties_output(context, on):
 
 
 def viewport_camera(context, on):
-    """Render camera ON (and the view buttons): the 3D viewport of the button looks through the camera,
+    """Render Camera ON (and the view buttons): the 3D viewport of the button looks through the camera,
     relationship lines off, statistics on; OFF: back to how it was before (user, 2026-09-28). Without a
     3D viewport (scripts) nothing."""
     properties_output(context, on)
@@ -70,7 +70,7 @@ def viewport_camera(context, on):
 
 class MECSUB_OT_render_camera(bpy.types.Operator):
     bl_idname = "mecsub.render_camera"
-    bl_label = "Render camera"
+    bl_label = "Render Camera"
     bl_description = ("ON: the camera \"Renderbricks\" (framing the whole model) and the world \"Renderbricks Sky\" "
                       "(Physical Sky) become active and the Renderbricks render settings are taken over. OFF: the "
                       "scene's camera, world and render settings from before come back - nothing of your own setup "
@@ -365,14 +365,14 @@ def draw_sun(col, context):
         op.key, op.direction = key, 1
         row.operator("mecsub.sun_reset", text="", icon='LOOP_BACK').key = key
     seen = bool(core.sky_world().get(core.SUN_PICTURE))      # user, 2026-09-30
-    col.operator("mecsub.sun_picture", text="Sun in picture: on" if seen else "Sun in picture: off",
+    col.operator("mecsub.sun_picture", text="Sun in Picture: on" if seen else "Sun in Picture: off",
                  icon='HIDE_OFF' if seen else 'HIDE_ON', depress=seen)
     col.separator(factor=0.5)
 
 
 class MECSUB_OT_sun_picture(bpy.types.Operator):
     bl_idname = "mecsub.sun_picture"
-    bl_label = "Sun in picture"
+    bl_label = "Sun in Picture"
     bl_description = ("Off (default): the sun disc is not seen in the picture, but it lights the model as before - "
                       "highlights, sharp shadows and reflections stay. On: the sun disc is seen where the camera "
                       "looks at the sky")
@@ -472,7 +472,7 @@ class MECSUB_OT_transparent(bpy.types.Operator):
     bl_label = "Transparent"
     bl_description = ("Film Transparent together with Transparent Glass: the sky is left out of the picture "
                       "(alpha), and glass shows what lies behind it in the final image. The sky still lights "
-                      "the model. Render camera OFF brings back your own setting")
+                      "the model. Render Camera OFF brings back your own setting")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -506,7 +506,7 @@ class MECSUB_OT_samples(bpy.types.Operator):
     @classmethod
     def description(cls, context, properties):
         name = next((n for n, v in SAMPLE_LEVELS if v == properties.samples), "")
-        return (f"{name}: {properties.samples} render samples (Cycles and EEVEE). Render camera OFF brings "
+        return (f"{name}: {properties.samples} render samples (Cycles and EEVEE). Render Camera OFF brings "
                 f"your own samples back")
 
     def execute(self, context):
@@ -521,7 +521,7 @@ def draw_render_camera(L, context, render_button=True):
     on = core.render_camera_is_on(sc)
     col = L.column(align=True)
     row = col.row(align=True)
-    row.operator("mecsub.render_camera", text=f"Render camera: {'ON' if on else 'OFF'}",
+    row.operator("mecsub.render_camera", text=f"Render Camera: {'ON' if on else 'OFF'}",
                  icon='OUTLINER_OB_CAMERA' if on else 'CAMERA_DATA', depress=on)
     row.operator("mecsub.frame_camera", text="", icon='VIEW_CAMERA')
     if on:
@@ -557,4 +557,4 @@ def draw_render_camera(L, context, render_button=True):
         row.scale_y = 1.3
         op = row.operator("mecsub.render", text="Render (F12)", icon='RENDER_STILL')
         op.use_viewport = True
-        row.operator("mecsub.render_views", text="All views", icon='RENDERLAYERS')
+        row.operator("mecsub.render_views", text="All Views", icon='RENDERLAYERS')

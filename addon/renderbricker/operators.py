@@ -1,4 +1,4 @@
-"""Subdivision ON/OFF, Remove, the cache file (move, copy, switch), select, Convert headless."""
+"""Subdivision ON/OFF, Remove, the cache file (move, copy, switch), select, Convert Headless."""
 import time
 import bpy
 from bpy.props import EnumProperty, StringProperty
@@ -327,11 +327,11 @@ class MECSUB_OT_cache_after_save(bpy.types.Operator):
     bl_options = {'INTERNAL'}
     choice: EnumProperty(
         name="Cache",
-        items=[('MOVE', "Move cache here", "The cache file goes to this scene; the scene file it belonged to "
+        items=[('MOVE', "Move Cache Here", "The cache file goes to this scene; the scene file it belonged to "
                                            "before then shows its original meshes"),
-               ('COPY', "Copy cache here", "Both scene files keep a cache of their own - needs the disk space "
+               ('COPY', "Copy Cache Here", "Both scene files keep a cache of their own - needs the disk space "
                                            "of a second cache"),
-               ('LATER', "Not now", "Nothing happens; the panel keeps offering Move cache here and Copy cache "
+               ('LATER', "Not now", "Nothing happens; the panel keeps offering Move Cache Here and Copy cache "
                                     "here")],
         default='LATER', options={'SKIP_SAVE'})
 
@@ -366,7 +366,7 @@ class MECSUB_OT_cache_after_save(bpy.types.Operator):
             bpy.ops.mecsub.copy_cache('INVOKE_DEFAULT' if due and os.path.exists(due[1]) else 'EXEC_DEFAULT')
         else:
             context.scene.mecsub.summary = ("The cache file still belongs to the scene this one was saved from - "
-                                            "the panel offers Move cache here and Copy cache here")
+                                            "the panel offers Move Cache Here and Copy Cache Here")
             convert.redraw(context)
         return {'FINISHED'}
 
@@ -391,7 +391,7 @@ class MECSUB_OT_cache_switch(bpy.types.Operator):
                 return {'CANCELLED'}
             from . import edit
             left = edit.uncached(context) if core.cache_state() is not None else []
-            if left:                            # "Update cache" after editing parts (UPDATES #18)
+            if left:                            # "Update Cache" after editing parts (UPDATES #18)
                 msg = (f"Write the {len(left)} edited part{'s' if len(left) != 1 else ''} into "
                        f"{os.path.basename(core.cache_path_for(bpy.data.filepath))}? The other copies are carried "
                        f"over unchanged, nothing is converted again")
@@ -492,7 +492,7 @@ class MECSUB_OT_cache_switch(bpy.types.Operator):
 
 class MECSUB_OT_render_scene(bpy.types.Operator):
     bl_idname = "mecsub.render_scene"
-    bl_label = "Save render scene"
+    bl_label = "Save Render Scene"
     bl_description = ("Write <scene>_render.blend next to the scene, for rendering on a computer without Renderbricker "
                       "(a render farm): every converted part at the render level, the parts and their materials inside "
                       "the file - it needs neither the add-on nor the cache file. This scene stays as it is; click "
@@ -712,7 +712,7 @@ class MECSUB_OT_select(bpy.types.Operator):
 
 class MECSUB_OT_headless(bpy.types.Operator):
     bl_idname = "mecsub.headless"
-    bl_label = "Convert headless"
+    bl_label = "Convert Headless"
     bl_description = (" ".join(common.HEADLESS_ABOUT) + " The scene is saved first; the new file is "
                       "<scene>_subdiv_<add-on version>.blend next to it. The start script written beside it (.bat on "
                       "Windows, .command on macOS, .sh on Linux) can be run again by hand")
@@ -726,13 +726,13 @@ class MECSUB_OT_headless(bpy.types.Operator):
 
     def invoke(self, context, event):
         if not bpy.data.filepath:
-            self.report({'INFO'}, "Save the scene first - Convert headless continues after saving")
+            self.report({'INFO'}, "Save the scene first - Convert Headless continues after saving")
             widgets.continue_after_save(context, "mecsub.headless")
             return bpy.ops.wm.save_as_mainfile('INVOKE_DEFAULT', filepath=widgets.save_as_name(context))
         self.close_blender = memory_is_short(context)
         # a dialog of its own: the question of invoke_confirm is one line, and with the sentence about what
-        # Convert headless does it grew wider than the Blender window (seen in the tutorial pictures, run 271)
-        return context.window_manager.invoke_props_dialog(self, width=460, title="Convert headless",
+        # Convert Headless does it grew wider than the Blender window (seen in the tutorial pictures, run 271)
+        return context.window_manager.invoke_props_dialog(self, width=460, title="Convert Headless",
                                                           confirm_text="Continue")
 
     def draw(self, context):
@@ -798,7 +798,7 @@ def memory_is_short(context):
 
 
 def quit_blender():
-    """Quit this Blender (Convert headless with *Close Blender*); a function of its own so tests can replace it."""
+    """Quit this Blender (Convert Headless with *Close Blender*); a function of its own so tests can replace it."""
     bpy.ops.wm.quit_blender()
     return None
 

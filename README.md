@@ -15,10 +15,10 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 - **Cache file** – the copies can live in `<scene>_rbcache.blend` next to the scene, linked as library over­rides, so the scene file stays small; move or copy the cache with the scene, switch it off to take the copies back into the scene.
 - **Several Blender pro­cesses** – Apply and the head­less con­ver­sion share the parts among several Blenders in the back­ground; how many depends on the pro­ces­sor and the free memory.
 - **Checks** – the orig­i­nal is ver­i­fied untouched, folds and seam gaps are mea­sured after every conversion.
-- **Render camera** – a camera, a phys­i­cal sky and render set­tings of their own, switched on and off without touch­ing yours: six views around the model, sun sliders, trans­par­ent back­ground, sample levels, all views in one go.
+- **Render Camera** – a camera, a phys­i­cal sky and render set­tings of their own, switched on and off without touch­ing yours: six views around the model, sun sliders, trans­par­ent back­ground, sample levels, all views in one go.
 - **Cycles | EEVEE** – either engine in the view­port and for ren­der­ing; EEVEE gets a sun lamp that follows the sky and comes close to Cycles.
 - **Edges: Shader or Bevel** – the sharp edges of the parts rounded by the importer's mate­rial, or with a real bevel in the smooth copies: a round outline, the same in Cycles and EEVEE, clean in close-ups; one radius for both.
-- **Bevel maps for EEVEE** – an option that bakes the rounded edges of the smooth parts into new maps, so round rims come out clean in EEVEE.
+- **Bevel Maps for EEVEE** – an option that bakes the rounded edges of the smooth parts into new maps, so round rims come out clean in EEVEE.
 - **Phys­i­cal­bricks mate­ri­als** – one button switches every Mecabricks mate­rial of the file to Phys­i­cal­bricks, phys­i­cally based LEGO mate­ri­als (ABS with sub­sur­face scat­ter­ing, glass with absorp­tion in the volume, rubber, pearl, metal, glitter, speckle, opal), and back to the orig­i­nal mate­ri­als exactly as imported; Cycles and EEVEE, Blender 5.0 or newer. With it: **Parts Jitter**, every part moved and turned a little.
 
   ![Materials: Mecabricks | Physicalbricks (1) with Dispersion (2), Glass: Volume | Surface (3), Glow in the dark (4), Yellowing (5), SSS Factor (6), SSS (mm) (7) and the distances of the material groups (8)](docs/images/tutorial/TM_materials_physicalbricks.webp)
@@ -50,11 +50,11 @@ To build the package from the source instead: `python scripts/core/build_addon.p
 
 ## Usage
 
-- **Apply** con­verts the parts in the col­lec­tions of the list (or the selec­tion): select a part of the model and press **+** to list its col­lec­tion – an imported model is listed already, which­ever way it was imported. Choose view­port and render level first; with "Cache file next to the scene" the scene is saved auto­mat­i­cally once the cache is written.
+- **Apply** con­verts the parts in the col­lec­tions of the list (or the selec­tion): select a part of the model and press **+** to list its col­lec­tion – an imported model is listed already, which­ever way it was imported. Choose view­port and render level first; with "Cache File Next to the Scene" the scene is saved auto­mat­i­cally once the cache is written.
 - **Sub­di­vi­sion: ON / OFF** switches every link between the sub­di­vided copy and the original.
 - **F12 / Ctrl+F12** render with the render level.
-- **Convert head­less** does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the con­verted parts; the open scene stays as it is. It does not render.
-- **Save render scene** writes `<scene>_render.blend` for com­put­ers without Ren­der­bricker (render farms): all parts at the render level, parts and mate­ri­als inside the file. A scene with a cache file needs the add-on to show its mate­ri­als and to render the render level – the render scene does not.
+- **Convert Head­less** does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the con­verted parts; the open scene stays as it is. It does not render.
+- **Save Render Scene** writes `<scene>_render.blend` for com­put­ers without Ren­der­bricker (render farms): all parts at the render level, parts and mate­ri­als inside the file. A scene with a cache file needs the add-on to show its mate­ri­als and to render the render level – the render scene does not.
 
 Batch con­ver­sion of many models (system Python):
 
@@ -69,7 +69,7 @@ It expects `01_Sources/<model>.zmbx` beside the code, writes `02_Imports/` and `
 - **Ideas and sug­ges­tions:** [Dis­cus­sions → Ideas](https://github.com/Renderbricks/Renderbricker/discussions/categories/ideas) – others can comment and vote.
 - **Ques­tions:** [Dis­cus­sions → Q&A](https://github.com/Renderbricks/Renderbricker/discussions/categories/q-a)
 - **Your renders:** [Dis­cus­sions → Show and tell](https://github.com/Renderbricks/Renderbricker/discussions/categories/show-and-tell)
-- **Bugs:** [Issues](https://github.com/Renderbricks/Renderbricker/issues/new/choose) – with the Ren­der­bricker and Blender version and, if you can, the log file (option *Log file* in the panel).
+- **Bugs:** [Issues](https://github.com/Renderbricks/Renderbricker/issues/new/choose) – with the Ren­der­bricker and Blender version and, if you can, the log file (option *Log File* in the panel).
 
 ## Repository layout
 

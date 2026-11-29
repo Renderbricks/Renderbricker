@@ -63,7 +63,7 @@ def draw_log(L, s):
 
 
 def write_log(context, label):
-    """Append the result of an operator to <scene>_Renderbricker.log (option Log file, user 2026-09-28):
+    """Append the result of an operator to <scene>_Renderbricker.log (option Log File, user 2026-09-28):
     date, add-on and Blender version, scene, settings, the summary and the full problem list."""
     s = context.scene.mecsub
     path = log_path()

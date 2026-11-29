@@ -11,7 +11,7 @@ belong on the import. The workflow:
    back on its existing copies.
 3. With the cache file, the new copies stay in the scene until the scene is saved: then they are written into the
    cache by themselves (_cache_on_save; the other copies are carried over unchanged, cache.write_cache_steps) and the
-   scene is saved once more. Until then the panel names them under Apply ("Update cache" does it at once).
+   scene is saved once more. Until then the panel names them under Apply ("Update Cache" does it at once).
 An import edited with Subdivision OFF (or through the Mode menu) is converted again too when Edit Mode is left - its
 links stay OFF.
 
@@ -131,7 +131,7 @@ class MECSUB_OT_edit_finish(bpy.types.Operator):
         s = context.scene.mecsub
         left = uncached(context)
         s.summary = "Edited: " + "; ".join(texts) + (
-            f" - {len(left)} edited part{'s' if len(left) != 1 else ''} not in the cache yet (Update cache)" if left else "")
+            f" - {len(left)} edited part{'s' if len(left) != 1 else ''} not in the cache yet (Update Cache)" if left else "")
         from . import props
         props.refresh_state(context)
         self.report({'INFO'}, "Renderbricker: " + s.summary)

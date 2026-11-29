@@ -1,4 +1,4 @@
-"""F12 and Ctrl+F12 with the render level, and All views (render slots, timers)."""
+"""F12 and Ctrl+F12 with the render level, and All Views (render slots, timers)."""
 import contextlib
 import bpy
 from bpy.app.handlers import persistent

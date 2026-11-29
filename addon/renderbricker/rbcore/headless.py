@@ -120,7 +120,7 @@ def _worker_share(i, n, users, weight, total_w):
 def _parent(users, weight, total_w):
     """The parent role, in the order a user reads it in the console and the log: head of the log, conversion,
     what was left out, result files."""
-    _log(f"=== {datetime.datetime.now():%Y-%m-%d %H:%M:%S}  Convert headless  "
+    _log(f"=== {datetime.datetime.now():%Y-%m-%d %H:%M:%S}  Convert Headless  "
          f"(Blender {bpy.app.version_string})\nsystem: {memory.machine_line()}\n"      # UPDATES #63
          f"scene: {bpy.data.filepath}\nresult: {config.TARGET}\n"
          f"settings: viewport {config.VIEW_LEVEL}, render {config.RENDER_LEVEL}, variant "

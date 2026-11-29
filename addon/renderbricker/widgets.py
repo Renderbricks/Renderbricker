@@ -199,7 +199,7 @@ def draw_levels(L, s, context):
     """Viewport / render level with a warning above 2 (user, 2026-09-28): every level multiplies the
     faces by three to four - level 3 costs a lot of memory and time for hardly visible gain."""
     col = L.column(align=True)
-    col.label(text="Subdivision levels")
+    col.label(text="Subdivision Levels")
     col.prop(s, "view_level")
     col.prop(s, "render_level")
     if s.view_level > 2 or s.render_level > 2:
@@ -228,7 +228,7 @@ _AFTER_SAVE = []          # the one pending "continue after the first save" hand
 
 def continue_after_save(context, idname, **kwargs):
     """Run the operator `idname` again once the scene has been saved for the first time - Apply, Write cache and
-    Convert headless open Save As on an unsaved scene and continue by themselves afterwards (maintainer
+    Convert Headless open Save As on an unsaved scene and continue by themselves afterwards (maintainer
     2026-10-06). One shot: removed after the next save; a save more than ten minutes later (the dialog was
     cancelled and the scene saved some other time) does not start it."""
     import time

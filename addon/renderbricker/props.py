@@ -217,7 +217,7 @@ class MECSUB_CollectionItem(bpy.types.PropertyGroup):
     collection: PointerProperty(type=bpy.types.Collection, name="Collection",
                                 description="Apply, Check, On/Off, Levels and Remove work on the parts in this "
                                             "collection and its child collections")
-    render: bpy.props.BoolProperty(name="Render camera", default=False, update=_collection_render_update,
+    render: bpy.props.BoolProperty(name="Render Camera", default=False, update=_collection_render_update,
                                    description="With the render camera on, only the collections marked here are "
                                                "shown and rendered (none marked: everything)")
 
@@ -539,8 +539,8 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
                                 description="Apply, Check, On/Off, Levels and Remove work on the parts in this "
                                             "collection and its child collections")
     variant: EnumProperty(name="Variant", items=[
-        ('A', "A - Mecabricks normals", "Subdivision interpolates the imported custom normals (soft logo)"),
-        ('B', "B - geometric normals", "Normals of the smoothed surface, creased edges sharp (crisp logo)")], default='A')
+        ('A', "A - Mecabricks Normals", "Subdivision interpolates the imported custom normals (soft logo)"),
+        ('B', "B - Geometric Normals", "Normals of the smoothed surface, creased edges sharp (crisp logo)")], default='A')
     view_level: IntProperty(name="Viewport", default=1, min=0, max=4, update=_levels_update,
                             description="Subdivision shown in the viewport (0: the original mesh - no viewport copy "
                                         "is stored, the file gets about a fifth smaller). Levels already baked "
@@ -551,7 +551,7 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
     prev_view_level: IntProperty(default=1)     # the confirmed levels (question above 2)
     prev_render_level: IntProperty(default=2)
     use_cores: bpy.props.BoolProperty(
-        name="Use several Blender processes", default=True,
+        name="Use Several Blender Processes", default=True,
         description="Apply on larger scenes (about 40 meshes and more) starts several Blenders in the "
                     "background that share the parts, and loads the result into this scene - the scene is saved "
                     "first. How many depends on the processor and the free memory; every one of them uses "
@@ -594,24 +594,24 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
         description="Facets of the bevel across an edge: 1 is a flat chamfer, 3 rounds the outline. The shading "
                     "is round with any number")
     edge_shader_too: bpy.props.BoolProperty(
-        name="Bevel shader too", default=False,
+        name="Bevel Shader Too", default=False,
         update=lambda self, context: _shader_too(context),
         description="For a test: the importer's bevel shader rounds the edges on top of the real bevel (Cycles: "
                     "Bevel node, EEVEE: its map), at the Radius. Takes effect at once, no Apply")
     smooth_maps: bpy.props.BoolProperty(
-        name="Bevel maps for EEVEE", default=False,
+        name="Bevel Maps for EEVEE", default=False,
         description="EEVEE has no bevel shader; the importer shows a small baked map there, made for the coarse "
                     "import. With this on, Apply bakes the rounded edges of every converted part from its smooth "
                     "copy into a new map of the same size, so round rims come out clean in EEVEE. About a second "
                     "per part. The import mesh keeps its map, Remove takes the new maps out again")
     use_cache: bpy.props.BoolProperty(
-        name="Cache file next to the scene", default=True, update=_cache_update,
+        name="Cache File Next to the Scene", default=True, update=_cache_update,
         description="The subdivided copies are kept in <scene>_rbcache.blend next to the scene and "
                     "linked into it (as library overrides that carry the scene's materials): the scene file "
                     "stays about as large as the import. Needs a saved scene")
     use_log: bpy.props.BoolProperty(
-        name="Log file", default=False,
-        description="Write the results of Apply, Check and Convert headless into <scene>_Renderbricker.log "
+        name="Log File", default=False,
+        description="Write the results of Apply, Check and Convert Headless into <scene>_Renderbricker.log "
                     "next to the scene (appended, with date, settings and the full problem list). "
                     "Needs a saved scene")
     # Real Dimensions (scale_ui.py; maintainer 28.11.2026): the size of the file's Mecabricks models - no update

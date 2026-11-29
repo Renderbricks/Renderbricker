@@ -44,35 +44,42 @@ class MECSUB_PT_panel(bpy.types.Panel):
         if s.wt_active:
             guide.draw_guide(L, context)
             return
-        camera_ui.draw_import(L, context)       # at the very top (user, 2026-09-30)
-        materials_ui.draw_materials(L, context)     # Mecabricks | Physicalbricks, right after an import (#59)
+        # the order of the work, the sections parted by lines (maintainer 29.11.2026: „Startguide müsste aus meiner
+        # Sicht ganz oben sitzen“ - „Bereiche von der Logik … optisch voneinander trennt“ - „Apply oben darüber und da
+        # drunter kann man dann hier die Sachen einstellen“)
         row = L.row()
         row.scale_y = 1.3
         row.operator("mecsub.guide_start", icon='HELP')
+        line(L)
+        camera_ui.draw_import(L, context)       # Import from Mecabricks and Real Dimensions (user, 2026-09-30)
+        materials_ui.draw_materials(L, context)     # Mecabricks | Physicalbricks, right after an import (#59)
+        line(L)
         body = L.column()
         body.enabled = not s.running
         source = context.scene.get(core.RENDER_SCENE_MARK)
-        if source:                              # a file written by "Save render scene" (UPDATES #25)
+        if source:                              # a file written by "Save Render Scene" (UPDATES #25)
             col = body.box().column(align=True)
             col.label(text="Render scene of", icon='INFO')
             col.label(text=str(source), icon='BLANK1')
         props.draw_scope(body, s)
+        widgets.apply_button(body, context)     # Apply over the settings it uses
         body.prop(s, "variant", text="")
         widgets.draw_levels(body, s, context)
         widgets.draw_edges(body, s)
-        widgets.apply_button(body, context)
         left = edit.uncached(context)            # parts edited and converted again, still in the scene file (#18)
         if left:
             box = body.box()
             col = box.column(align=True)
             n = len(left)
             col.label(text=f"{n} edited part{'s' if n != 1 else ''} not in the cache", icon='INFO')
-            col.operator("mecsub.cache_switch", text="Update cache", icon='FILE_REFRESH').target = True
+            col.operator("mecsub.cache_switch", text="Update Cache", icon='FILE_REFRESH').target = True
         body.prop(s, "use_cores")
         widgets.draw_low_memory(body, s)
         body.prop(s, "use_cache")
         logfile.draw_log(body, s)
+        line(body)
         camera_ui.draw_render_camera(body, context)
+        line(L)
         # from here the rows that can hold a bar: drawn outside the greyed body, each enabled only for its own bar
         draw_cache_box(L.column())
         row = L.row(align=True)
@@ -90,14 +97,22 @@ class MECSUB_PT_panel(bpy.types.Panel):
         if not progress_in(row, s, "remove"):
             row.operator("mecsub.remove", icon='X')
             row.operator("mecsub.remove", text="Remove All", icon='TRASH').whole = True
+        line(L)
         body = L.column()
         body.enabled = not s.running
-        body.separator()
         body.operator("mecsub.headless", icon='CONSOLE')
         body.operator("mecsub.render_scene", icon='RENDER_STILL')
         draw_help_links(body)
         widgets.draw_summary(L, s)
         wrapped(L, COPYRIGHT, context, center=True)     # centred under Documentation (user, 2026-09-29)
+
+
+def line(L):
+    """A horizontal line between two sections of the panel (Blender 4.2 and newer; a gap before)."""
+    try:
+        L.separator(type='LINE')
+    except TypeError:
+        L.separator()
 
 
 def progress_in(L, s, where):
@@ -135,10 +150,10 @@ def draw_cache_box(L, only_trouble=False):
         col.label(text=name, icon='BLANK1')
         sub = box.column(align=True)
         if not progress_in(sub, bpy.context.scene.mecsub, "move_cache"):
-            sub.operator("mecsub.move_cache", icon='FILE_FOLDER', text="Move cache here")
-        sub.operator("mecsub.copy_cache", icon='DUPLICATE', text="Copy cache here")
+            sub.operator("mecsub.move_cache", icon='FILE_FOLDER', text="Move Cache Here")
+        sub.operator("mecsub.copy_cache", icon='DUPLICATE', text="Copy Cache Here")
     else:
-        col.label(text="Cache file:", icon='FILE_BLEND')
+        col.label(text="Cache File:", icon='FILE_BLEND')
         col.label(text=name, icon='BLANK1')
 
 

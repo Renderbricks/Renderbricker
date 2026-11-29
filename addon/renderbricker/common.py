@@ -162,11 +162,11 @@ def problem_text(p):
     return f"{p.obj} ({p.part}): {p.info}" if named else f"{p.obj}: {p.info}"
 
 
-# ---------------------------------------------------------------- what Convert headless does
+# ---------------------------------------------------------------- what Convert Headless does
 # One wording at every place - tooltip, the question before it starts, the guide, the console, the reference
 # (UPDATES #41: the maintainer had read "headless" as rendering without an open Blender; 2026-10-11: "Es muss
-# klarer sein, was headless genau macht." - "Satz passt, Name bleibt Convert headless").
-HEADLESS_ABOUT = ("Convert headless does the same as Apply, but outside Blender in a console window – for large "
+# klarer sein, was headless genau macht." - "Satz passt, Name bleibt Convert Headless").
+HEADLESS_ABOUT = ("Convert Headless does the same as Apply, but outside Blender in a console window – for large "
                   "scenes.",
                   "It writes a new scene file with the converted parts; the open scene stays as it is.",
                   "It does not render.")
@@ -175,7 +175,7 @@ HEADLESS_CLOSE = "Close Blender now and open the result when it is done"
 HEADLESS_CLOSE_WHY = ("Recommended on computers with little memory: the open scene then leaves its memory to the "
                       "conversion. Ticked by itself when the free memory is short for this scene.")
 # the memory stop of Apply in the window names the way out (UPDATES #68)
-MEMORY_WAY_OUT = ", or use Convert headless and let it close Blender"
+MEMORY_WAY_OUT = ", or use Convert Headless and let it close Blender"
 
 
 # ---------------------------------------------------------------- panel

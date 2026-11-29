@@ -826,7 +826,7 @@ def _parallel(users, weight, total_w, jobs, scene_path=None):
     return skipped, failed
 
 
-LOG = config.opt("--log", "")       # headless conversion with the add-on's option Log file
+LOG = config.opt("--log", "")       # headless conversion with the add-on's option Log File
 
 
 def say(msg):

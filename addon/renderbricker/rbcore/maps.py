@@ -1,4 +1,4 @@
-"""Bevel maps for EEVEE, baked from the smooth copies (UPDATES #40).
+"""Bevel Maps for EEVEE, baked from the smooth copies (UPDATES #40).
 
 EEVEE has no Bevel node. The importer shows Mecabricks' baked normal map there instead - made for the coarse import
 mesh, 256 px, with scalloped round rims. Here the map is made from the smooth copy itself: the normals Cycles' Bevel

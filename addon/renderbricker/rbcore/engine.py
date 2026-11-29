@@ -136,7 +136,7 @@ def scale_sizes(scene, light=None):
 
 def sync(scene):
     """Sky and lamp for the scene's engine: Cycles - sun disc on, lamp hidden; EEVEE - sun disc off
-    (the camera may still see it, "Sun in picture"), lamp on and following the sky. Outside the render
+    (the camera may still see it, "Sun in Picture"), lamp on and following the sky. Outside the render
     camera the lamp is hidden. Idempotent; writes only what changes."""
     sky = camera.sky_world()
     ob = lamp_object(scene, create=False)

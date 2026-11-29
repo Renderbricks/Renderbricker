@@ -6,7 +6,7 @@ from . import workscene
 
 
 # ---------------------------------------------------------------- render camera (user, 2026-09-28)
-# "Render camera: ON" creates the camera "Renderbricks" (framing the model to fill the picture, clip
+# "Render Camera: ON" creates the camera "Renderbricks" (framing the model to fill the picture, clip
 # end 1000) and a world "Renderbricks Sky" of its own (Physical Sky), makes both active and takes over
 # the render settings of the Renderbricks setup scene (setup/renderbricks_setup.blend in the add-on).
 # The scene's camera, world and render settings before are kept in the scene and come back with OFF -
@@ -358,7 +358,7 @@ SUN_PICTURE = "rb_sun_in_picture"       # sky world: the sun disc is seen by the
 CAMERA_SKY = "Sky (camera)"
 
 
-PICTURE_MIX = "Sun in picture"
+PICTURE_MIX = "Sun in Picture"
 
 
 def _main_sky(world):
@@ -503,7 +503,7 @@ with bpy.data.libraries.load(lib) as (src, dst):
 sc = bpy.context.scene
 sc.world = dst.worlds[0]
 nt = sc.world.node_tree
-mix = nt.nodes.get("Sun in picture")        # the panorama lights Bottom: the sky with the sun disc
+mix = nt.nodes.get("Sun in Picture")        # the panorama lights Bottom: the sky with the sun disc
 if mix is not None:
     for l in list(nt.links):
         if l.to_socket == mix.inputs[0]:
@@ -925,7 +925,7 @@ ISOLATE_FLAG = "rb_cam_hidden"      # object: what the render camera hid (1 view
 
 
 def isolate(scene, collections):
-    """Render camera with chosen collections (user, 2026-09-28): only their parts are shown and rendered.
+    """Render Camera with chosen collections (user, 2026-09-28): only their parts are shown and rendered.
     Every other object of the scene (not the camera) is disabled in viewports and renders; what was
     hidden before stays as it is and is not recorded, so unisolate() gives back exactly the state
     before. Returns the number of objects hidden."""

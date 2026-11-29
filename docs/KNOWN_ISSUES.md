@@ -23,6 +23,24 @@ Variant B (geo­met­ric normals) gives crisper logos but does not keep the cust
 import, so the shading of some sur­faces differs from Mecabricks. Variant A keeps it and is the
 default.
 
+## Bevel Maps for EEVEE
+
+- **Some parts get no bevel map.** In a few scenes some parts keep Mecabricks' own map in EEVEE
+  after Apply – in *Jestro's Volcano Lair*, for example, 22408, 22395, 22391uv, 24101uv, 24128uv
+  and the minifig­ure legs 3817uv3. Cycles rounds their edges as usual; only the EEVEE view lacks the
+  clean rounding. To be fixed in the next update.
+- **A new Radius does not reach the maps.** With *Edges: Shader* a new Radius takes effect at once
+  in Cycles, but bevel maps already baked keep the old round­ing, also after Shift+click on Apply.
+  Until the next update: **Remove** the parts and **Apply** again.
+- **The size of a map** is the size of the Mecabricks map it replaces, mostly 256 px; it cannot be
+  set yet.
+
+## Shading at some joints
+
+A few parts show a shading fault at a joint after Apply – the arm 24101uv of a Nexo Knight, for
+example, where it meets the shoulder. Switch that part back to its import with *Selected* and
+**Sub­di­vi­sion: ON / OFF** if the spot is visible in the picture. To be fixed in the next update.
+
 ## EEVEE: glass and insides
 
 EEVEE refracts only what is already in the picture. Behind a window pane the room is hidden by the pane itself, so EEVEE shows the sky there and the glass looks milky, where Cycles shows the dark room behind it. For the same reason EEVEE lit the insides of arches and rooms brighter than Cycles; since 1.2.7 the EEVEE button lets rays hit back faces (Back­face Hit), and arches and door­ways come out nearly as dark as in Cycles – small insides stay a little lighter. Real trans­parency, thicker panes or a reflec­tion probe did not change the glass in tests; for pic­tures with glass in front, use Cycles.
