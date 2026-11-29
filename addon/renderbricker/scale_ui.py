@@ -255,9 +255,9 @@ class MECSUB_OT_real_dimensions(bpy.types.Operator):
     bl_description = ("On (the standard): Mecabricks models have the size of the real LEGO parts - a 2 x 4 brick is "
                       "32 mm long. Off: the size Mecabricks imports them in, a thousand times larger - the same brick "
                       "is 32 m long. Switching changes every Mecabricks model of this file with its materials, the "
-                      "Renderbricks camera and the view, and sets the scene's length unit to centimetres (on) or metres "
-                      "(off); a model imported later is brought to the same size. Your own "
-                      "lights, cameras and objects stay as they are")
+                      "Renderbricks camera and the view, and sets the scene's length unit to centimetres (on) or "
+                      "metres (off); a model imported later is brought to the same size. Your own lights, cameras "
+                      "and objects stay as they are")
     bl_options = {'REGISTER', 'UNDO'}
 
     state: bpy.props.EnumProperty(items=(('TOGGLE', "Toggle", ""), ('ON', "On", ""), ('OFF', "Off", "")),
