@@ -24,7 +24,10 @@ import time
 
 import bpy
 
-REDRAW = 0.15                     # seconds between two redraws of the window while the import blocks
+REDRAW = 0.15                     # seconds at least between two redraws of the bar while the import blocks
+SHARE = 9                         # and after a redraw at least SHARE times its own duration: the bar costs at most
+                                  # about 10 % of the import (29.11.2026: NINJAGO City 1213 s with the bar, 198 s
+                                  # without - the whole window was redrawn after every part, 0.15 - 0.5 s each)
 COST = {'configuration': 6.0, 'part': 1.2, 'shell': 2.0}   # ms per item, as Dev's ImportProgress (Blender 5.2)
 PACKAGES = ("mecabricks advanced", "mecabricks lite")
 STATE = {'active': False, 'done': 0.0, 'total': 1.0, 'stage': "", 'seen': {}, 'counts': {}, 'stamp': 0.0,
@@ -83,11 +86,29 @@ def _no_ghost():
         STATE['no_ghost'] = True
 
 
-def _redraw_panels():
+def _sidebars():
+    """(window, area, region) of every 3D view's sidebar - the region that shows the bar."""
     for window in bpy.context.window_manager.windows:
         for area in window.screen.areas:
-            if area.type == 'VIEW_3D':
-                area.tag_redraw()
+            if area.type != 'VIEW_3D':
+                continue
+            for region in area.regions:
+                if region.type == 'UI' and region.width > 1:
+                    yield window, area, region
+
+
+def _redraw_panels():
+    for _window, _area, region in _sidebars():
+        region.tag_redraw()
+
+
+def _draw_sidebars():
+    """Only the sidebars drawn and the window swapped (redraw_timer DRAW_SWAP tags one region, wm_operators.cc
+    3829-3833): the 3D view and the Outliner keep their last picture - DRAW_WIN_SWAP tagged every area (3777-3787),
+    and with tens of thousands of parts each redraw took longer than the import step it reported."""
+    for window, area, region in list(_sidebars()):
+        with bpy.context.temp_override(window=window, area=area, region=region):
+            bpy.ops.wm.redraw_timer(type='DRAW_SWAP', iterations=1)
 
 
 def _show(force=False):
@@ -96,16 +117,16 @@ def _show(force=False):
     if bpy.app.background:
         return
     now = time.perf_counter()
-    if not force and now - STATE['stamp'] < REDRAW:
+    if not force and now < STATE['stamp']:
         return
-    STATE['stamp'] = now
     try:
         _pump()
-        _redraw_panels()
-        bpy.ops.wm.redraw_timer(type='DRAW_WIN_SWAP', iterations=1)
+        _draw_sidebars()
         STATE['redraws'] += 1
     except Exception:  # noqa: BLE001 the bar must never stop the import
         pass
+    end = time.perf_counter()
+    STATE['stamp'] = end + max(REDRAW, SHARE * (end - now))       # the next redraw not before this
 
 
 def _start(content):
