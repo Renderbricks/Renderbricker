@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
-## [Unreleased]
+## [1.4.0] – 2026-11-29
 
 - **No Relationship Lines during and after an import.** *Import from Mecabricks* switches off the Relationship Lines of the 3D views before the import starts, and every import – whichever way – switches them off once the model has arrived: the dashed lines from every part to its Empty no longer fill the view.
 - **Bevel Maps for EEVEE and the switch Use Several Blender Processes are left out for now.** Both are being reworked. Apply bakes no bevel maps, also in a scene where the option was on; EEVEE shows the importer's own maps, as before the option. Apply on larger scenes still converts in several Blender processes, as it always did by default.
