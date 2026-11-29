@@ -17,7 +17,8 @@ the button is greyed out, with a note and links below it to [Mecabricks Lite](ht
 into the col­lec­tion list (see *Col­lec­tion / Selected* below), so Apply works right after the import –
 which­ever way the model is imported: this button, *File > Import* or the importer's own panel.
 While the import runs, a bar in place of the button shows how far it is – *Import­ing Con­fig­u­ra­tions n /
-total*, then *Import­ing Parts n / total*; the button comes back when the model is there. Clicks into Blender
+total*, then *Import­ing Parts n / total*; the button comes back when the model is there. The 3D view shows the model once the import is done – drawing
+it part by part made large imports several times slower. Clicks into Blender
 during the import are ignored. The import cannot be stopped there.
 
 ![During the import: the load bar in place of Import from Mecabricks (1), Real Dimensions directly below (2)](images/tutorial/T02c_import_bar.webp)
