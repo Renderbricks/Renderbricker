@@ -41,7 +41,7 @@ To build the package from the source instead: `python scripts/core/build_addon.p
 
 ## Documentation
 
-- [Quick start](docs/QUICKSTART.md) – the work­flow in seven steps
+- [Quick start](docs/QUICKSTART.md) – the work­flow in nine steps
 - [Tuto­rial](docs/TUTORIAL.md) – every step with pic­tures
 - [Ref­er­ence](docs/REFERENCE.md) – all set­tings and buttons
 - [Trou­bleshoot­ing](docs/TROUBLESHOOTING.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Glos­sary](docs/GLOSSARY.md)

@@ -42,7 +42,7 @@ names the start script; run it in a ter­mi­nal of your choice: `sh <scene>_sub
 
 **The view­port is slow.** Set the view­port level to 1 or 0; the render level stays as it is.
 
-**The scene file is large.** Switch on *Cache file next to the scene* – the copies then live in
+**The scene file is large.** Switch on *Cache File Next to the Scene* – the copies then live in
 the cache file.
 
 </div>

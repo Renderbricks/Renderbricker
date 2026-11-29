@@ -28,6 +28,6 @@ by the back­ground Blenders that convert larger scenes.
 
 **Ren­der­bricks Sky / Ren­der­bricks Sun.** The world of the render camera: Blender's phys­i­cal sky (Sky Texture) with a sun at a height and direc­tion set by the sun sliders. Cycles is lit by the sky and its sun disc; EEVEE takes that sun only very weakly, so with EEVEE a sun lamp *Ren­der­bricks Sun* follows the sky, with the strength and colour the sun has in Cycles.
 
-**Import scale 0.001.** Mecabricks parts at their real size in Blender's metric units (a 2×4 brick 3.2 cm long). The reworked Mecabricks importers use it by default; scale 1 makes one mil­lime­tre one unit. Ren­der­bricker's switch *Real Dimen­sions* (on by default) brings every Mecabricks model of a file to this size, also the ones imported later.
+**Import scale 0.001.** Mecabricks parts at their real size in Blender's metric units (a 2×4 brick 3.2 cm long). The Mecabricks importers bring a model in at scale 1, a thou­sand times larger – one mil­lime­tre is one unit. Ren­der­bricker's switch *Real Dimen­sions* (on by default) brings every Mecabricks model of a file to the real size, also the ones imported later.
 
 </div>

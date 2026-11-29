@@ -27,14 +27,14 @@ body:
     id: addon
     attributes:
       label: Renderbricker version
-      description: Shown in the header of the panel, e.g. 1.1.0
+      description: Shown in the header of the panel, e.g. 1.4.0
     validations:
       required: true
   - type: input
     id: blender
     attributes:
       label: Blender version
-      placeholder: e.g. 5.2.2 LTS
+      placeholder: e.g. 5.3.1
     validations:
       required: true
   - type: dropdown
@@ -55,8 +55,11 @@ body:
         - Viewport – Cycles
         - F12 render
         - Edit Mode
+        - Import from Mecabricks / Real Dimensions
+        - Physicalbricks materials
         - Apply / Remove / Check
-        - Render camera
+        - Convert Headless
+        - Render Camera
         - Somewhere else (describe above)
     validations:
       required: true
@@ -64,7 +67,7 @@ body:
     id: cache
     attributes:
       label: Cache file
-      description: The option *Cache the result next to the scene* in the panel.
+      description: The option *Cache File Next to the Scene* in the panel.
       options: ["On", "Off", "Don't know"]
     validations:
       required: true

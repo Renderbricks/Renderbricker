@@ -2,7 +2,7 @@
 
 # Tutorial – from a Mecabricks scene to smooth, render-ready parts
 
-<!-- Pictures: Blender 5.2.2, the Italian Riviera, yellow numbered markers, 1896 px wide (the text
+<!-- Pictures: Blender 5.3.1, the Italian Riviera, yellow numbered markers, 1896 px wide (the text
 column at 2x); made with the scripts in _CLAUDE_/scripts/tutorial (local). -->
 
 [![The life ring on the boat: imported (right) and after Renderbricker (left)](images/tutorial/T07_compare.webp)](images/tutorial/T07_compare.webp?raw=true)
@@ -22,7 +22,7 @@ and going back to the plain import.
 [*Italian Riviera*](https://www.mecabricks.com/en/models/qxv4E8VdadJ) by Nicolas 'Scrubs' Jarraud:
 3297 parts of 810 dif­fer­ent kinds.
 
-**Time:** about 15 minutes; the con­ver­sion itself takes under 2 minutes for this scene.
+**Time:** about 15 minutes; the con­ver­sion itself takes about four minutes for this scene.
 
 **The times in this tuto­rial** were mea­sured on this com­puter – yours will differ:
 
@@ -32,11 +32,11 @@ and going back to the plain import.
 | Processor | Intel Core Ultra 9 275HX, 24 cores |
 | Memory | 96 GB DDR5-5600 |
 | Graphics | NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB (renders with OptiX) |
-| System | Windows 11 Pro, Blender 5.2.2 LTS |
+| System | Windows 11 Pro, Blender 5.3.1 |
 | Scene files | on an external USB hard disk (WD Elements) – loading and saving are faster on an SSD |
 
 The con­ver­sion runs on the pro­ces­sor: Ren­der­bricker starts one Blender process per two cores, as many
-as the free memory allows – here twelve. The graph­ics card only matters for rendering.
+as the free memory allows – here eleven. The graph­ics card only matters for rendering.
 
 **Four words used below:**
 
@@ -158,8 +158,8 @@ with level 1, and F12 switches to level 2 only while it renders.
 ![Apply running: progress bar (1) and Esc to cancel (2)](images/tutorial/T04_apply_progress.webp)
 
 A progress bar shows the parts done and the time left (1); **Esc** cancels (2). Blenders in the
-back­ground share the work – for the Italian Riviera twelve of them con­verted the 810 parts in
-87 seconds. At the end the scene is saved.
+back­ground share the work – for the Italian Riviera eleven of them con­verted the 810 parts in
+242 seconds, with the scene on the exter­nal disk. At the end the scene is saved.
 
 ![After Apply: the summary (1), Subdivision: ON (2) and the cache file (3)](images/tutorial/T05_apply_result.webp)
 
@@ -297,10 +297,10 @@ Right after *Save As* under another name or in another folder, Ren­der­bricker
 
 ![After Not now: the cache of another scene (1) with Move and Copy (2, 3)](images/tutorial/T09_save_as.webp)
 
-After *Not now* the panel keeps saying **Cache of another scene** (1) and offers **Move Cache Here** (2) and
+After *Not now* the panel keeps saying **Cache of Another Scene** (1) and offers **Move Cache Here** (2) and
 **Copy Cache Here** (3) until you decide. *File → Save Copy* asks nothing: the open scene keeps its cache.
 
-**Check:** the panel shows *Cache file:* with the new name, e.g.
+**Check:** the panel shows *Cache File:* with the new name, e.g.
 `Italian_Riviera_Tutorial_SaveAs_rbcache.blend`.
 
 ---
@@ -320,7 +320,7 @@ A ter­mi­nal shows the progress; the result is written next to the scene as a 
 Italian_Riviera_Headless.blend  →  Italian_Riviera_Headless_subdiv_1-3-0.blend
 ```
 
-The end of the ter­mi­nal for the Italian Riviera:
+The name carries the version of the add-on. The end of the ter­mi­nal for the Italian Riviera, here with version 1.3.0:
 
 ```
 PROGRESS [##############################] 810/810 meshes  100.0 %  elapsed 1:15  left ~0:00  3036.003
@@ -358,7 +358,7 @@ Apply, so edits belong on the imported mesh – Ren­der­bricker switches to it
 ![Back in Object Mode: converted again (1), not in the cache yet (2), the summary (3)](images/tutorial/T12b_converted.webp)
 
 **Check:** the summary reads *Edited: 30340.002: con­verted again* (3). With the cache file the new
-copy is still in the scene file – the panel says so under Apply (2). **Save** the scene: the edited
+copy is still in the scene file – the panel says so below the edge set­tings (2). **Save** the scene: the edited
 parts go into the cache by them­selves (the other copies are carried over, nothing is con­verted
 again), and the note disappears. **Update Cache** does it at once.
 
@@ -416,7 +416,7 @@ opens in Physicalbricks.
 3. **Glass: Volume | Surface** – the colour of trans­par­ent parts from their thick­ness, as in real glass, or on their surface: faster, but without the darker thick places.
 4. **Glow in the dark** and its **Strength** – the after­glow of the phos­pho­res­cent colours.
 5. **Yel­low­ing** – how yellow uncoloured plastic has turned with age.
-6. **SSS Factor** – how far light travels inside the plastic, for every colour at once (1 to 2).
+6. **SSS Factor** – how far light travels inside the plastic, for every colour at once (0.67 at the start; 1 is the colour's record).
 7. **SSS (mm)** – the same as a dis­tance in mil­lime­tres: type one in, and the SSS Factor follows.
 8. Every group of colours with its dis­tance at the current factor – solid, rubber, glitter and speckle, Phos­pho­res­cent White, the neon colours.
 
@@ -459,7 +459,8 @@ Every level has three to four times the faces of the one below. A level above 2 
 
 ### Low Memory
 
-How the Blender pro­cesses share the parts. *Off* gives each its share at once – the fastest way.
+Apply con­verts larger scenes in several Blenders in the back­ground, as many as the pro­ces­sor and the
+free memory allow. Low Memory sets how they share the parts. *Off* gives each its share at once – the fastest way.
 *On* cuts the parts into small seg­ments, each done by a Blender that ends after­wards and frees its
 memory – slower, but safe on com­put­ers with 16 or 32 GB or with very large parts. *Auto* switches it
 on only when a single part is so large that oth­er­wise just a few Blenders could run.
