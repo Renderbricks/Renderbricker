@@ -310,7 +310,7 @@ After *Not now* the panel keeps saying **Cache of Another Scene** (1) and offers
 **What it is for:** Convert Head­less does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the con­verted parts; the open scene stays as it is. It does not render. Blender stays free
 meanwhile.
 
-1. Press **Convert Head­less** and confirm with **Con­tinue**. The scene is saved first. On a com­puter with little memory, tick **Close Blender now and open the result when it is done** in the ques­tion: Blender closes, the ter­mi­nal con­verts, and the result opens by itself.
+1. Press **Convert Head­less** and confirm with **Con­tinue**. The scene is saved first. **Close Blender now and open the result when it is done** is ticked in the ques­tion: Blender closes, the ter­mi­nal con­verts, and the result opens by itself. Untick it to keep working in Blender meanwhile.
 
 ![The question of Convert Headless](images/tutorial/T10_headless_question.webp)
 
