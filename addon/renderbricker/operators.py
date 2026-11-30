@@ -216,6 +216,59 @@ class MECSUB_OT_remove(convert._Phased, bpy.types.Operator):
         return {'FINISHED'}
 
 
+# Blender's start collection, as the factory start file has it: (object name, type, data name)
+START_OBJECTS = {("Cube", 'MESH', "Cube"), ("Camera", 'CAMERA', "Camera"), ("Light", 'LIGHT', "Light")}
+
+
+def start_collection(scene):
+    """The collection "Collection" of Blender's factory start - exactly Cube (a mesh of 8 points and 6 faces, never
+    converted), Camera and Light with their start data, directly under the Scene Collection, not in the add-on's
+    collection list - or None. Anything changed and it is not recognised, so Clear Scene never deletes a model or the
+    user's own things (maintainer 2026-11-30: „Clear Scene bezieht sich nur auf die Collection beim ersten Start von
+    Blender.“ - „Oder kann man klar die Start-Kollektion filtern?“)."""
+    col = scene.collection.children.get("Collection")
+    if col is None or col.library is not None or len(col.children):
+        return None
+    obs = list(col.objects)
+    if {(o.name, o.type, o.data.name if o.data else None) for o in obs} != START_OBJECTS or len(obs) != 3:
+        return None
+    cube = col.objects["Cube"].data
+    if len(cube.vertices) != 8 or len(cube.polygons) != 6 or any(k.startswith("rb_") for k in cube.keys()):
+        return None
+    s = getattr(scene, "mecsub", None)
+    if s is not None and (s.collection == col or any(it.collection == col for it in s.collections)):
+        return None
+    return col
+
+
+class MECSUB_OT_clear_scene(bpy.types.Operator):
+    bl_idname = "mecsub.clear_scene"
+    bl_label = "Clear Scene"
+    bl_options = {'REGISTER', 'UNDO'}
+    bl_description = ("Deletes Blender's start collection - the cube, the camera and the light of a new file - so "
+                      "that the scene is clean for the import. Only there while that collection is unchanged; "
+                      "models and your own objects are never touched")
+
+    @classmethod
+    def poll(cls, context):
+        s = getattr(context.scene, "mecsub", None)
+        return s is not None and not s.running and start_collection(context.scene) is not None
+
+    def execute(self, context):
+        col = start_collection(context.scene)
+        if col is None:
+            return {'CANCELLED'}
+        obs = list(col.objects)
+        data = [o.data for o in obs]
+        mats = [m for o in obs if o.type == 'MESH' for m in o.data.materials if m is not None]
+        bpy.data.batch_remove(obs + [col])
+        bpy.data.batch_remove([d for d in data + mats if d.users == 0])
+        context.scene.mecsub.summary = "Scene cleared: Blender's start collection (cube, camera, light) deleted"
+        for area in (context.screen.areas if context.screen else ()):
+            area.tag_redraw()
+        return {'FINISHED'}
+
+
 def move_cache_steps(context):
     """Move cache: the file and the link (core.move_cache_steps), then the scene is saved. Returns the summary."""
     import os
