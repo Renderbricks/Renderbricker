@@ -678,21 +678,23 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                 _reps, rest = self.workers.merge(on_mesh)
                 phase("loading the copies into the scene", t0)
             items = dict(self.items)
-            short = []
+            short = {}
             # a worker failed or retired for memory: these meshes are done here, the largest first, with the guard
             # (UPDATES #66: a part too large for the workers); a stud plate that does not fit whole goes in cells
             for me in core.memory.largest_first(rest):
                 try:
                     core.batches.check_or_cells(me, max(self.levels))
                 except core.MemoryShortage as e:
-                    short.append(str(e))
+                    short[me.name] = str(e)
                     self.workers.skipped.append(me.name)
                     continue
                 on_mesh(me, items[me], core.process(me, items[me]))
-            if self.workers.skipped:
-                sk = self.workers.skipped
-                self.error = f"{len(sk)} meshes skipped for memory ({', '.join(sk[:3])})" + (
-                    f" - {short[0]}" if short else "")
+            # skipped for memory: Apply has converted the rest - named in the summary and the problem list (finish),
+            # not as "Stopped:" (release 1.4.1 check: with several Blenders the summary began with "Stopped:")
+            by_name = {me.name for me, _obs in self.items}
+            for name in dict.fromkeys(self.workers.skipped):
+                if name in by_name:
+                    self.mem_short.append((name, short.get(name, "not enough free memory")))
         except Exception as e:
             import traceback
             traceback.print_exc()
