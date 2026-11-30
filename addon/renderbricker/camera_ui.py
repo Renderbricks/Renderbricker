@@ -440,7 +440,7 @@ def draw_import(L, context, depress=False):
     ok = mecabricks_import_available()
     from . import operators
     if operators.start_collection(context.scene) is not None:     # only while Blender's start collection is there
-        L.operator("mecsub.clear_scene", icon='X')                # (maintainer 30.11.2026: „Ja, Clear Scene so umbauen.“)
+        L.operator("mecsub.clear_scene", icon='X')     # (maintainer 30.11.2026: „Ja, Clear Scene so umbauen.“)
     row = L.row()
     row.scale_y = 1.3
     from . import load_bar
