@@ -106,6 +106,17 @@ def no_relationship_lines():
                     space.overlay.show_relationship_lines = False
 
 
+def deselect(collections):
+    """Nothing of an arrival selected (maintainer 30.11.2026: „Nach dem Import sind alle Teile selektiert. Das muss
+    nicht sein.“): its objects deselected, the objects there before keep their selection. An active object stays -
+    the Mecabricks add-on shows its tab only with one."""
+    view_layer = bpy.context.view_layer
+    names = {o.name for c in collections for o in c.all_objects}
+    for ob in view_layer.objects:
+        if ob.name in names and ob.select_get():
+            ob.select_set(False)
+
+
 def _settle():
     """Timer: wait until the numbers stand still and no import runs, then compare once."""
     if _PENDING[0] is None:
@@ -131,6 +142,7 @@ def _settle():
         except Exception as exc:  # noqa: BLE001 the watch must never break the session
             print(f"Renderbricker: the import not brought to the file's size - {type(exc).__name__}: {exc}")
         no_relationship_lines()
+        deselect(new)
     if names:
         from . import materials_ui
         try:
