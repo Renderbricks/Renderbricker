@@ -13,6 +13,12 @@ GB_PER_FACE = {config.BAKE_QUALITY: 0.2e-3, config.BAKE_QUALITY_LARGE: 0.085e-3}
 
 
 GB_MARGIN = 1.5
+# A part baked whole (rules 3.16, Blender 5.3.1, measured 2026-11-30 in run 312 on twelve parts - plates, wedges,
+# panels, hairs - the peak over the scene): 21301 1.86 GB for 14,859 faces was the hungriest per face, the plates
+# took less (3027 2.41 GB for 35,218). These values keep every estimate at least 1.3 x its measured peak; the values
+# above stay for parts baked in batches, calibrated on the 48 x 48 baseplates of run 287.
+GB_PER_FACE_WHOLE = {config.BAKE_QUALITY: 0.11e-3, config.BAKE_QUALITY_LARGE: 0.085e-3}
+GB_MARGIN_WHOLE = 0.75
 # A mesh baked in batches (UPDATES #54, run 287) needs the bake of one batch at a time and, over all of them, what
 # stays: the joined copies and the weld of the whole mesh that finds the islands - per import face (calibrated on
 # the baseplates of run 287, see the measurement there).
@@ -28,10 +34,11 @@ def memory_need_gb(me, level=2):
     and what stays of the whole mesh."""
     from . import batches
     faces = len(me.polygons)
-    per_face = GB_PER_FACE.get(copies.bake_quality(me), 0.2e-3) * 1.05 * 4 ** max(0, level - 2)
+    q, lv = copies.bake_quality(me), 4 ** max(0, level - 2)
     if batches.BATCH_FACES and faces > batches.BATCH_FACES:
-        return batches.BATCH_FACES * per_face + faces * GB_PER_FACE_KEPT * 4 ** max(0, level - 2) + GB_MARGIN
-    return faces * per_face + GB_MARGIN
+        per_face = GB_PER_FACE.get(q, 0.2e-3) * 1.05 * lv
+        return batches.BATCH_FACES * per_face + faces * GB_PER_FACE_KEPT * lv + GB_MARGIN
+    return faces * GB_PER_FACE_WHOLE.get(q, 0.11e-3) * 1.05 * lv + GB_MARGIN_WHOLE
 
 
 FREE_OVERRIDE = [None]      # tests: a worker told it has no memory (RENDERBRICKER_TEST_SHORT_WORKER)
@@ -417,14 +424,15 @@ def ledger_big_gb():
 
 
 def largest_first(meshes, level=2):
-    """One Blender bakes the parts the ledger would book first, the largest first, while its memory is still free;
-    the others keep their order. Up to 1.4.0 the baseplates of Italian Riviera came at 38 and 65 % - after hundreds of
-    copies the one Blender had 6 GB left and skipped them (iMac M3 16 GB, 2026-11-30)."""
-    meshes = list(meshes)
-    big = ledger_big_gb()
-    need = {id(me): memory_need_gb(copies.original_of(me) if hasattr(me, "polygons") else me, level) for me in meshes}
-    large = sorted((me for me in meshes if need[id(me)] > big), key=lambda me: -need[id(me)])
-    return large + [me for me in meshes if need[id(me)] <= big]
+    """Every part by size, the largest first: by the faces of its import, then its vertices, then the name (a stable
+    order). One Blender bakes the large parts while its memory is still free - up to 1.4.0 the baseplates of Italian
+    Riviera came at 38 and 65 % and were skipped with 6 GB left (iMac M3 16 GB, 2026-11-30); then the maintainer: „alle
+    Teile nach der Größe der Anzahl der Faces/Vertices sortiert konvertieren“. `level` is not needed for the order and
+    stays for the callers."""
+    def key(me):
+        o = copies.original_of(me)
+        return (-len(o.polygons), -len(o.vertices), me.name)
+    return sorted(meshes, key=key)
 
 
 JOBS_MAX = 12               # upper bound of worker Blenders (run 59: 8; run 117: Riviera 126 / 87 / 82 s

@@ -33,8 +33,78 @@ GEOMETRIC_FACE = ("sharp_face", "material_index")   # face attributes the rules 
 
 
 def wanted(orig):
-    """Whether this mesh is baked in batches."""
-    return not ACTIVE[0] and BATCH_FACES > 0 and len(orig.polygons) > BATCH_FACES
+    """Whether this mesh is baked in batches: a large one, or a stud plate that has to go in cells (CELLS_FORCED)."""
+    if ACTIVE[0]:
+        return False
+    return orig.name in CELLS_FORCED or (BATCH_FACES > 0 and len(orig.polygons) > BATCH_FACES)
+
+
+# Stud cells only when necessary (maintainer 2026-11-30: „Ja, Noppen-Zellen so bauen und nur wenn es notwendig ist.“ -
+# „Wir werden nur Probleme mit großen Platten bekommen.“): a stud plate that does not fit into the free memory whole is
+# baked in its 8 mm cells (cells, HALO, equal cells once) - run 311: the 6 x 16 plate 3027 +0.57 GB instead of
+# +2.52 GB, the copy within 0.0003 mm / 0.09 deg of the whole bake. With enough memory nothing changes. Ordinary parts
+# are never cut that way (run 287: 0.3 mm on 25972), they stay skipped and listed.
+CELLS_FORCED = set()            # names of meshes baked in cells now because they would not fit whole (check_or_cells)
+FORCED_BATCH_FACES = 10000      # faces per batch of cells then (run 311: --batch-faces 10000 --cell-faces 5000)
+FORCED_CELL_FACES = 5000
+PLATE_MIN_FACES = 5000          # fewer faces: no candidate (a 2 x 10 plate has 6,645)
+PLATE_MIN_CELLS = 8             # a plate has at least this many cells ...
+PLATE_REPEAT_SHARE = 0.25       # ... and its commonest cell is at least this share of them (3027: 50 of 104 cells
+                                # alike to 0.1 mm; the rim and the corners differ)
+
+
+def cells_need_gb(orig, level=2):
+    """The memory a bake in cells needs: one batch of FORCED_BATCH_FACES faces (a whole bake of that size) and what
+    stays of the whole mesh (the joined copies, the weld that finds the units). Run 311 measured +0.44 to +0.57 GB for
+    the plates 3028 / 3027 / 3456; this gives about 2.3 GB for 3027 - on the safe side."""
+    from . import memory
+    lv = 4 ** max(0, level - 2)
+    per_face = memory.GB_PER_FACE_WHOLE.get(copies.bake_quality(orig), 0.11e-3) * 1.05 * lv   # a batch is a whole bake
+    batch = min(FORCED_BATCH_FACES, len(orig.polygons))
+    return batch * per_face + len(orig.polygons) * memory.GB_PER_FACE_KEPT * lv + memory.GB_MARGIN_WHOLE
+
+
+def stud_plate(orig):
+    """Whether `orig` is a stud plate: enough faces (PLATE_MIN_FACES), and its faces cut into the 8 mm cells of its
+    stud grid (cells, grid_origin - no weld) give at least PLATE_MIN_CELLS cells, the commonest of them repeated in at
+    least PLATE_REPEAT_SHARE of the cells: a cell's signature is its number of faces and the corners of its faces
+    relative to the cell corner, rounded to 0.1 mm. Cheap: one pass over the mesh arrays (3027: about 0.2 s)."""
+    n = len(orig.polygons)
+    if n < PLATE_MIN_FACES:
+        return False
+    arr = meshparts.mesh_arrays(orig)
+    unit = np.arange(n)
+    pieces = cells(arr, unit, grid_origin(arr, unit))
+    if len(pieces) < PLATE_MIN_CELLS:
+        return False
+    co, lv, lt = arr["co"], arr["lv"], arr["lt"]
+    ls = np.concatenate(([0], np.cumsum(lt)[:-1]))
+    sigs = defaultdict(int)
+    for core, _faces, corner in pieces:
+        loops = meshparts.face_loops(ls, lt, core)
+        rel = np.round((co[lv[loops]].astype(np.float64) - corner) * 10).astype(np.int64)
+        rel = rel[np.lexsort((rel[:, 2], rel[:, 1], rel[:, 0]))]
+        sigs[(len(core), rel.tobytes())] += 1
+    return max(sigs.values()) >= PLATE_REPEAT_SHARE * len(pieces)
+
+
+def check_or_cells(me, level, reserve=0.0):
+    """memory.check_memory; when the mesh does not fit whole and is a stud plate whose cells fit, it is marked for
+    cells (CELLS_FORCED - the next bake of it takes them, and forgets the mark) and True is returned. Otherwise the
+    MemoryShortage goes on: the part is skipped (or a worker retires) as before. False: it fits whole."""
+    from . import memory
+    try:
+        memory.check_memory(me, level, reserve)
+        return False
+    except memory.MemoryShortage:
+        orig = copies.original_of(me)
+        free = memory.free_memory_gb()
+        if free is None or cells_need_gb(orig, level) + reserve > free or not stud_plate(orig):
+            raise
+        CELLS_FORCED.add(orig.name)
+        print(f"CELLS {orig.name!r}: too large for the free memory whole ({free:.1f} GB free) - baked in its stud "
+              f"cells (about {cells_need_gb(orig, level):.1f} GB)", flush=True)
+        return True
 
 
 REACH = 3.0     # x config.MERGE_DIST: open points this close, or this close to an open edge, are one unit
@@ -634,8 +704,11 @@ def pack(islands, ids, size=None):
     return out
 
 
-def _packed(fulls, ids):
-    """pack, in one batch per background Blender when they are worth it (batchpool)."""
+def _packed(fulls, ids, forced=False):
+    """pack, in one batch per background Blender when they are worth it (batchpool). forced (cells for memory): small
+    batches in this Blender - background Blenders would need memory of their own."""
+    if forced:
+        return pack(fulls, ids, FORCED_BATCH_FACES)
     faces = sum(len(fulls[i]) for i in ids)
     if PARALLEL and faces >= batchpool.MIN_FACES:
         return pack(fulls, ids, batchpool.batch_size(faces, BATCH_FACES))
@@ -654,13 +727,27 @@ def bake(orig, levels):
 
 def bake_steps(orig, levels):
     """bake as a step generator: yields (fraction, text) after each batch; returns (copies, report)."""
+    forced = orig.name in CELLS_FORCED          # a stud plate short of memory: in cells (check_or_cells)
+    try:
+        made, rep = yield from _bake_steps(orig, levels, forced)
+    finally:
+        CELLS_FORCED.discard(orig.name)         # only this bake: with enough memory the next one is whole again
+    if forced:
+        rep["stud_cells"] = 1
+        for cp in made.values():
+            cp["rb_cells"] = True
+    return made, rep
+
+
+def _bake_steps(orig, levels, forced):
     yield 0.0, "finding the pieces"
+    cell_faces = FORCED_CELL_FACES if forced else CELL_FACES
     arr = meshparts.mesh_arrays(orig)
     units, flat, skipped, needed = unit_plan(orig, arr)
     # the pieces: each unit, or the cells of a unit too large for a batch (with rings of faces around their cores)
     islands, fulls, corners = [], [], []            # per piece: its core (kept), its faces (baked), a cell's corner
     for u in units:
-        for core, faces, corner in (cells(arr, u, grid_origin(arr, u)) if len(u) > CELL_FACES else [(u, u, None)]):
+        for core, faces, corner in (cells(arr, u, grid_origin(arr, u)) if len(u) > cell_faces else [(u, u, None)]):
             islands.append(core)
             fulls.append(faces)
             corners.append(corner)
@@ -691,7 +778,7 @@ def bake_steps(orig, levels):
     copies.QUALITY_PIN[0], welding.FLAT_SHARE_PIN[0], reparam.SIZE_PIN[0] = quality, flat, reparam.part_size(orig)
     parts, reports = [], []
     try:
-        todo = _packed(fulls, [i for i in range(len(islands)) if i not in shared])
+        todo = _packed(fulls, [i for i in range(len(islands)) if i not in shared], forced)
         done = 0
         while todo:
             subs = []
@@ -706,7 +793,7 @@ def bake_steps(orig, levels):
                 sub_arr["attrs"][ISLAND_FACE] = ('FACE', 'INT', isf[:, None].astype(np.int32))
                 subs.append((faces, meshparts.build_arrays(sub_arr, f"{orig.name}~{len(parts) + len(subs)}", orig)))
             total = done + len(subs)
-            if PARALLEL and batchpool.worth(sum(len(f) for f, _s in subs), len(subs)):
+            if PARALLEL and not forced and batchpool.worth(sum(len(f) for f, _s in subs), len(subs)):
                 # the batches at once in background Blenders, each with this one's settings and pins (batchpool)
                 gen = batchpool.bake([sub for _f, sub in subs], levels)
                 while True:
@@ -733,7 +820,7 @@ def bake_steps(orig, levels):
             back = sorted(k for k, rep in shared.items() if rep in fixed)
             for k in back:
                 del shared[k], moves[k]
-            todo = _packed(fulls, back)
+            todo = _packed(fulls, back, forced)
     finally:
         ACTIVE[0] = False
         copies.QUALITY_PIN[0] = welding.FLAT_SHARE_PIN[0] = reparam.SIZE_PIN[0] = None

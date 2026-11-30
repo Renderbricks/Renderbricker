@@ -1,7 +1,7 @@
 """Several Blender processes: shares and segments, the worker loop, the parent that starts and merges
 them (Workers, _parallel)."""
 import bpy
-from . import cache as cache_mod, config, copies, memory, welding
+from . import batches, cache as cache_mod, config, copies, memory, welding
 
 
 MEMLOG = bool(__import__("os").environ.get("RENDERBRICKER_MEMLOG"))     # memory per mesh (measuring)
@@ -72,8 +72,8 @@ def _run_meshes(users, pick, weight, total_w, show_progress, wait=0, after=None,
         deadline = time.time() + wait
         flushed = False
         while True:
-            try:
-                memory.check_memory(me, max(config.VIEW_LEVEL, config.RENDER_LEVEL), memory.reserve_gb() if wait else 0.0)
+            try:                        # a stud plate that does not fit whole goes in cells (batches.check_or_cells)
+                batches.check_or_cells(me, max(config.VIEW_LEVEL, config.RENDER_LEVEL), memory.reserve_gb() if wait else 0.0)
                 short = None
                 break
             except memory.MemoryShortage as e:
@@ -152,16 +152,28 @@ def _run_worker_meshes(users, pick, weight, ledger, after=None, flush=None):
                 if waited_since is None:        # nothing booked by the others and still no room: a real
                     waited_since = time.time()  # shortage - retire after WORKER_WAIT
                 if time.time() - waited_since > WORKER_WAIT:
-                    print(f"RETIRE worker short of memory at {me.name!r} ({len(queue)} meshes left, done at the "
-                          f"end): needs about {need:.0f} GB, {free or 0:.0f} GB free, {others:.0f} GB booked "
-                          f"by the others", flush=True)
-                    break
-                time.sleep(1.0)
-                continue
+                    orig = copies.original_of(me)       # a stud plate: its cells may still fit (batches.check_or_cells)
+                    small_need = batches.cells_need_gb(orig, level)
+                    if small_need < need and batches.stud_plate(orig):
+                        ok, others, free = ledger.take(small_need, memory.reserve_gb())
+                        if ok:
+                            queue.remove(me)
+                            batches.CELLS_FORCED.add(orig.name)
+                            print(f"CELLS {orig.name!r}: baked in its stud cells (about {small_need:.1f} GB)",
+                                  flush=True)
+                            booked = True
+                    if not booked:
+                        print(f"RETIRE worker short of memory at {me.name!r} ({len(queue)} meshes left, done at the "
+                              f"end): needs about {need:.0f} GB, {free or 0:.0f} GB free, {others:.0f} GB booked "
+                              f"by the others", flush=True)
+                        break
+                if not booked:
+                    time.sleep(1.0)
+                    continue
             booked = True
         else:
             try:
-                memory.check_memory(me, level, memory.reserve_gb())
+                batches.check_or_cells(me, level, memory.reserve_gb())
             except memory.MemoryShortage as e:
                 queue.append(me)
                 if flush:

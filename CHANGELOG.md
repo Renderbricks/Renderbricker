@@ -11,6 +11,9 @@ documentation changes are not.
 - **Larger scenes on computers with up to 24 GB.** Parts that need more than 2 GB now wait until there is room instead of being planned next to every Blender process, so a 16 GB computer converts the many small parts of a large scene in several Blenders. When only one Blender converts, it takes the large parts first, while its memory is still free – before, the baseplates of a large scene came halfway through and were skipped.
 - **Apply goes on when a part does not fit into memory.** A part too large for the free memory is skipped and stays as imported; Apply converts the rest, as Convert Headless always did, instead of stopping. The summary names the skipped parts, the problem list shows them with the arrow that selects them, and **Check** now lists every part that is not converted. Apply is not up to date afterwards, so a second Apply with more free memory converts what is left.
 - **Convert Headless opens the result on the Mac again.** When the conversion is done, the result now opens in Blender on macOS too.
+- **Large plates convert with little memory.** A plate with many studs that does not fit into the free memory as a whole is now converted stud cell by stud cell – each kind of cell once, then placed – instead of being skipped: the 6 x 16 plate needs about 0.5 GB instead of 2.5 GB, and the result is the same to a thousandth of a millimetre. With enough memory plates are converted as before; other parts are never cut up.
+- **Every conversion goes from large to small.** Apply, Convert Headless in one Blender and the parts a background Blender hands back are converted by size – the part with the most faces first – while the memory is still free.
+- **A truer memory estimate.** Renderbricker estimated the memory of a part about three times too high and planned fewer Blender processes than the computer could run; the estimate now follows measurements and stays on the safe side.
 
 ## [1.4.0] – 2026-11-29
 

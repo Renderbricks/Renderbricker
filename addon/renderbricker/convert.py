@@ -679,9 +679,11 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                 phase("loading the copies into the scene", t0)
             items = dict(self.items)
             short = []
-            for me in rest:                  # a worker failed or retired for memory: these meshes are done here
-                try:                         # with the guard (UPDATES #66: a part too large for the workers)
-                    core.check_memory(me, max(self.levels))
+            # a worker failed or retired for memory: these meshes are done here, the largest first, with the guard
+            # (UPDATES #66: a part too large for the workers); a stud plate that does not fit whole goes in cells
+            for me in core.memory.largest_first(rest):
+                try:
+                    core.batches.check_or_cells(me, max(self.levels))
                 except core.MemoryShortage as e:
                     short.append(str(e))
                     self.workers.skipped.append(me.name)
@@ -705,7 +707,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         s = context.scene.mecsub
         me, obs = self.items[i]
         try:
-            core.check_memory(me, max(self.levels))   # never bake what does not fit (run 49) ...
+            # never bake what does not fit (run 49) - a stud plate that does not fit whole goes in cells ...
+            core.batches.check_or_cells(me, max(self.levels))
         except core.MemoryShortage as e:            # ... but go on with the rest, as Convert Headless does
             self.mem_short.append((me.name, str(e)))    # (maintainer 2026-11-30, iMac: „der Rest wird in Blender
             print(f"SKIP {me.name!r}: {e}", flush=True)  # nicht weitergemacht“) - the part stays as imported
@@ -861,7 +864,7 @@ class MECSUB_OT_levels(_Stepped, bpy.types.Operator):
     def step(self, context, i):
         me, obs = self.items[i]
         if core.missing_levels(core.original_of(me), self.view, self.render):
-            core.check_memory(me, max(self.view, self.render))
+            core.batches.check_or_cells(me, max(self.view, self.render))
         self.baked += core.set_levels(me, self.view, self.render, obs)
         if i == len(self.items) - 1:
             core.copy_index_end()                        # the cache write builds its own
