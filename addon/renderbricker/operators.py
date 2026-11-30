@@ -782,7 +782,9 @@ class MECSUB_OT_headless(bpy.types.Operator):
             self.report({'INFO'}, "Save the scene first - Convert Headless continues after saving")
             widgets.continue_after_save(context, "mecsub.headless")
             return bpy.ops.wm.save_as_mainfile('INVOKE_DEFAULT', filepath=widgets.save_as_name(context))
-        self.close_blender = memory_is_short(context)
+        # Close Blender on by default (maintainer 2026-11-30: „Headless "Close Blender ..." sollte aktiviert sein.“) -
+        # the conversion gets the memory Blender holds, and the result opens when it is done
+        self.close_blender = True
         # a dialog of its own: the question of invoke_confirm is one line, and with the sentence about what
         # Convert Headless does it grew wider than the Blender window (seen in the tutorial pictures, run 271)
         return context.window_manager.invoke_props_dialog(self, width=460, title="Convert Headless",
