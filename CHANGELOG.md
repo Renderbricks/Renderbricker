@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
+## [Unreleased]
+
+- **Several Blender processes on the Mac again.** On macOS, Apply measured the free memory too low – macOS keeps its memory full of file cache and compressed pages – and converted in one Blender: a 16 GB iMac with macOS 27 read about 3 GB free. Renderbricker now counts the memory the system reports as available, as the Activity Monitor does, and the same iMac converts a larger scene in several Blenders again.
+
 ## [1.4.0] – 2026-11-29
 
 - **No Relationship Lines during and after an import.** *Import from Mecabricks* switches off the Relationship Lines of the 3D views before the import starts, and every import – whichever way – switches them off once the model has arrived: the dashed lines from every part to its Empty no longer fill the view.

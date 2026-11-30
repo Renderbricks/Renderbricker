@@ -41,7 +41,7 @@ def free_memory_gb():
     """Memory a bake can still use, in GB; None if unknown.
     Windows: free commit memory (RAM + page file, what runs out first there).
     Linux: MemAvailable (free RAM + reclaimable cache) + free swap.
-    macOS: free + inactive + speculative + purgeable pages (vm_stat) + free swap."""
+    macOS: the available share the kernel reports (kern.memorystatus_level) x hw.memsize + free swap."""
     import sys
     if FREE_OVERRIDE[0] is not None:
         return FREE_OVERRIDE[0]
@@ -70,17 +70,43 @@ def free_memory_gb():
         except (OSError, ValueError):
             return None
     if sys.platform == "darwin":
-        try:
-            import re, subprocess
-            out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
-            page = int(re.search(r"page size of (\d+) bytes", out).group(1))
-            pages = sum(int(n) for k, n in re.findall(r"Pages (free|inactive|speculative|purgeable):\s+(\d+)", out))
-            swap = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True, timeout=5).stdout
-            m = re.search(r"free = ([\d.]+)M", swap)
-            return pages * page / 2**30 + (float(m.group(1)) / 1024 if m else 0.0)
-        except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
-            return None
+        return _free_memory_macos()
     return None
+
+
+def _free_memory_macos():
+    """macOS: the share of the memory the kernel reports as available (kern.memorystatus_level, what the Activity
+    Monitor's memory pressure shows) times the whole memory (hw.memsize), plus free swap. macOS keeps its memory
+    full of file cache and compressed pages; the free + inactive + speculative + purgeable pages of vm_stat counted up
+    to 1.4.0 left a working 16 GB iMac M3 about 3 GB, and Apply in one Blender (maintainer 2026-11-30, macOS 27:
+    „iMac nutzt nur einen Prozess“). vm_stat only where the kernel gives no level."""
+    import re, subprocess
+
+    def sysctl(*keys):
+        try:
+            r = subprocess.run(["sysctl", "-n", *keys], capture_output=True, text=True, timeout=5)
+            return r.stdout.split() if r.returncode == 0 else []
+        except (OSError, subprocess.SubprocessError):
+            return []
+
+    swap_free = 0.0
+    swap = " ".join(sysctl("vm.swapusage"))
+    m = re.search(r"free = ([\d.]+)M", swap)
+    if m:
+        swap_free = float(m.group(1)) / 1024
+    level = sysctl("kern.memorystatus_level", "hw.memsize")
+    try:
+        if len(level) == 2 and 0 < int(level[0]) <= 100 and int(level[1]) > 0:
+            return int(level[0]) / 100 * int(level[1]) / 2**30 + swap_free
+    except ValueError:
+        pass
+    try:
+        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
+        page = int(re.search(r"page size of (\d+) bytes", out).group(1))
+        pages = sum(int(n) for _k, n in re.findall(r"Pages (free|inactive|speculative|purgeable):\s+(\d+)", out))
+        return pages * page / 2**30 + swap_free
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return None
 
 
 TOTAL_OVERRIDE = [None]     # tests: the memory of another machine (a 16 GB Mac, UPDATES #66)
