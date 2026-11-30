@@ -81,6 +81,9 @@ def _frame_views(root_names):
                     bpy.ops.view3d.view_selected(use_all_regions=False)
             except (RuntimeError, TypeError) as exc:
                 print(f"Renderbricker: the view not framed on the arrival - {type(exc).__name__}: {exc}")
+    for ob in parts:                               # selected only for the framing (maintainer 30.11.2026)
+        if ob.name in view_layer.objects:
+            ob.select_set(False)
 
 
 def _clip_hold(space, size):
