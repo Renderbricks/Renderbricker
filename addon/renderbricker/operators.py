@@ -871,9 +871,8 @@ def write_headless_script(base, stem, blend, out, args, wait_pid=None, reopen=Fa
         lines += [f"echo {shlex.quote(wait_text)}",
                   f"while kill -0 {int(wait_pid)} 2>/dev/null; do sleep 1; done", "echo"]
     done = f"echo {shlex.quote('Done: ' + out)}"
-    if reopen:      # nohup: the result stays open when the terminal is closed
-        done += (f"; echo 'Opening the result in Blender ...'; nohup {shlex.quote(blender)} {shlex.quote(out)} "
-                 ">/dev/null 2>&1 &")
+    if reopen:
+        done += "; echo 'Opening the result in Blender ...'; " + reopen_command(blender, out, sys.platform)
     lines += [f"echo {shlex.quote(head + ' ' + blend)}", f"echo {shlex.quote('Result: ' + out)}", "echo",
              " ".join(shlex.quote(a) for a in [blender] + args)
              + " 2>&1 | grep -E " + shlex.quote("^(" + "|".join(HEADLESS_SHOW) + ")"),
@@ -884,6 +883,19 @@ def write_headless_script(base, stem, blend, out, args, wait_pid=None, reopen=Fa
         fh.write("\n".join(lines) + "\n")
     os.chmod(path, 0o755)
     return path
+
+
+def reopen_command(blender, out, platform):
+    """The shell line of a .command / .sh that opens the result in Blender after the conversion. macOS: through
+    Launch Services (open -n -a <Blender.app> --args <file>) - a Blender started from the Terminal's shell, even with
+    nohup, did not come up with the result (maintainer 2026-11-30, iMac: „Wenn der Headless beendet ist, dann startet
+    auf dem Mac Blender nicht und lädt das Resultat“). Linux: nohup, the result stays open when the terminal closes."""
+    import shlex
+    if platform == "darwin":
+        k = blender.find(".app/Contents/MacOS/")
+        if k > 0:
+            return f"open -n -a {shlex.quote(blender[:k + 4])} --args {shlex.quote(out)}"
+    return f"nohup {shlex.quote(blender)} {shlex.quote(out)} >/dev/null 2>&1 &"
 
 
 def start_script(path):

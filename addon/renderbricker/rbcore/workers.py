@@ -118,7 +118,7 @@ def _run_meshes(users, pick, weight, total_w, show_progress, wait=0, after=None,
 
 
 def _run_worker_meshes(users, pick, weight, ledger, after=None, flush=None):
-    """A worker's meshes with the ledger (run 121). A part needing more than LEDGER_BIG_GB is started
+    """A worker's meshes with the ledger (run 121). A part needing more than memory.ledger_big_gb() is started
     only when the ledger books it; otherwise the worker bakes its small parts first and tries again.
     With only large parts left it writes its copies away and waits; after WORKER_WAIT seconds without
     room it retires (RETIRE) and a further round or the parent does the rest. Returns (skipped,
@@ -127,18 +127,19 @@ def _run_worker_meshes(users, pick, weight, ledger, after=None, flush=None):
     from collections import deque
     level = max(config.VIEW_LEVEL, config.RENDER_LEVEL)
     queue = deque(pick)
+    big = memory.ledger_big_gb()        # 2 GB on a small computer, else 3 GB
     skipped, failed, reps = [], [], {}
     waited_since = None
     while queue:
         me = queue.popleft()
         need = memory.memory_need_gb(copies.original_of(me), level)
         booked = False
-        if need > memory.LEDGER_BIG_GB:
+        if need > big:
             ok, others, free = ledger.take(need, memory.reserve_gb())
             if not ok:
                 queue.append(me)
-                if any(memory.memory_need_gb(copies.original_of(m), level) <= memory.LEDGER_BIG_GB for m in queue):
-                    small = next(m for m in queue if memory.memory_need_gb(copies.original_of(m), level) <= memory.LEDGER_BIG_GB)
+                if any(memory.memory_need_gb(copies.original_of(m), level) <= big for m in queue):
+                    small = next(m for m in queue if memory.memory_need_gb(copies.original_of(m), level) <= big)
                     queue.remove(small)
                     queue.appendleft(small)
                     continue
@@ -817,6 +818,7 @@ def _parallel(users, weight, total_w, jobs, scene_path=None):
     skipped, failed = list(w.skipped), []
     if rest:        # a worker failed: its meshes are done here, one after the other
         print(f"MERGE {len(rest)} meshes without a worker result - processing them here", flush=True)
+        rest = memory.largest_first(rest, max(config.VIEW_LEVEL, config.RENDER_LEVEL))  # while memory is free
         s2, f2, _r = _run_meshes(users, rest, weight, total_w, True)
         skipped += s2
         failed += f2

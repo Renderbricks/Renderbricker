@@ -484,6 +484,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             self.report({'WARNING'}, s.summary)
             return False
         self.items, fresh = self.collect(context)
+        self.mem_short = []                    # (mesh, message): parts skipped for memory, named in the summary
         for me, obs in fresh:                  # up to date: only new or switched-off links join the copy
             for ob in obs:
                 ob.pop("rb_off", None)
@@ -581,6 +582,10 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             if jobs > 1:
                 context.window_manager.event_timer_remove(self._timer)
                 return self._launch_workers(context, jobs)
+        # one Blender: the large parts first, while its memory is still free (iMac M3 16 GB, 2026-11-30)
+        first = core.memory.largest_first([me for me, _obs in self.items], max(self.levels))
+        by_mesh = dict(self.items)
+        self.items = [(me, by_mesh[me]) for me in first]
         self._weights(context)
         return None
 
@@ -699,7 +704,12 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
     def step(self, context, i):
         s = context.scene.mecsub
         me, obs = self.items[i]
-        core.check_memory(me, max(self.levels))   # stop cleanly instead of crashing (run 49)
+        try:
+            core.check_memory(me, max(self.levels))   # never bake what does not fit (run 49) ...
+        except core.MemoryShortage as e:            # ... but go on with the rest, as Convert Headless does
+            self.mem_short.append((me.name, str(e)))    # (maintainer 2026-11-30, iMac: „der Rest wird in Blender
+            print(f"SKIP {me.name!r}: {e}", flush=True)  # nicht weitergemacht“) - the part stays as imported
+            return None
         for ob in obs:
             ob.pop("rb_off", None)
         if core.batches.wanted(core.original_of(me)):     # a large part: piece by piece, with its own progress (#54)
@@ -742,6 +752,16 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                 traceback.print_exc()
                 self.maps_rep = {"fitted": 0, "taken": 0, "failed": [("bevel maps", f"{type(e).__name__}: {e}")]}
         s.summary += core.maps_text(getattr(self, "maps_rep", None))
+        short = getattr(self, "mem_short", None) or []
+        by_name = {me.name: (me, obs) for me, obs in self.items}
+        for name, _e in short:                  # in the problem list too, with the arrow that selects them
+            me, obs = by_name[name]
+            common.add_problem(s, obs[0], me, "skipped for memory - not converted")
+        if short:                               # skipped for memory: they stay as imported, Apply is not up to date
+            names = ", ".join(n for n, _e in short[:3]) + (" ..." if len(short) > 3 else "")
+            s.summary += (f"; {len(short)} mesh{'' if len(short) == 1 else 'es'} skipped for memory ({names}), "
+                          f"left as imported - close other programs and apply again"
+                          + (common.MEMORY_WAY_OUT if not bpy.app.background else ""))
         if self.done:
             if getattr(self, "cache_part", None) is None:     # scripts (execute): no tail phases
                 try:
@@ -752,12 +772,13 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                     self.cache_part = f", cache file not written: {type(e).__name__}: {e}"
             s.summary += self.cache_part
         if not self.cancelled:
-            context.scene[widgets.APPLIED_KEY] = widgets.apply_key(context)
-            context.scene[widgets.APPLIED_MAPS] = props.maps_on(s)
+            if not short:                       # a part skipped for memory: Apply stays to be done
+                context.scene[widgets.APPLIED_KEY] = widgets.apply_key(context)
+                context.scene[widgets.APPLIED_MAPS] = props.maps_on(s)
             if self.done and not bpy.app.background:
                 from . import camera_ui
                 camera_ui.viewport_clip(context, True, keep=False)     # 0.1 cm for real-size parts (#19)
-        self.report({'WARNING'} if self.cancelled else {'INFO'}, "Renderbricker: " + s.summary)
+        self.report({'WARNING'} if self.cancelled or short else {'INFO'}, "Renderbricker: " + s.summary)
 
 
 class MECSUB_OT_check(_Stepped, bpy.types.Operator):
@@ -781,7 +802,9 @@ class MECSUB_OT_check(_Stepped, bpy.types.Operator):
         s = context.scene.mecsub
         me, obs = self.items[i]
         cp = core.copy_of(me, "render") or core.copy_of(me, "view")
-        if cp is None:
+        if cp is None:                  # not converted (skipped for memory, or new): listed, select it with the arrow
+            self.bad += 1               # (maintainer 2026-11-30: „Check zeigt dann, welche Teile nicht konvertiert
+            common.add_problem(s, obs[0], me, "not converted")      # wurden?“)
             return
         self.checked += 1
         lv = int(cp.get("rb_level", 2))

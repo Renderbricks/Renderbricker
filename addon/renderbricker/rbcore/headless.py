@@ -175,7 +175,9 @@ def _convert(users, weight, total_w):
                 except OSError:
                     pass
     else:
-        skipped, failed, _r = workers._run_meshes(users, list(users), weight, total_w, True)
+        # one Blender: the large parts first, while its memory is still free (iMac M3 16 GB, 2026-11-30)
+        pick = memory.largest_first(list(users), max(config.VIEW_LEVEL, config.RENDER_LEVEL))
+        skipped, failed, _r = workers._run_meshes(users, pick, weight, total_w, True)
     return skipped, failed
 
 

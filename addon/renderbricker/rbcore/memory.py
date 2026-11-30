@@ -351,6 +351,8 @@ STEADY_GB = 1.2              # a Blender between its parts, on top of what it ha
 
 
 LEDGER_BIG_GB = 3.0          # parts that need more than this are booked in the ledger before they start
+SMALL_COMPUTER_GB = 24.0     # up to this much memory ...
+SMALL_LEDGER_GB = 2.0        # ... parts over this are booked (ledger_big_gb)
 
 
 SLOT_GB = 1.0                # segments: a small part in the works - so a place costs about 2.5 GB (run 125)
@@ -400,9 +402,29 @@ def _workers_memory(n, meshes, scene_gb=None, room=None):
     scene_gb = SCENE_GB_BASE + (scene_gb - SCENE_GB_BASE) / max(1, n)     # only its share (run 119)
     base = n * (scene_gb + STEADY_GB)
     needs = [memory_need_gb(me, max(2, config.RENDER_LEVEL)) for me in meshes]
-    # only parts the ledger books (more than LEDGER_BIG_GB) can wait for room; a small part must fit next to them
-    kept = needs if room is None else [x for x in needs if x <= LEDGER_BIG_GB or base + x <= room]
+    # only parts the ledger books (more than ledger_big_gb()) can wait for room; a small part must fit next to them
+    big = ledger_big_gb()
+    kept = needs if room is None else [x for x in needs if x <= big or base + x <= room]
     return base + max(kept, default=0.0), len(needs) - len(kept)
+
+
+def ledger_big_gb():
+    """Parts that need more than this are booked in the ledger before they start: LEDGER_BIG_GB, on a computer up
+    to SMALL_COMPUTER_GB SMALL_LEDGER_GB - on a 16 GB iMac the 778 parts of Italian Riviera between 1.5 and 3 GB had to
+    fit next to every worker and kept the plan at one Blender (maintainer 2026-11-30: „Bau 1 und 2“)."""
+    total = total_memory_gb()
+    return SMALL_LEDGER_GB if total is not None and total <= SMALL_COMPUTER_GB else LEDGER_BIG_GB
+
+
+def largest_first(meshes, level=2):
+    """One Blender bakes the parts the ledger would book first, the largest first, while its memory is still free;
+    the others keep their order. Up to 1.4.0 the baseplates of Italian Riviera came at 38 and 65 % - after hundreds of
+    copies the one Blender had 6 GB left and skipped them (iMac M3 16 GB, 2026-11-30)."""
+    meshes = list(meshes)
+    big = ledger_big_gb()
+    need = {id(me): memory_need_gb(copies.original_of(me) if hasattr(me, "polygons") else me, level) for me in meshes}
+    large = sorted((me for me in meshes if need[id(me)] > big), key=lambda me: -need[id(me)])
+    return large + [me for me in meshes if need[id(me)] <= big]
 
 
 JOBS_MAX = 12               # upper bound of worker Blenders (run 59: 8; run 117: Riviera 126 / 87 / 82 s
