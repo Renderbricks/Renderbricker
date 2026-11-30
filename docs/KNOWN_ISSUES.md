@@ -23,11 +23,14 @@ Variant B (geo­met­ric normals) gives crisper logos but does not keep the cust
 import, so the shading of some sur­faces differs from Mecabricks. Variant A keeps it and is the
 default.
 
-## Shading at some joints
+## Shading at joints and seam lines
 
-A few parts show a shading fault at a joint after Apply – the arm 24101uv of a Nexo Knight, for
-example, where it meets the shoulder. Switch that part back to its import with *Selected* and
-**Sub­di­vi­sion: ON / OFF** if the spot is visible in the picture. To be fixed in the next update.
+The shading faults at joints and along sharp seam lines that some parts showed after Apply – the
+arm 24101uv of a Nexo Knight, the minifig­ure torso 3814 and others – are fixed. If you still see a
+shading fault at a joint or along a seam, please report it in the
+[issues](https://github.com/Renderbricks/Renderbricker/issues) with the part number (the start of
+the mesh name, e.g. `3814`) and a screen­shot of the spot. Until it is fixed, switch that part back
+to its import with *Selected* and **Sub­di­vi­sion: ON / OFF** if the spot is visible in the picture.
 
 ## EEVEE: glass and insides
 

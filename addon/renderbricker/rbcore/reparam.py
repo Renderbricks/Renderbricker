@@ -14,7 +14,8 @@ faces were, so every texture - mould lines, grain, prints, logos - lies at its i
 
 Kept in place: boundary vertices (seams between shells must keep coinciding) and vertices whose nearest point lies
 across a sharp edge (face normal turned by more than SHARP_DEG). Normals per corner: the smooth copy's corner normals
-at the new point, from the same side of a sharp edge.
+at the new point, from the same side of a sharp edge - the faces joined to the corner's face without crossing one
+(W14d, run 307: a point sliding along a flat hard line took the other side's normal).
 
 Measures (run 221): 7052 L2/L3 line and corner like the import in Cycles and EEVEE, the EEVEE dent of 1.2.4 gone;
 3044 grain, head 3626, torso 3814, curved slope 93273 like the import."""
@@ -25,6 +26,7 @@ import numpy as np
 from mathutils.bvhtree import BVHTree
 from . import checks, config, meshparts
 
+LINE_TURN = 3.0       # W14e: degrees a slid line corner's normal may turn before its own side is searched locally
 SHARP_DEG = 30.0      # a nearest point on a face turned further than this lies across a sharp edge: stay
 MIN_SLIDE = float(config.opt("--reparam-min", "2e-3"))   # relative to the part size: smaller slides stay - about one texel of the part's own texture
                       # (1024 px over the part; run 222: 1e-3 queried 1.7x, 1e-5 12x as many points)
@@ -300,6 +302,64 @@ def fixed_uvs(orig, cp, level, verts, P):
             uvc[L[j]] = (W[:, :, None] * uv0[tl[T]]).sum(1)
         cp.uv_layers[layer].data.foreach_set("uv", uvc.astype(np.float32).ravel())
     return len(L)
+
+
+def soft_pairs(cp, lface):
+    """(faces a, faces b) of the edges of `cp` with two faces that are not sharp; None without sharp edges."""
+    a = cp.attributes.get("sharp_edge")
+    if a is None:
+        return None
+    sharp = _arr(a.data, "value", len(cp.edges), 1, bool)
+    if not sharp.any():
+        return None
+    le = _arr(cp.loops, "edge_index", len(cp.loops), 1, np.int64)
+    order = np.argsort(le, kind="stable")
+    es, fs = le[order], lface[order]
+    start = np.flatnonzero(np.r_[True, es[1:] != es[:-1]])
+    count = np.diff(np.r_[start, len(es)])
+    two = start[count == 2]
+    keep = ~sharp[es[two]]
+    return fs[two][keep], fs[two + 1][keep]
+
+
+def local_side(f0, p, reach, pairs_csr, centres, tri_dist):
+    """W14e: the faces reachable from face f0 without crossing a sharp edge, within `reach` of point p (a search over
+    the neighbourhood only - the global patches of W14d join both sides of a line around its open end, 87990); returns
+    the triangle of those faces nearest to p, or None."""
+    start, nbr = pairs_csr
+    seen, todo = {int(f0)}, [int(f0)]
+    while todo:
+        f = todo.pop()
+        for g in nbr[start[f]:start[f + 1]]:
+            g = int(g)
+            if g not in seen and np.linalg.norm(centres[g] - p) <= reach:
+                seen.add(g)
+                todo.append(g)
+    return tri_dist(np.fromiter(seen, np.int64), p)
+
+
+def side_patches(cp, lface, nf):
+    """The face patches of `cp` bounded by its sharp edges (W14d): a number per face, equal for faces joined by edges
+    that are not sharp; None without sharp edges. Union by the smaller number with pointer jumping (numpy, a few rounds
+    even on large patches)."""
+    pairs = soft_pairs(cp, lface)
+    if pairs is None:
+        return None
+    pa, pb = pairs
+    parent = np.arange(nf)
+    while True:
+        ra, rb = parent[pa], parent[pb]
+        m = np.minimum(ra, rb)
+        before = parent.copy()
+        np.minimum.at(parent, ra, m)
+        np.minimum.at(parent, rb, m)
+        while True:
+            jumped = parent[parent]
+            if np.array_equal(jumped, parent):
+                break
+            parent = jumped
+        if np.array_equal(parent, before):
+            return parent
 
 
 def slide(cp, Pl, lv, orig=None, level=None, stay=None):
@@ -613,10 +673,77 @@ def slide(cp, Pl, lv, orig=None, level=None, stay=None):
     L = np.where(vt[lv] >= 0)[0]
     k = vt[lv[L]]; t = hit[k]
     same = (fn[tf[t]] * fn[lface[L]]).sum(1) >= np.cos(np.radians(SHARP_DEG))
+    # W14d (run 307): a point that slides along a hard line lands on the line - its nearest triangle lies on one side,
+    # and a line whose faces meet at less than SHARP_DEG passed the test above for the corners of both sides: both got
+    # that one side's normal, the line lost its shading step (3814's contour, 24496uv after W30). A corner takes the
+    # normal only from a triangle of its own side - the faces joined to its face without crossing a sharp edge.
+    patch = side_patches(cp, lface, nf)
+    other = np.zeros(len(L), bool)
+    if patch is not None:
+        other = same & (patch[tf[t]] != patch[lface[L]])
+        same &= ~other
+    Lo, ko, to = L[other], k[other], t[other]
     L, k, t = L[same], k[same], t[same]
     nn = (W[k][:, :, None] * cn[trl[t]]).sum(1)
     nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-12)[:, None]
+    # W14e (run 307): the patches of W14d join both sides of a line around its open end (87990: the strand line ends,
+    # a corner at its kink took the other side's normal, 16 deg). A corner of a point on a sharp edge whose new normal
+    # turned more than LINE_TURN from its own takes the normal from the faces it reaches without crossing a sharp edge
+    # near the landing point.
+    pairs = soft_pairs(cp, lface) if patch is not None else None
+    if pairs is not None and len(L):
+        shp = _arr(cp.attributes["sharp_edge"].data, "value", len(cp.edges), 1, bool)
+        ev = _arr(cp.edges, "vertices", len(cp.edges), 2, np.int64)
+        on_line = np.zeros(n, bool)
+        on_line[ev[shp].ravel()] = True
+        turn = np.degrees(np.arccos(np.clip((nn * cn[L]).sum(1), -1, 1)))
+        sus = np.flatnonzero(on_line[lv[L]] & (turn > LINE_TURN))
+        if len(sus):
+            pa, pb = pairs
+            a2 = np.concatenate([pa, pb])
+            b2 = np.concatenate([pb, pa])
+            o = np.argsort(a2, kind="stable")
+            csr = (np.searchsorted(a2[o], np.arange(nf + 1)), b2[o])
+            centres = Ps[lv.reshape(-1, 4)].mean(1)
+
+            def tri_dist(faces, p):
+                cand = np.concatenate([faces, faces + nf])          # the two triangles of each quad (trl order)
+                A, Bc, C = Ps[tri[cand, 0]], Ps[tri[cand, 1]], Ps[tri[cand, 2]]
+                Wc = _bary(np.repeat(p[None], len(cand), 0), A, Bc, C)
+                q = Wc[:, 0, None] * A + Wc[:, 1, None] * Bc + Wc[:, 2, None] * C
+                b = int(np.argmin(np.linalg.norm(q - p, axis=1)))
+                v = (Wc[b][:, None] * cn[trl[cand[b]]]).sum(0)
+                return v / max(np.linalg.norm(v), 1e-12)
+
+            for j in sus:
+                p = loc[k[j]]
+                f0 = lface[L[j]]
+                reach = 2.0 * np.linalg.norm(centres[f0] - p) + np.linalg.norm(p - Ps[lv[L[j]]])
+                nn[j] = local_side(f0, p, reach, csr, centres, tri_dist)
     ln = cn
+    if len(Lo):
+        # the corner's own side next to the found triangle: of the triangles at the found triangle's points, those of
+        # the corner's patch - the nearest to the landing point gives the normal; none: the corner keeps its normal
+        flat = tri.ravel()
+        order = np.argsort(flat, kind="stable")
+        starts = np.searchsorted(flat[order], np.arange(n + 1))
+        tri_of = order // 3
+        oc, on_ = [], []
+        for j in range(len(Lo)):
+            p, want = loc[ko[j]], patch[lface[Lo[j]]]
+            cand = np.unique(np.concatenate([tri_of[starts[v]:starts[v + 1]] for v in tri[to[j]]]))
+            cand = cand[patch[tf[cand]] == want]
+            if not len(cand):
+                continue
+            A, Bc, C = Ps[tri[cand, 0]], Ps[tri[cand, 1]], Ps[tri[cand, 2]]
+            Wc = _bary(np.repeat(p[None], len(cand), 0), A, Bc, C)
+            q = Wc[:, 0, None] * A + Wc[:, 1, None] * Bc + Wc[:, 2, None] * C
+            b = int(np.argmin(np.linalg.norm(q - p, axis=1)))
+            v = (Wc[b][:, None] * cn[trl[cand[b]]]).sum(0)
+            oc.append(Lo[j])
+            on_.append(v / max(np.linalg.norm(v), 1e-12))
+        if oc:
+            ln[np.array(oc)] = np.array(on_)
     ln[L] = nn
 
     cp.vertices.foreach_set("co", new.astype(np.float32).ravel())

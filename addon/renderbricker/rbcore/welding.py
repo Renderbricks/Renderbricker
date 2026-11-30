@@ -135,6 +135,7 @@ def weld(orig):
       4 _seam_creases     seams hard from SEAM_SHARP (thin wedges of mechanical parts: WEDGE_SEAM), logo edges;
                           an arc's last step stays soft (W2b, facets.py)
       5 _hole_rings       the walls of a polygonised hole stay smooth; convex rings and hexagons stay hard (W5b)
+        _seam_gaps        a soft stretch inside a hard seam line between the same two islands is creased (W30)
       6 _island_creases   flat stays flat, degenerate faces, steep inner edges (W12), plane beside a bevel (W13)
       7 _relief_tips      the tips of low relief steps are released
       8 _pinned_corners   corners on the crease chains: brick and organic thresholds, designed corners (W15),
@@ -155,6 +156,7 @@ def weld(orig):
     _weld_seams(w)
     _seam_creases(w)
     _hole_rings(w)
+    _seam_gaps(w)
     _island_creases(w)
     _relief_tips(w)
     _pinned_corners(w)
@@ -166,13 +168,16 @@ def weld(orig):
     w.bm.verts.index_update()
     free = sorted(v.index for v in w.rounded_points)     # W17 points: left free by the shrink compensation
     apart = sorted(v.index for v in w.apart)             # stage 9's points that stay apart: W24 holds them (W24a)
+    gap_still = sorted(v.index for v in w.gap_verts)     # W30c: the points of W30's stretches keep their places
     arc_soft = len(w.arc_soft)
     wm, tv, rep = _work_mesh(w, arc_released)
     facets.average_normals(wm, arc_points)
     rep["outlines_closed"] = outlines.close_round(wm)    # W21: after the normals - it reads the shading of the cage
     rep["arc_facet_seams"], rep["part_corners"] = arc_soft, part_corners
+    rep["seam_gaps"] = w.seam_gaps                       # W30
     rep[shrink.SHRINK_FREE] = free
     rep[shrink.SHRINK_APART] = apart
+    rep[GAP_STILL] = gap_still
     rep["rounding_freed"] = w.rounded           # W17: middle points of coarse roundings left free
     rep["rounding_ends"], rep["support_points"] = len(w.soft), w.supports      # W18
     return wm, tv, rep
@@ -420,6 +425,115 @@ def _hole_rings(w):
                 break
     E |= {e for e, _, _, _ in cand if e not in ring}
     w.ring = ring
+
+
+def _turn(v, a, b):
+    """Degrees the line a - v - b turns at v (0: straight on)."""
+    pa, pb = a.other_vert(v).co, b.other_vert(v).co
+    d1, d2 = v.co - pa, pb - v.co
+    if d1.length < 1e-12 or d2.length < 1e-12:
+        return 180.0
+    return math.degrees(d1.angle(d2, 0.0))
+
+
+GAP_STILL = "_gap_still"    # report key: the cage points of W30's stretches (W30c), held by the shrink compensation
+JUNCTION_STEP = 2.0     # W30b: degrees the import's normals split across a stretch that ends at a junction
+
+
+def _hard_end(v, e, x, other, E, pair):
+    """An end of a soft stretch that holds it: the same line going on hard (W30), or a junction of three or more
+    seams with a hard one among the others (W30b)."""
+    if x is None:
+        return any(o in E for o in other)
+    return x in E and len(x.link_faces) == 2 and pair(x) == pair(e) and _turn(v, e, x) < config.SHARP_TURN
+
+
+def _import_step(w, run):
+    """Mean over the stretch of the angle between the import's corner normals of its two faces (the smaller of the
+    two ends of each edge): how hard Mecabricks shades the line."""
+    fi = w.bm.faces.layers.int.get("rb_fi")
+    orig = w.orig
+    if fi is None:
+        return 0.0
+    cn = orig.corner_normals
+
+    def corner(f, v):
+        p = orig.polygons[f[fi]]
+        best, bd = None, None
+        for li in range(p.loop_start, p.loop_start + p.loop_total):
+            d = (orig.vertices[orig.loops[li].vertex_index].co - v.co).length
+            if bd is None or d < bd:
+                best, bd = li, d
+        return cn[best].vector
+
+    steps = []
+    for e in run:
+        f1, f2 = e.link_faces
+        steps.append(min(math.degrees(corner(f1, v).angle(corner(f2, v), 0.0)) for v in e.verts))
+    return sum(steps) / len(steps) if steps else 0.0
+
+
+def _seam_gaps(w):
+    """Stage 5b (W30, run 307). Reads isl, seams, E, ring, arc_soft, wedge_isl, flat_share; adds seam_gaps (the
+    edges creased). A seam line between the same two islands that is hard at both ends of a soft stretch is creased
+    along that stretch too: the stretch's edges bend below SEAM_SHARP (the sides of a mitre - 24101uv: 20 deg on the
+    bend, 4 deg on its sides), and a crease ending inside the line pulled the curve into a notch while the import's
+    split normals stood on the smoothed edge. Along the stretch and at its two ends the line goes on without a branch
+    (two seam edges at each point) and turns less than SHARP_TURN; a stretch that runs round alone, a stretch at the
+    open end of a line, the walls of a ring (W5), an arc's last step (W2b) and the seams of a smooth wedge (W2) stay
+    soft. W30b: an end may also be a junction of three or more seams with a hard one among them, if the import's own
+    normals split across the stretch by JUNCTION_STEP or more (87990: the strand line ran soft into its junction). W30c:
+    the points of the stretches (gap_verts) are held by the shrink compensation (_fit, GAP_STILL)."""
+    isl, seams, E, ring = w.isl, w.seams, w.E, w.ring
+    wedge = w.wedge_isl if w.flat_share >= MECH_FLAT else set()
+    keep_soft = ring | getattr(w, "arc_soft", set())
+
+    def pair(e):
+        return frozenset(f[isl] for f in e.link_faces)
+
+    def seam_edges(v):
+        return [x for x in v.link_edges if x in seams]
+
+    soft = {e for e in seams if len(e.link_faces) == 2 and e not in E and e not in keep_soft
+            and not (pair(e) & wedge)}
+    gaps, seen = set(), set()
+    for start in soft:
+        if start in seen:
+            continue
+        run, todo, ends, ok = {start}, [start], [], True
+        seen.add(start)
+        while todo:                              # the stretch: soft seam edges joined straight on, same two islands
+            e = todo.pop()
+            for v in e.verts:
+                at = seam_edges(v)
+                other = [x for x in at if x is not e]
+                if len(at) == 1:
+                    ok = False                   # the open end of the line
+                    continue
+                if len(at) > 2:                  # a junction: the end of the stretch (W30b decides)
+                    ends.append((v, e, None, other))
+                    continue
+                x = other[0]
+                if x in run:
+                    continue
+                if x in soft and pair(x) == pair(e) and _turn(v, e, x) < config.SHARP_TURN:
+                    run.add(x)
+                    seen.add(x)
+                    todo.append(x)
+                else:
+                    ends.append((v, e, x, other))
+        if not ok or len(ends) != 2:
+            continue                             # a soft loop, an open end, or more than two ends
+        if not all(_hard_end(v, e, x, other, E, pair) for v, e, x, other in ends):
+            continue
+        # W30b: a stretch running into a junction is creased only where the import draws a hard line - its own
+        # normals split across the stretch (87990: 4.5-6.7 deg; a seam Mecabricks shades smooth has none)
+        if any(x is None for _v, _e, x, _o in ends) and _import_step(w, run) < JUNCTION_STEP:
+            continue
+        gaps |= run
+    E |= gaps
+    w.seam_gaps = len(gaps)
+    w.gap_verts = {v for e in gaps for v in e.verts}
 
 
 def _island_creases(w):
@@ -1400,10 +1514,15 @@ def _fit(work, wm, rep, orig=None, still=None):
     once more, these points held for W22 and W23 - with the free and apart points of its first fit."""
     if still is None:
         free, apart = rep.pop(shrink.SHRINK_FREE, []), rep.pop(shrink.SHRINK_APART, [])
+        gap = rep.pop(GAP_STILL, [])
     else:
         free, apart = FITTED[wm.name]["free"], FITTED[wm.name]["apart"]
-    res = shrink.compensate(work, wm, free, copies.bake_quality(orig if orig is not None else wm), apart, still or ())
-    FITTED[wm.name] = {"free": free, "apart": apart, "snap": res.get("snap")}
+        gap = FITTED[wm.name].get("gap", [])
+    # W30c: the points of a stretch W30 creased keep the import's places for W22 / W23 - fitted, the chain's limit
+    # curve went through the import's corner and the rounding there turned pointed (24496uv, briefing 30.11.2026)
+    held = sorted(set(still or ()) | set(gap))
+    res = shrink.compensate(work, wm, free, copies.bake_quality(orig if orig is not None else wm), apart, held)
+    FITTED[wm.name] = {"free": free, "apart": apart, "gap": gap, "snap": res.get("snap")}
     rep["shrink_points"], rep["shrink_max"], rep["shrink_left"], rep["shrink_cylinders"] = (
         res["points"], res["max"], res["left"], res["cylinders"])
     for k in ("chain_points", "surface_points", "coarse_left", "contact_points", "contact_moved"):
