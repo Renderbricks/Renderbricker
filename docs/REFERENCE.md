@@ -13,6 +13,8 @@ and the light – so that the scene is clean for the import. The button is only 
 as Blender made it: a cube you changed, a fourth object in it or a renamed col­lec­tion and it does not appear. Models
 and your own objects are never touched; Ctrl+Z brings the three objects back.
 
+![In a new file: Clear Scene (1) above Import from Mecabricks – Blender's start scene with its cube, camera and light](images/tutorial/T01b_clear_scene.webp)
+
 ## Import from Mecabricks
 
 Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks product, and has no importer of its own: **Import from Mecabricks** starts the Mecabricks add-on by Nicolas 'Scrubs' Jarraud, which must be installed.

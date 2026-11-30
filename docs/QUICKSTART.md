@@ -20,6 +20,8 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 | 8 | **Render Camera: ON**, then **Cycles** or **EEVEE** | the viewport shows the model in the Renderbricks sky |
 | 9 | **F12** | the render uses the render level |
 
+![In a new file: Clear Scene (1) above Import from Mecabricks – Blender's start scene with its cube, camera and light](images/tutorial/T01b_clear_scene.webp)
+
 Large scene? Use **Convert Head­less** instead of step 5: the con­ver­sion runs in a ter­mi­nal and
 writes `<scene>_subdiv_<version>.blend` next to your scene, which stays unchanged. Its ques­tion has
 *Close Blender now and open the result when it is done* ticked: Blender closes, and the result opens

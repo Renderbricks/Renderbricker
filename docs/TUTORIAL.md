@@ -97,6 +97,9 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 1. In [Mecabricks](https://www.mecabricks.com), export the model for Blender – a `.zmbx` file.
    In a new Blender file, **Clear Scene** at the top of the Ren­der­bricker panel removes Blender's start
    cube, camera and light first; the button is there only while they are as Blender made them.
+
+   ![In a new file: Clear Scene (1) above Import from Mecabricks – Blender's start scene with its cube, camera and light](images/tutorial/T01b_clear_scene.webp)
+
 2. In Blender: *File → Import → **Mecabricks (.zmbx)*** (1) – or **Import from Mecabricks** at the top
    of the Ren­der­bricker panel (Mecabricks add-on [Lite](https://www.mecabricks.com/en/shop/product/2), free, or [Advanced](https://www.mecabricks.com/en/shop/product/4), paid) – and pick the file. Either way the
    col­lec­tion of the model is put into Ren­der­bricker's col­lec­tion list. While the import runs, a
