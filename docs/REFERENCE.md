@@ -6,6 +6,13 @@ The panel is in the 3D View­port sidebar (press N), tab **Ren­der­bricker**. 
 add-on version. Defaults in brackets. The
 tooltips in Blender say the same in short.
 
+## Clear Scene
+
+In a new file, **Clear Scene** above *Import from Mecabricks* deletes Blender's start col­lec­tion – the cube, the camera
+and the light – so that the scene is clean for the import. The button is only there while that col­lec­tion is exactly
+as Blender made it: a cube you changed, a fourth object in it or a renamed col­lec­tion and it does not appear. Models
+and your own objects are never touched; Ctrl+Z brings the three objects back.
+
 ## Import from Mecabricks
 
 Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks product, and has no importer of its own: **Import from Mecabricks** starts the Mecabricks add-on by Nicolas 'Scrubs' Jarraud, which must be installed.

@@ -438,6 +438,9 @@ def draw_import(L, context, depress=False):
     """Import from Mecabricks at the top of the panel; greyed out with a note while no Mecabricks
     add-on is enabled (user, 2026-09-30). depress: drawn as the next thing to do (the guide's first step)."""
     ok = mecabricks_import_available()
+    from . import operators
+    if operators.start_collection(context.scene) is not None:     # only while Blender's start collection is there
+        L.operator("mecsub.clear_scene", icon='X')                # (maintainer 30.11.2026: „Ja, Clear Scene so umbauen.“)
     row = L.row()
     row.scale_y = 1.3
     from . import load_bar
