@@ -32,6 +32,14 @@ shading fault at a joint or along a seam, please report it in the
 the mesh name, e.g. `3814`) and a screen­shot of the spot. Until it is fixed, switch that part back
 to its import with *Selected* and **Sub­di­vi­sion: ON / OFF** if the spot is visible in the picture.
 
+## EEVEE: hard edges on some parts
+
+In EEVEE the round edges of a part come from a normal map that the Mecabricks add-on brings with
+the part. Parts of Mecabricks' older format have none – many minifig­ure parts, the printed *uv*
+parts, some Technic and special parts – so their edges look hard in EEVEE, after Apply too. Cycles
+rounds every edge and is not affected. A fix is being worked on; for a close-up of such parts,
+render with Cycles.
+
 ## EEVEE: glass and insides
 
 EEVEE refracts only what is already in the picture. Behind a window pane the room is hidden by the pane itself, so EEVEE shows the sky there and the glass looks milky, where Cycles shows the dark room behind it. For the same reason EEVEE lit the insides of arches and rooms brighter than Cycles; since 1.2.7 the EEVEE button lets rays hit back faces (Back­face Hit), and arches and door­ways come out nearly as dark as in Cycles – small insides stay a little lighter. Real trans­parency, thicker panes or a reflec­tion probe did not change the glass in tests; for pic­tures with glass in front, use Cycles.

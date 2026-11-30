@@ -14,9 +14,14 @@ build a new cache.
 and it still links the cache of the old file. Press **Move Cache Here** (one scene, one cache) or
 **Copy Cache Here** (both scene files keep a cache).
 
-**"Stopped: … memory" or "SKIPPED for memory".** Blender ran short of memory. The parts con­verted so
-far keep their copies. Close other pro­grams and press **Apply** again, or convert the scene in
-por­tions with *Selected*. *Convert Head­less* is an alter­na­tive for very large scenes.
+**"… meshes skipped for memory, left as imported" or "SKIPPED for memory".** A part did not fit into
+the free memory. Apply and *Convert Head­less* skip such a part and convert the rest; a large plate with
+many studs is con­verted stud cell by stud cell first and is skipped only when even that does not fit. The
+skipped parts stay as imported: the summary names them, and the problem list – after Apply, or with
+**Check** any time – shows them as *not con­verted*, with the arrow that selects them. Close other
+pro­grams and press **Apply** again (it is not up to date until they are con­verted), or use *Convert
+Head­less* with *Close Blender now and open the result when it is done*, which leaves the con­ver­sion the
+memory Blender held.
 
 **Convert Head­less: "RETIRE worker short of memory …".** One of the back­ground Blenders ran short of memory and
 stopped; its remain­ing parts are con­verted at the end by the main process, the result is complete.
@@ -27,9 +32,10 @@ memory for the next run.
 orig­i­nal mesh. Please report them with the part number (the mesh name, e.g. `3001.002`) in the
 [issues](https://github.com/Renderbricks/Renderbricker/issues).
 
-**Check lists problems.** Click the arrow next to an entry to select and frame the object. Folds
-can come from faces that are already broken in the import; at render size they are usually not
-visible – render a close-up before you worry. See [Known issues](KNOWN_ISSUES.md).
+**Check lists problems.** Click the arrow next to an entry to select and frame the object. *Not
+con­verted* means the part has no copy yet – it was skipped for memory or came in after the last Apply;
+press **Apply**. Folds can come from faces that are already broken in the import; at render size they
+are usually not visible – render a close-up before you worry. See [Known issues](KNOWN_ISSUES.md).
 
 **The render shows the view­port level.** Render with **F12 / Ctrl+F12** or the *Render* menu
 entries *(Ren­der­bricker Levels)*. If you changed the F12 key in your keymap, use the menu entries.

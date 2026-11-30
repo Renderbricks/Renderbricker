@@ -13,7 +13,7 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 - **Rule-based creases** – sharp where the real part is sharp, round where it is round; the rules are doc­u­mented with the part and finding they come from in [docs/RULES.md](docs/RULES.md).
 - **One copy per part** – thou­sands of links share one sub­di­vided mesh; view­port and render level can differ (the render level is switched in for F12 and back after­wards).
 - **Cache File Next to the Scene** – the copies can live in `<scene>_rbcache.blend` next to the scene, linked as library over­rides, so the scene file stays small; move or copy the cache with the scene, switch it off to take the copies back into the scene.
-- **Several Blender Pro­cesses** – Apply and the head­less con­ver­sion share the parts among several Blenders in the back­ground; how many depends on the pro­ces­sor and the free memory.
+- **Several Blender Pro­cesses** – Apply and the head­less con­ver­sion share the parts among several Blenders in the back­ground, the largest part first; how many depends on the pro­ces­sor and the free memory – a 16 GB com­puter runs several too. A part that does not fit into the memory is skipped and listed instead of stop­ping the con­ver­sion, and a large plate with many studs is con­verted stud cell by stud cell first.
 - **Checks** – the orig­i­nal is ver­i­fied untouched, folds and seam gaps are mea­sured after every conversion.
 - **Render Camera** – a camera, a phys­i­cal sky and render set­tings of their own, switched on and off without touch­ing yours: six views around the model, sun sliders, trans­par­ent back­ground, sample levels, all views in one go.
 - **Cycles | EEVEE** – either engine in the view­port and for ren­der­ing; EEVEE gets a sun lamp that follows the sky and comes close to Cycles.
@@ -24,6 +24,7 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 
 - **Real Dimen­sions** – a switch under *Import from Mecabricks*, on by default: the Mecabricks models of a file get the size of the real LEGO parts (a 2 x 4 brick 32 mm long instead of 32 m). A model imported later is brought to the same size, so a file never holds two sizes; the render camera and the view follow.
 - **Load bar for imports** – while the Mecabricks add-on imports, a bar in place of *Import from Mecabricks* shows how far it is.
+- **Clear Scene** – in a new file, one button above *Import from Mecabricks* removes Blender's start cube, camera and light; it never touches a model or your own objects.
 
 ## Requirements
 
@@ -52,7 +53,7 @@ To build the package from the source instead: `python scripts/core/build_addon.p
 - **Apply** con­verts the parts in the col­lec­tions of the list (or the selec­tion): select a part of the model and press **+** to list its col­lec­tion – an imported model is listed already, which­ever way it was imported. Choose view­port and render level first; with "Cache File Next to the Scene" the scene is saved auto­mat­i­cally once the cache is written.
 - **Sub­di­vi­sion: ON / OFF** switches every link between the sub­di­vided copy and the original.
 - **F12 / Ctrl+F12** render with the render level.
-- **Convert Head­less** does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the con­verted parts; the open scene stays as it is. It does not render.
+- **Convert Head­less** does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the con­verted parts; the open scene stays as it is. It does not render. *Close Blender now and open the result when it is done* is ticked in its ques­tion: Blender closes, and the result opens by itself.
 - **Save Render Scene** writes `<scene>_render.blend` for com­put­ers without Ren­der­bricker (render farms): all parts at the render level, parts and mate­ri­als inside the file. A scene with a cache file needs the add-on to show its mate­ri­als and to render the render level – the render scene does not.
 
 Batch con­ver­sion of many models (system Python):

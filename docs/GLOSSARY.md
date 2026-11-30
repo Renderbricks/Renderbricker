@@ -23,6 +23,11 @@ The scene links them as *library over­rides*, so its own file stays small.
 **Custom normals.** The shading direc­tions Mecabricks stores in the import. Variant A carries them
 into the sub­di­vided copy, so the parts shade as Mecabricks made them.
 
+**Stud cells.** A plate with many studs repeats one cell – a stud and the piece of plate around it.
+When such a plate does not fit into the free memory as a whole, Ren­der­bricker sub­di­vides each kind
+of cell once, with a ring of its neigh­bours, and places the result at every posi­tion; the copy is
+the same as from the whole plate.
+
 **Headless.** Blender without a window, started from a ter­mi­nal – used by *Convert Head­less* and
 by the back­ground Blenders that convert larger scenes.
 

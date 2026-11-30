@@ -95,10 +95,13 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 ![File → Import with Mecabricks (.zmbx) (1)](images/tutorial/T02a_import.webp)
 
 1. In [Mecabricks](https://www.mecabricks.com), export the model for Blender – a `.zmbx` file.
+   In a new Blender file, **Clear Scene** at the top of the Ren­der­bricker panel removes Blender's start
+   cube, camera and light first; the button is there only while they are as Blender made them.
 2. In Blender: *File → Import → **Mecabricks (.zmbx)*** (1) – or **Import from Mecabricks** at the top
    of the Ren­der­bricker panel (Mecabricks add-on [Lite](https://www.mecabricks.com/en/shop/product/2), free, or [Advanced](https://www.mecabricks.com/en/shop/product/4), paid) – and pick the file. Either way the
    col­lec­tion of the model is put into Ren­der­bricker's col­lec­tion list. While the import runs, a
-   bar in place of the button shows how far it is; the 3D view shows the model once the import is done.
+   bar in place of the button shows how far it is; the 3D view shows the model once the import is done,
+   with nothing selected.
    **Real Dimen­sions** directly under the button (on) gives the model the size of the real LEGO
    parts – a 2 x 4 brick 32 mm long; leave it on. Every model imported later gets the same size.
 
@@ -196,7 +199,8 @@ edges that are sharp on the real parts stay sharp: the corners of the plates, th
 
 **Check:** the result reads *810 meshes, 0 with prob­lems* (2). If a part is listed, the arrow next
 to it selects and frames it – see [Trou­bleshoot­ing](TROUBLESHOOTING.md) and
-[Known issues](KNOWN_ISSUES.md).
+[Known issues](KNOWN_ISSUES.md). A part listed as *not con­verted* did not fit into the free memory
+during Apply and stays as imported: close other pro­grams and press **Apply** again.
 
 ---
 
@@ -460,10 +464,13 @@ Every level has three to four times the faces of the one below. A level above 2 
 ### Low Memory
 
 Apply con­verts larger scenes in several Blenders in the back­ground, as many as the pro­ces­sor and the
-free memory allow. Low Memory sets how they share the parts. *Off* gives each its share at once – the fastest way.
+free memory allow – the largest parts first, and on a 16 GB com­puter several too. Low Memory sets how
+they share the parts. *Off* gives each its share at once – the fastest way.
 *On* cuts the parts into small seg­ments, each done by a Blender that ends after­wards and frees its
 memory – slower, but safe on com­put­ers with 16 or 32 GB or with very large parts. *Auto* switches it
-on only when a single part is so large that oth­er­wise just a few Blenders could run.
+on only when a single part is so large that oth­er­wise just a few Blenders could run. A part that does
+not fit into the free memory at all is skipped and listed by **Check** – except a large plate with many
+studs, which is then con­verted stud cell by stud cell.
 
 ### Log File
 

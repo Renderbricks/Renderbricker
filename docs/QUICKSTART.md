@@ -11,16 +11,18 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 | # | In Blender | You see |
 |---|---|---|
 | 1 | [Download](https://github.com/Renderbricks/Renderbricker/releases/latest) `renderbricker-<version>.zip`, install it (*Preferences → Add-ons → Install from Disk*), enable **Renderbricker** | Sidebar tab **Renderbricker** (press N) |
-| 2 | **Import from Mecabricks** (Mecabricks Lite or Advanced add-on), leave **Real Dimensions: on**, then save the scene (*File → Save As*) | a bar shows the import; the model at the size of the real parts, its collection in the list |
+| 2 | *In a new file:* **Clear Scene** (removes Blender's start cube, camera and light). Then **Import from Mecabricks** (Mecabricks Lite or Advanced add-on), leave **Real Dimensions: on**, then save the scene (*File → Save As*) | a bar shows the import; the model at the size of the real parts, nothing selected, its collection in the list |
 | 3 | *Optional, Blender 5.0 or newer:* **Materials: Physicalbricks** | physically based LEGO materials; **Mecabricks** switches back |
 | 4 | Leave **Collection** (the imported model is listed), **A – Mecabricks Normals**, Viewport **1**, Render **2** | – |
 | 5 | **Apply** | a progress bar, then the summary with the copies in `<scene>_rbcache.blend`; the button reads *Apply: up to date* |
 | 6 | **Subdivision: ON / OFF** to compare with the import | the button shows the state |
-| 7 | **Check** | *Check: … meshes, 0 with problems* |
+| 7 | **Check** | *Check: … meshes, 0 with problems*; a part listed as *not converted* did not fit into memory – press **Apply** again |
 | 8 | **Render Camera: ON**, then **Cycles** or **EEVEE** | the viewport shows the model in the Renderbricks sky |
 | 9 | **F12** | the render uses the render level |
 
 Large scene? Use **Convert Head­less** instead of step 5: the con­ver­sion runs in a ter­mi­nal and
-writes `<scene>_subdiv_<version>.blend` next to your scene, which stays unchanged.
+writes `<scene>_subdiv_<version>.blend` next to your scene, which stays unchanged. Its ques­tion has
+*Close Blender now and open the result when it is done* ticked: Blender closes, and the result opens
+by itself when the con­ver­sion is done.
 
 </div>
