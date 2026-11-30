@@ -73,7 +73,8 @@ def _run_meshes(users, pick, weight, total_w, show_progress, wait=0, after=None,
         flushed = False
         while True:
             try:                        # a stud plate that does not fit whole goes in cells (batches.check_or_cells)
-                batches.check_or_cells(me, max(config.VIEW_LEVEL, config.RENDER_LEVEL), memory.reserve_gb() if wait else 0.0)
+                batches.check_or_cells(me, max(config.VIEW_LEVEL, config.RENDER_LEVEL),
+                                       memory.reserve_gb() if wait else 0.0)
                 short = None
                 break
             except memory.MemoryShortage as e:
