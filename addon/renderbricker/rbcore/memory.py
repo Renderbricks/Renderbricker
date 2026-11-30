@@ -80,7 +80,8 @@ def _free_memory_macos():
     full of file cache and compressed pages; the free + inactive + speculative + purgeable pages of vm_stat counted up
     to 1.4.0 left a working 16 GB iMac M3 about 3 GB, and Apply in one Blender (maintainer 2026-11-30, macOS 27:
     „iMac nutzt nur einen Prozess“). vm_stat only where the kernel gives no level."""
-    import re, subprocess
+    import re
+    import subprocess
 
     def sysctl(*keys):
         try:
