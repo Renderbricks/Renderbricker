@@ -439,7 +439,16 @@ def to_steps(only=None):
             yield 0, total, "MMUA"
             for done in steps:
                 yield done, total, "MMUA"
-        have = pairs()[0]
+        before, have = set(have.values()), pairs()[0]
+        new = [c for c in have.values() if c not in before]
+        if new and SSS_KEY in job.scene:
+            set_sss_depth(sss_depth(job.scene), new)
+        elif new:                                           # what MMUA itself starts with
+            first = next(_sss_inputs(new), None)
+            if first is not None:
+                for sc in bpy.data.scenes:
+                    if sc.library is None:
+                        sc[SSS_KEY] = round(first.default_value * 100.0, 3)
         if have and real is not None:                       # MMUA's lengths are made for Mecabricks' size
             core.scale.mmua_lengths(core.scale.target(real))
         if have:
@@ -523,6 +532,36 @@ def report_text(count, skipped):
     if not count:
         return "MMUA took none of the materials - the file stays in Mecabricks"
     return f"MMUA: {count} materials" + (f", {skipped} left as they are" if skipped else "")
+
+
+# ---------------------------------------------------------------- SSS Depth for all (the maintainer, 03.12.2026: „Ja, bau
+# den Regler SSS Depth ein.“): MMUA's own slider reaches only the selected parts and hides while an Empty is active
+SSS_KEY, SSS_INPUT, SSS_DEFAULT = "rb_mmua_sss_depth", "Sss Depth", 20.0
+
+
+def _sss_inputs(copies):
+    for c in copies:
+        for n in c.node_tree.nodes:
+            if n.type == 'GROUP' and SSS_INPUT in n.inputs and not n.inputs[SSS_INPUT].is_linked:
+                yield n.inputs[SSS_INPUT]
+
+
+def sss_depth(scene):
+    return scene.get(SSS_KEY, SSS_DEFAULT)
+
+
+def set_sss_depth(value, copies=None):
+    """MMUA's Sss Depth (in %) of every copy, the user's own too (copies: only of these). Returns the number of inputs."""
+    if copies is None:
+        for sc in bpy.data.scenes:
+            if sc.library is None:
+                sc[SSS_KEY] = float(value)
+    n = 0
+    for sock in _sss_inputs(family() if copies is None else copies):
+        if abs(sock.default_value - value / 100.0) > 1e-6:
+            sock.default_value = value / 100.0
+        n += 1
+    return n
 
 
 def needs_sync(names):

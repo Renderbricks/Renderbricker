@@ -593,6 +593,7 @@ def draw_materials(L, context):
     if not available:
         col.label(text=NEEDS_5, icon='INFO')
     if mmua.mode(context.scene):
+        col.row().prop(context.scene.mecsub, "mmua_sss_depth")
         left = context.scene.get(mmua.SKIPPED_KEY, 0)
         if left:
             col.label(text=f"{left} materials left as they are", icon='ERROR')

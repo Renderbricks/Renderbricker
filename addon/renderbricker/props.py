@@ -515,6 +515,16 @@ def _sss_mm_set(self, value):
         s.sss_factor = value / base            # the library's update writes its settings group
 
 
+def _mmua_sss_get(self):
+    from . import mmua
+    return mmua.sss_depth(self.id_data)
+
+
+def _mmua_sss_set(self, value):
+    from . import mmua
+    mmua.set_sss_depth(value)
+
+
 # Bevel Maps for EEVEE and Use Several Blender Processes left out of 1.4.0 (maintainer 29.11.2026: „Bevel Map und Use
 # Several Blender Processes erst mal weglassen. Die Funktion macht aktuell wenig Sinn und muss überarbeitet werden.“):
 # not in the panel; no maps are baked whatever a scene stored. Apply keeps its standard, several processes.
@@ -541,6 +551,11 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
     collections_index: IntProperty(default=0)
     ink_seed: IntProperty(name="Ink Seed", description="Another pattern of the print's ink (0 = the first one)",
                           min=0, max=9999, get=_ink_seed_get, set=_ink_seed_set)
+    mmua_sss_depth: FloatProperty(
+        name="SSS Depth", description="MMUA's Sss Depth for all solid materials at once, also of models imported later - "
+        "how deep the light goes into the plastic (20 % is what MMUA 0.0.2 starts with). Overwrites values set on single "
+        "parts in MMUA's own tab (Minifig > All)",
+        min=0.0, max=100.0, step=100, precision=1, subtype='PERCENTAGE', get=_mmua_sss_get, set=_mmua_sss_set)
     sss_mm: FloatProperty(
         name="SSS (mm)",
         description="The base distance light travels inside the plastic, for every colour: the solid, rubber, glitter "
