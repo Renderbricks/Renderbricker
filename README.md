@@ -22,6 +22,7 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 
   ![Materials: Mecabricks | Physicalbricks (1) with Dispersion (2), Glass: Volume | Surface (3), Glow in the dark (4), Yellowing (5), SSS Factor (6), SSS (mm) (7) and the distances of the material groups (8)](docs/images/tutorial/TM_materials_physicalbricks.webp)
 
+- **MMUA** – puts your installed Meca­MatUp­grader Advanced on the whole model and switches back at any time. MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it.
 - **Real Dimen­sions** – a switch under *Import from Mecabricks*, on by default: the Mecabricks models of a file get the size of the real LEGO parts (a 2 x 4 brick 32 mm long instead of 32 m). A model imported later is brought to the same size, so a file never holds two sizes; the render camera and the view follow.
 - **Load bar for imports** – while the Mecabricks add-on imports, a bar in place of *Import from Mecabricks* shows how far it is.
 - **Clear Scene** – in a new file, one button above *Import from Mecabricks* removes Blender's start cube, camera and light; it never touches a model or your own objects.

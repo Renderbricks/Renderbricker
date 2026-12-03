@@ -125,6 +125,18 @@ hand. It moves the objects, not the mate­ri­als: it works in both modes and in
 Limits: EEVEE glass stays at the mate­ri­als' own settings. A model imported with Mecabricks Lite shows no part
 normal maps in Phys­i­cal­bricks – Lite leaves them out of the file.
 
+### MMUA
+
+**MMUA** puts Meca­MatUp­grader Advanced on the model. MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it. Without it the button is greyed out.
+
+The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of every mate­rial of the model (named `…:MMUA`), starts MMUA on the copies and shows them on the parts. MMUA's sliders and presets stay in MMUA's own tab, and at first all of its wear is at 0. **Mecabricks** and **Phys­i­cal­bricks** switch back at any time, also in a Blender without MMUA; the copies stay in the file with every­thing set in them, so the next switch to MMUA is immediate.
+
+- The first switch takes a while – about a minute for 400 mate­ri­als – and shows a bar; Undo takes it back in one step.
+- MMUA works with the mate­ri­als of Mecabricks Advanced. Mate­ri­als it does not take, such as those of Mecabricks Lite, stay as they are and are counted below the buttons.
+- **Real Dimen­sions** must be off: MMUA 0.0.2 is made for the size Mecabricks imports in, and at real size its parts look like coloured glass. The button says so, and the panel warns when the size is switched in MMUA.
+- The file grows by MMUA's tex­tures, by about 130 MB.
+- A model imported into a file in MMUA is brought to MMUA too. Apply and the cache work as with the other materials.
+
 ## Start Guide
 
 **Start Guide** at the top of the panel replaces the panel by a guide through the work­flow in eight

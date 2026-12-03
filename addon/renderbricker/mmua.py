@@ -24,8 +24,8 @@ from bpy.app.handlers import persistent
 
 from . import rbcore as core
 
-# the library's file format, written out: installed over an older version in the same session, rbcore is the old one while
-# the modules are imported (upgrade_install)
+# the library's file format, written out: installed over an older version in the same session, rbcore is the old one
+# while the modules are imported (upgrade_install)
 FAMILY, MB_NAME = "mmua:", "rb_phys_mb_name"
 ORIGINAL, OWN_NAME, DONE, PARKED = "rb_mmua_original", "rb_mmua_name", "rb_mmua_done", "rb_mmua_parked"
 GROUP_OF = "rb_mmua_group_of"
