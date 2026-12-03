@@ -132,8 +132,8 @@ normal maps in Phys­i­cal­bricks – Lite leaves them out of the file.
 The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of every mate­rial of the model (named `…:MMUA`), starts MMUA on the copies and shows them on the parts. MMUA's sliders and presets stay in MMUA's own tab, and at first all of its wear is at 0. **Mecabricks** and **Phys­i­cal­bricks** switch back at any time, also in a Blender without MMUA; the copies stay in the file with every­thing set in them, so the next switch to MMUA is immediate.
 
 - The first switch takes a while – about a minute for 400 mate­ri­als – and shows a bar; Undo takes it back in one step.
-- MMUA works with the mate­ri­als of Mecabricks Advanced. Mate­ri­als it does not take, such as those of Mecabricks Lite, stay as they are and are counted below the buttons.
-- **Real Dimen­sions** must be off: MMUA 0.0.2 is made for the size Mecabricks imports in, and at real size its parts look like coloured glass. The button says so, and the panel warns when the size is switched in MMUA.
+- MMUA works with the mate­ri­als of Mecabricks Advanced, also those imported with Ren­der­bricks Dev. Mate­ri­als it does not take, such as those of Mecabricks Lite, stay as they are and are counted below the buttons.
+- **Real Dimen­sions:** MMUA 0.0.2 is made for the size Mecabricks imports in. Ren­der­bricker sets the lengths in the scene's MMUA nodes – sub­sur­face depth, bevel radii, dis­tances – to the size of the model, so it looks the same with the switch on and off. MMUA's sliders and the add-on itself stay as they are.
 - The file grows by MMUA's tex­tures, by about 130 MB.
 - A model imported into a file in MMUA is brought to MMUA too. Apply and the cache work as with the other materials.
 

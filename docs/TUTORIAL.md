@@ -451,7 +451,7 @@ The sub-panel **Print** sets the ink of printed parts. All set­tings: [Ref­er�
 
 MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it.
 
-Switch *Real Dimen­sions* off and press **MMUA** below *Mate­ri­als*. When the bar has fin­ished, set the look in MMUA's own tab. **Mecabricks** brings the model back as it was imported.
+Press **MMUA** below *Mate­ri­als*. When the bar has fin­ished, set the look in MMUA's own tab. **Mecabricks** brings the model back as it was imported.
 
 ### Edges: Shader or Bevel
 

@@ -19,10 +19,10 @@ from . import mmua
 NO_MODEL = "No Mecabricks model in the file"
 NEEDS_5 = "Physicalbricks needs Blender 5.0+"
 MODES = (("MECABRICKS", "Mecabricks", "The original Mecabricks materials"),
+         ("MMUA", "MMUA", mmua.TIP),            # the maintainer, 03.12.2026: „Mecabricks | MMUA | Physicalbricks.“
          ("PHYSICAL", "Physicalbricks", "Physically based LEGO materials: ABS with subsurface scattering, glass with "
                                         "absorption in the volume, rubber, pearl, metal, glitter, speckle, opal "
-                                        "(Blender 5.0+)"),
-         ("MMUA", "MMUA", mmua.TIP))
+                                        "(Blender 5.0+)"))
 
 
 def lib():
@@ -557,7 +557,7 @@ def draw_sss_mm(col, scene, factor):
 
 
 def draw_materials(L, context):
-    """The label Materials, below it Mecabricks | Physicalbricks | MMUA in a row of the full width (the maintainer,
+    """The label Materials, below it Mecabricks | MMUA | Physicalbricks in a row of the full width (the maintainer,
     15.11.2026: „Eigene Zeile für die beiden Knöpfe“ - beside the label Physicalbricks was cut off), and the options
     of mode Physicalbricks below them."""
     s = settings(context.scene)
@@ -593,8 +593,6 @@ def draw_materials(L, context):
     if not available:
         col.label(text=NEEDS_5, icon='INFO')
     if mmua.mode(context.scene):
-        if getattr(context.scene.mecsub, "real_dimensions", False):
-            col.label(text=mmua.REAL_NOTE, icon='ERROR')
         left = context.scene.get(mmua.SKIPPED_KEY, 0)
         if left:
             col.label(text=f"{left} materials left as they are", icon='ERROR')

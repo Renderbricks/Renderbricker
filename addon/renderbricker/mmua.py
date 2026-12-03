@@ -30,16 +30,13 @@ FAMILY, MB_NAME = "mmua:", "rb_phys_mb_name"
 ORIGINAL, OWN_NAME, DONE, PARKED = "rb_mmua_original", "rb_mmua_name", "rb_mmua_done", "rb_mmua_parked"
 GROUP_OF = "rb_mmua_group_of"
 MODE_KEY, SKIPPED_KEY = "rb_mmua", "rb_mmua_skipped"
+SHARED_SCALE = "mb_scale"   # Renderbricks Dev: one Scale group per import, Real Dimensions sets it for all its materials
 SUFFIX, PARK, TMP = ":MMUA", "rb_parked ", "rb_mmua_tmp"
 SLICE_MATERIALS = 10        # materials per call of MMUA: about 1 s on the Mushroom House (419 materials, run 316)
 
 NEEDS = "MMUA needs the add-on MecaMatUpgrader Advanced, installed and enabled"
 OBJECT_MODE = "MMUA works in Object Mode only - leave Edit Mode first"
 PHYSICAL_FILE = "This file is in Physicalbricks - switch it to Mecabricks in Blender 5.0 or newer first"
-# MMUA 0.0.2 computes its subsurface depth for the size Mecabricks imports in: at 0.001 the parts look like coloured
-# glass (run 316). Its nodes are not ours to change
-REAL_SIZE = "MMUA is made for the size Mecabricks imports in - switch Real Dimensions off first"
-REAL_NOTE = "MMUA looks wrong with Real Dimensions on"
 TIP = ("Puts MecaMatUpgrader Advanced (MMUA) on copies of the Mecabricks materials and shows them on the model - the "
        "originals stay as they are, MMUA's settings stay in its own tab. MMUA is an independent paid add-on by "
        "Bricksane and LegoCrow, not part of Renderbricker")
@@ -130,17 +127,85 @@ def group_memo():
     return {g[GROUP_OF]: g for g in bpy.data.node_groups if g.library is None and g.get(GROUP_OF) is not None}
 
 
+# MMUA changes a roughness group and then hands its sockets out through the normal group above it - only the first
+# time. Renderbricks Dev's normal groups share their roughness groups, so every copy of a normal group gets its own
+ONE_EACH = ("mb_config_roughness", "mb_roughness_mask")
+
+
+def _group_copies():
+    return [g for g in bpy.data.node_groups if g.library is None and GROUP_OF in g]
+
+
 def _copy_groups(tree, memo):
     for node in tree.nodes:
         group = node.node_tree if node.type == 'GROUP' else None
-        if group is None or GROUP_OF in group:
+        if group is None or GROUP_OF in group or group.name.startswith(SHARED_SCALE):
             continue
-        copy = memo.get(group)
+        copy = None if group.name.startswith(ONE_EACH) else memo.get(group)
         if copy is None:
             copy = memo[group] = group.copy()
             copy[GROUP_OF] = group
             _copy_groups(copy, memo)
         node.node_tree = copy
+
+
+def _as_advanced(copy):
+    """MMUA finds its nodes by the names Nicolas' Advanced gives them. Renderbricks Dev builds the same tree with one
+    node more (a Scale group), so every name is off by one, and it leaves out three sockets nothing in its own tree
+    needs (compared 03.12.2026, plans/2026-12-03-mmua-design.md). On the copy both are put right; the labels are the
+    same in both importers. Nothing happens to a tree without them (Lite)."""
+    tree = copy.node_tree
+    groups = [n for n in tree.nodes if n.type == 'GROUP' and n.node_tree is not None]
+    by_label = {n.label: n for n in groups}
+    order = [by_label.get(label) for label in ("Normal", "Customize", "Mix Shader", "Eevee Shader")]
+    if None in order or "Base Material #1" not in by_label:
+        return
+    for k in (1, 2):
+        base = by_label.get(f"Base Material #{k}")
+        if base is not None:
+            links = base.inputs["Color"].links if "Color" in base.inputs else ()
+            order += [links[0].from_node if links and links[0].from_node.type == 'GROUP' else None, base]
+    order.append(by_label.get("Decoration"))
+    want = {n: "Group" if i == 0 else f"Group.{i:03d}" for i, n in enumerate(order) if n is not None}
+    taken = set(want.values()) | {"Group.007"}      # (MMUA takes a Group.007 for a second base material)
+    for n in groups:
+        if n not in want and n.name in taken:
+            n.name = "rb " + n.name                 # every rename costs an update of the file's trees: only these
+    for again in (False, True):
+        for n, name in want.items():                # Dev's names are one higher: in this order each is free
+            if n.name != name:
+                n.name = name
+        if all(n.name == name for n, name in want.items()) or again:
+            break
+        for n, name in want.items():
+            if n.name != name:
+                n.name = "rb " + name
+    for label, base in by_label.items():
+        if label.startswith("Base Material #"):
+            _socket(base.node_tree, "Color Raw", 'INPUT', 'NodeSocketColor')
+    mix, decoration = order[2], order[-1]
+    inner = mix.node_tree
+    if "Normal" not in mix.outputs:
+        _socket(inner, "Normal1", 'INPUT', 'NodeSocketVector')
+        _socket(inner, "Normal Dec.", 'INPUT', 'NodeSocketVector')
+        _socket(inner, "Normal", 'OUTPUT', 'NodeSocketVector')
+        given = next(n for n in inner.nodes if n.type == 'GROUP_INPUT')
+        out = next(n for n in inner.nodes if n.type == 'GROUP_OUTPUT')
+        node = inner.nodes.new("ShaderNodeMix")
+        node.data_type, node.label = 'VECTOR', "Normal"
+        node.location = (out.location.x - 200.0, out.location.y - 260.0)
+        ends = [s for s in node.inputs if s.enabled]
+        for source, sock in zip(("Shader Dec. Mask", "Normal1", "Normal Dec."), ends, strict=True):
+            if source in given.outputs:
+                inner.links.new(given.outputs[source], sock)
+        inner.links.new(next(s for s in node.outputs if s.enabled), out.inputs["Normal"])
+    if decoration is not None and "Normal" in decoration.outputs and not mix.inputs["Normal Dec."].is_linked:
+        tree.links.new(decoration.outputs["Normal"], mix.inputs["Normal Dec."])
+
+
+def _socket(tree, name, in_out, kind):
+    if not any(i.item_type == 'SOCKET' and i.name == name and i.in_out == in_out for i in tree.interface.items_tree):
+        tree.interface.new_socket(name, in_out=in_out, socket_type=kind)
 
 
 def make_copy(original, memo):
@@ -153,6 +218,7 @@ def make_copy(original, memo):
     copy[ORIGINAL] = original
     copy.use_fake_user = True
     _copy_groups(copy.node_tree, memo)
+    _as_advanced(copy)
     return copy
 
 
@@ -168,8 +234,7 @@ def _groups_below(tree, seen=None):
 def _drop_groups():
     """Group copies nobody uses any more (MMUA takes Mecabricks' base shaders out; a refused copy left its own)."""
     while True:
-        idle = [g for g in bpy.data.node_groups if g.library is None and GROUP_OF in g
-                and g.users == int(g.use_fake_user)]
+        idle = [g for g in _group_copies() if g.users == int(g.use_fake_user)]
         if not idle:
             return
         bpy.data.batch_remove(idle)
@@ -228,14 +293,14 @@ def apply_steps(job, copies):
     while queue:
         part = queue.pop(0)
         before = {c: {n.name for n in c.node_tree.nodes} for c in part}
-        sizes = _sizes(job.memo.values())
+        sizes = _sizes(_group_copies())
         try:
             _call(job, part)
         except Exception as exc:  # noqa: BLE001 another add-on's operator: the slice is made again one by one
             print(f"Renderbricker: MMUA stopped at {[c.name for c in part][:3]} - {type(exc).__name__}: {exc}")
-            now = _sizes(job.memo.values())
+            now = _sizes(_group_copies())
             touched = {g for g in sizes if now[g] != sizes[g]}
-            touched |= {g for g in job.memo.values() if _groups_below(g) & touched}
+            touched |= {g for g in sizes if _groups_below(g) & touched}
             own = set(pairs()[1])                           # the user's own copies are never ours to remove
             victims = part + [c for c in family() if c not in before and c not in own
                               and _groups_below(c.node_tree) & touched]
@@ -358,6 +423,7 @@ def to_steps(only=None):
     JOB = job = Job(bpy.context.scene)
     try:
         repair()
+        real = core.scale.file_real()                       # before the temporary objects: they carry a material too
         job.memo = group_memo()
         have, shown = pairs()[0], used()
         todo = sorted((m for m in candidates() if m in shown and m not in have and (only is None or m.name in only)),
@@ -374,6 +440,8 @@ def to_steps(only=None):
             for done in steps:
                 yield done, total, "MMUA"
         have = pairs()[0]
+        if have and real is not None:                       # MMUA's lengths are made for Mecabricks' size
+            core.scale.mmua_lengths(core.scale.target(real))
         if have:
             swap({o: c for o, c in have.items() if o in shown})
         left = sum(1 for m in candidates() if m in shown and m not in have)
@@ -448,8 +516,6 @@ def refusal(scene, target):
         return materials_ui.NO_MODEL
     if not L.AVAILABLE and L.switch.current_mode() == 'PHYSICAL':
         return PHYSICAL_FILE
-    if core.scale.file_real():
-        return REAL_SIZE
     return ""
 
 
