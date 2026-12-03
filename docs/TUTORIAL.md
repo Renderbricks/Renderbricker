@@ -447,6 +447,12 @@ On a large model the switch takes a few seconds. Mean­while a bar stands in pla
 
 The sub-panel **Print** sets the ink of printed parts. All set­tings: [Ref­er­ence – Mate­ri­als](REFERENCE.md#materials-mecabricks-or-physicalbricks).
 
+### MMUA materials (optional)
+
+MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it.
+
+Press **MMUA** below *Mate­ri­als*. When the bar has fin­ished, set the look in MMUA's own tab. **Mecabricks** brings the model back as it was imported.
+
 ### Edges: Shader or Bevel
 
 The importer rounds the sharp edges of a part in its mate­rial: with a Bevel node in Cycles and a baked map in EEVEE. That is **Edges: Shader**, the default. With **Edges: Bevel**, Apply gives these edges a real bevel in the smooth copies: the outline of the part is round too, and the edges look the same in Cycles and EEVEE, also on parts without a map. **Seg­ments** sets its facets, 1 to 3, start 2 (3 rounds the outline most). **Radius (mm)** sets the round­ing for both, in mil­lime­tres of the real part: 0.08 to 0.2, start 0.1 – finer than the importer shows by itself (about 0.2). Studs, logos and the cham­fers Mecabricks mod­elled keep their own rounding. Chang­ing the switch makes Apply convert the parts again; a bev­elled copy has about a fifth more faces.

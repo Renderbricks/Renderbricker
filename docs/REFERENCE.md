@@ -125,6 +125,19 @@ hand. It moves the objects, not the mate­ri­als: it works in both modes and in
 Limits: EEVEE glass stays at the mate­ri­als' own settings. A model imported with Mecabricks Lite shows no part
 normal maps in Phys­i­cal­bricks – Lite leaves them out of the file.
 
+### MMUA
+
+**MMUA** puts Meca­MatUp­grader Advanced on the model. MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it. Without it the button is greyed out.
+
+The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of every mate­rial of the model (named `…:MMUA`), starts MMUA on the copies and shows them on the parts. MMUA's sliders and presets stay in MMUA's own tab, and at first all of its wear is at 0. **Mecabricks** and **Phys­i­cal­bricks** switch back at any time, also in a Blender without MMUA; the copies stay in the file with every­thing set in them, so the next switch to MMUA is immediate.
+
+- The first switch takes a while – about a minute for 400 mate­ri­als – and shows a bar; Undo takes it back in one step.
+- MMUA works with the mate­ri­als of Mecabricks Advanced, also those imported with Ren­der­bricks Dev. Mate­ri­als it does not take, such as those of Mecabricks Lite, stay as they are and are counted below the buttons.
+- **Real Dimen­sions:** MMUA 0.0.2 is made for the size Mecabricks imports in. Ren­der­bricker sets the lengths in the scene's MMUA nodes – sub­sur­face depth, bevel radii, dis­tances – to the size of the model, so it looks the same with the switch on and off. MMUA's sliders and the add-on itself stay as they are.
+- **SSS Depth** below the buttons: MMUA's *Sss Depth* for all solid mate­ri­als at once, without a selec­tion; models imported later get it too. It starts at MMUA's own value (20 % in 0.0.2) and over­writes values set on single parts. For single parts use MMUA's tab, *Minifig > All*: click a part first, its sliders follow the active object.
+- The file grows by MMUA's tex­tures, by about 130 MB.
+- A model imported into a file in MMUA is brought to MMUA too. Apply and the cache work as with the other materials.
+
 ## Start Guide
 
 **Start Guide** at the top of the panel replaces the panel by a guide through the work­flow in eight

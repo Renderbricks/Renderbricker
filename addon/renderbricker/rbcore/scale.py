@@ -12,12 +12,13 @@ never changed; Renderbricker's copies are children of the root and move with it.
     REAL, MECABRICKS   Blender units per millimetre of a part at the two sizes
     target(real)       REAL or MECABRICKS
     is_real(unit)      a unit below SPLIT counts as real size
-    mb_name(m)         the Mecabricks name: the one Physicalbricks stored, else the name
+    mb_name(m)         the Mecabricks name: the one Physicalbricks stored, else the name (a copy for MMUA: its original's)
     mb_materials()     the Mecabricks materials (not mb:nodes) with a node tree
     scale_nodes(m)     Nicolas' Scale value nodes of a material
     roots()            {root: [its parts]} over all scenes
     unit(parts)        the median world scale of parts
     file_real()        the size of the file's models, None without any
+    mmua_lengths(want) the lengths in MMUA's node groups at that size
     set_size(real)     every model and its scale lengths to that size; what changed"""
 import bpy
 
@@ -37,7 +38,7 @@ def is_real(unit_value):
 
 
 def mb_name(material):
-    return material.get(MB_NAME) or material.name
+    return (material.get(MB_NAME) or material.name).removeprefix("mmua:")     # (mmua.py: FAMILY)
 
 
 def mb_materials():
@@ -51,6 +52,102 @@ def scale_nodes(material):
     if material.node_tree is None:
         return []
     return [n for n in material.node_tree.nodes if n.label == "Scale" and n.type == "VALUE"]
+
+
+# MMUA's shaders hold lengths made for Mecabricks' import size and none of them reads the Scale node (0.0.2, run 316):
+# at real size the light went a thousand times too deep. {node type: its inputs that are lengths}
+LENGTHS = {'BSDF_PRINCIPLED': ("Subsurface Scale",), 'SUBSURFACE_SCATTERING': ("Scale",), 'BEVEL': ("Radius",),
+           'AMBIENT_OCCLUSION': ("Distance",), 'BUMP': ("Distance",)}
+LENGTH_AT = "rb_mmua_unit"          # on a node: the size its lengths are at now
+LENGTH_NODE = "rb_mmua_length"      # a Multiply behind a length that is computed
+# Cycles divides by the fifth power of a Bevel radius (kernel/svm/bevel.h): the near-zero radii of MMUA's Edge Chipping
+# noise run out of a float at real size and the edges fill with white dots - below a micrometre the radius is 0
+SMALLEST_RADIUS = 1e-6
+# A Bevel normal straight into a Bump's Normal (Edge Chipping again) gives glaring edges at real size; at Mecabricks' size
+# its radius changes nothing in the picture (0, 1 and 3 mm alike, run 316). It is 0 at real size; the value waits here
+RADIUS_WAITS = "rb_mmua_radius"
+
+
+def _mmua_groups():
+    """The node groups MMUA brought: those below its copies (mmua.py) that are no copy of a Mecabricks group."""
+    seen = set()
+
+    def walk(tree):
+        for n in tree.nodes:
+            if n.type == 'GROUP' and n.node_tree is not None and n.node_tree not in seen:
+                seen.add(n.node_tree)
+                walk(n.node_tree)
+    for m in bpy.data.materials:
+        if m.library is None and m.node_tree is not None and str(m.get(MB_NAME) or "").startswith("mmua:"):
+            walk(m.node_tree)
+    return [g for g in seen if g.library is None and "rb_mmua_group_of" not in g]
+
+
+def _reads_scale(sock, depth=0):
+    """The value comes from a group input named Scale - a later MMUA that follows Mecabricks' size by itself."""
+    if depth > 16:
+        return False
+    for link in sock.links:
+        if link.from_node.type == 'GROUP_INPUT':
+            if link.from_socket.name == "Scale":
+                return True
+        elif any(_reads_scale(s, depth + 1) for s in link.from_node.inputs if s.is_linked):
+            return True
+    return False
+
+
+def mmua_lengths(want):
+    """Every length in MMUA's node groups of this file to the size `want` (REAL or MECABRICKS). The add-on MMUA and its
+    sliders stay as they are. Returns the number of lengths changed."""
+    changed = 0
+    for tree in _mmua_groups():
+        for node in list(tree.nodes):
+            for name in LENGTHS.get(node.type, ()):
+                sock = node.inputs.get(name)
+                if sock is None:
+                    continue
+                if sock.is_linked:
+                    mul = sock.links[0].from_node
+                    if mul.name.startswith(LENGTH_NODE) and mul.operation == 'SNAP':
+                        if not mul.inputs[0].is_linked:     # our Multiply taken out by hand: left alone
+                            continue
+                        mul = mul.inputs[0].links[0].from_node
+                    if not mul.name.startswith(LENGTH_NODE):
+                        if want == MECABRICKS or _reads_scale(sock):
+                            continue
+                        mul = tree.nodes.new("ShaderNodeMath")
+                        mul.name, mul.label, mul.operation = LENGTH_NODE, "x Real Dimensions", 'MULTIPLY'
+                        mul.parent, mul.hide = node.parent, True
+                        mul.location = (node.location.x - 170.0, node.location.y - node.height - 20.0)
+                        tree.links.new(sock.links[0].from_socket, mul.inputs[0])
+                        last = mul
+                        if node.type == 'BEVEL':
+                            last = tree.nodes.new("ShaderNodeMath")
+                            last.name, last.label, last.operation = LENGTH_NODE + " floor", "0 below 1 micrometre", 'SNAP'
+                            last.inputs[1].default_value = SMALLEST_RADIUS
+                            last.parent, last.hide = node.parent, True
+                            last.location = (mul.location.x, mul.location.y - 40.0)
+                            tree.links.new(mul.outputs[0], last.inputs[0])
+                        tree.links.new(last.outputs[0], sock)
+                        mul.inputs[1].default_value = 1.0
+                    if abs(mul.inputs[1].default_value - want) > want * 1e-6:
+                        mul.inputs[1].default_value = want
+                        changed += 1
+                else:
+                    at = node.get(LENGTH_AT, MECABRICKS)
+                    if at != want and node.type == 'BEVEL' and any(k.to_node.type == 'BUMP' and k.to_socket.name == "Normal"
+                                                                   for k in node.outputs[0].links):
+                        if want == MECABRICKS:
+                            sock.default_value = node.get(RADIUS_WAITS, sock.default_value)
+                        else:
+                            node[RADIUS_WAITS], sock.default_value = sock.default_value, 0.0
+                        node[LENGTH_AT] = want
+                        changed += 1
+                    elif at != want:
+                        sock.default_value = float(f"{sock.default_value * want / at:.6g}")      # no drift
+                        node[LENGTH_AT] = want
+                        changed += 1
+    return changed
 
 
 def _is_part(ob):
@@ -146,6 +243,7 @@ def set_size(real):
             if abs(node.outputs[0].default_value - want) > want * 1e-6:      # float32
                 node.outputs[0].default_value = want
                 written += 1
+    mmua_lengths(want)
     for top in found:                                  # Renderbricks Dev: one Scale group per import (scene_setup.py)
         tree = top.get("mb_scale") if hasattr(top, "get") else None
         node = tree.nodes.get("Scale") if isinstance(tree, bpy.types.NodeTree) else None
