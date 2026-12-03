@@ -285,6 +285,104 @@ class MECSUB_OT_sun_reset(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# ---------------------------------------------------------------- Sky | Studio (UPDATES #79, maintainer 03.12.2026)
+STUDIO_ROWS = (("studio_rotation", "rotation", "Rotation"), ("studio_strength", "strength", "Strength"))
+
+
+class MECSUB_OT_look(bpy.types.Operator):
+    """Sky: the physical sky and its sun light the model. Studio: a white studio (HDRI White Home Studio, Poly Haven,
+    CC0) lights it evenly, reflections and glass show the studio and the camera sees a plain grey behind the model"""
+    bl_idname = "mecsub.look"
+    bl_label = "Sky or Studio"
+    bl_options = {'REGISTER', 'UNDO'}
+    look: EnumProperty(items=(('SKY', "Sky", ""), ('STUDIO', "Studio", "")), options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return core.render_camera_is_on(context.scene)
+
+    def execute(self, context):
+        sc = context.scene
+        view = sc.get("rb_camera_view", "FRONT")
+        sc.mecsub.look = self.look
+        note = core.apply_sky(sc, view)
+        if note and self.look == 'STUDIO':
+            sc.mecsub.look = 'SKY'
+            core.apply_sky(sc, view)
+            self.report({'WARNING'}, "Renderbricker: " + note)
+            convert.redraw(context)
+            return {'CANCELLED'}
+        if note:
+            self.report({'WARNING'}, "Renderbricker: " + note)
+        convert.redraw(context)
+        return {'FINISHED'}
+
+
+def studio_poll(context):
+    return core.render_camera_is_on(context.scene) and core.studio_world() is not None
+
+
+class MECSUB_OT_studio_step(bpy.types.Operator):
+    bl_idname = "mecsub.studio_step"
+    bl_label = "Studio Step"
+    bl_options = {'REGISTER', 'UNDO'}
+    key: bpy.props.StringProperty(options={'SKIP_SAVE'})
+    direction: IntProperty(default=1, options={'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        size = {"rotation": "10°", "strength": "0.1"}.get(properties.key, "")
+        return f"One step {'up' if properties.direction > 0 else 'down'} ({size})"
+
+    @classmethod
+    def poll(cls, context):
+        return studio_poll(context)
+
+    def execute(self, context):
+        now = core.studio_values(core.studio_world())[self.key]
+        core.set_studio(self.key, core.studio_step(self.key, now, self.direction))
+        convert.redraw(context)
+        return {'FINISHED'}
+
+
+class MECSUB_OT_studio_reset(bpy.types.Operator):
+    bl_idname = "mecsub.studio_reset"
+    bl_label = "Studio Back to the Standard"
+    bl_options = {'REGISTER', 'UNDO'}
+    key: bpy.props.StringProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        v = core.STUDIO_STANDARD.get(properties.key, 0.0)
+        return f"Back to the Renderbricks standard: {v:g}{'°' if properties.key == 'rotation' else ''}"
+
+    @classmethod
+    def poll(cls, context):
+        return studio_poll(context)
+
+    def execute(self, context):
+        core.set_studio(self.key, core.STUDIO_STANDARD[self.key])
+        convert.redraw(context)
+        return {'FINISHED'}
+
+
+def draw_studio(col, context):
+    """The studio's two rows, drawn as the sun's."""
+    if core.studio_world() is None:
+        return
+    s = context.scene.mecsub
+    col.separator(factor=0.5)
+    for prop, key, label in STUDIO_ROWS:
+        row = col.row(align=True)
+        op = row.operator("mecsub.studio_step", text="", icon='TRIA_LEFT')
+        op.key, op.direction = key, -1
+        row.prop(s, prop, text=label, slider=True)
+        op = row.operator("mecsub.studio_step", text="", icon='TRIA_RIGHT')
+        op.key, op.direction = key, 1
+        row.operator("mecsub.studio_reset", text="", icon='LOOP_BACK').key = key
+    col.separator(factor=0.5)
+
+
 PREV_SHADING = "rb_prev_shading"        # scene: the 3D views' shading before a Cycles / EEVEE button
 
 
@@ -535,6 +633,10 @@ def draw_render_camera(L, context, render_button=True):
         row.operator("mecsub.render_engine", text="Cycles", icon='SHADING_RENDERED',     # the viewport's icons:
                      depress=shown == 'CYCLES').engine = 'CYCLES'                   # Rendered, Material Preview
         row.operator("mecsub.render_engine", text="EEVEE", icon='MATERIAL', depress=shown == 'EEVEE').engine = 'EEVEE'
+        look = sc.mecsub.look                    # Sky | Studio (UPDATES #79)
+        row = col.row(align=True)
+        row.operator("mecsub.look", text="Sky", icon='LIGHT_SUN', depress=look == 'SKY').look = 'SKY'
+        row.operator("mecsub.look", text="Studio", icon='LIGHT_AREA', depress=look == 'STUDIO').look = 'STUDIO'
         only = props.camera_collections(sc.mecsub)
         if only:
             col.label(text="Only: " + ", ".join(c.name for c in only), icon='HIDE_OFF')
@@ -543,10 +645,13 @@ def draw_render_camera(L, context, render_button=True):
             row = col.row(align=True)
             for k, label, _d in keys:
                 row.operator("mecsub.camera_view", text=label, depress=(k == current)).view = k
-        follow = bool(sc.get(core.SUN_FOLLOW))  # sun fixed or turning with the camera (user, 2026-09-28)
-        col.operator("mecsub.sun_follow", text="Sun: turns with the camera" if follow else "Sun: fixed",
-                     icon='LIGHT_SUN', depress=follow)
-        draw_sun(col, context)
+        if look == 'STUDIO':                    # only Rotation and Strength (maintainer 03.12.2026)
+            draw_studio(col, context)
+        else:
+            follow = bool(sc.get(core.SUN_FOLLOW))  # sun fixed or turning with the camera (user, 2026-09-28)
+            col.operator("mecsub.sun_follow", text="Sun: turns with the camera" if follow else "Sun: fixed",
+                         icon='LIGHT_SUN', depress=follow)
+            draw_sun(col, context)
         clear = is_transparent(sc)            # background and glass transparent (user, 2026-09-28)
         col.operator("mecsub.transparent", text="Transparent: on" if clear else "Transparent: off",
                      icon='TEXTURE' if clear else 'WORLD', depress=clear)

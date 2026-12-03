@@ -140,7 +140,9 @@ def sync(scene):
     camera the lamp is hidden. Idempotent; writes only what changes."""
     sky = camera.sky_world()
     ob = lamp_object(scene, create=False)
-    if sky is None or not camera.render_camera_is_on(scene):
+    w = scene.world                                 # the studio (or a world of the user's): no sun lamp (UPDATES #79)
+    lit = w is not None and bool(w.get(camera.SKY_TAG) or w.get(camera.BELOW_TAG))
+    if sky is None or not camera.render_camera_is_on(scene) or not lit:
         if ob is not None:
             _show(ob, False)
         return
@@ -224,9 +226,10 @@ def eevee_best(scene):
     opts = getattr(e, "ray_tracing_options", None)
     if opts is not None:
         _set_known(opts, table.get("ray_tracing_options", {}))
-    sky = camera.sky_world()
-    if sky is not None:
-        _set_known(sky, table.get("world", {}))
+    from . import studio
+    for world in (camera.sky_world(), studio.studio_world()):
+        if world is not None:
+            _set_known(world, table.get("world", {}))
 
 
 def set_engine(scene, name):
@@ -252,12 +255,13 @@ def watch_key(scene):
     if sky is None or not camera.render_camera_is_on(scene):
         return None
     main = camera._main_sky(sky)
+    w = scene.world
     if main is None:
         return None
     return (scene.render.engine, round(main.sun_elevation, 6), round(main.sun_rotation, 6),
             round(float(getattr(main, "altitude", 0.0)), 3), round(main.sun_size, 7),
             round(_background_strength(sky), 6), bool(scene.world and scene.world.get(camera.BELOW_TAG)),
-            bool(sky.get(camera.SUN_PICTURE)), round(camera.world_unit(scene), 9))
+            bool(sky.get(camera.SUN_PICTURE)), round(camera.world_unit(scene), 9), w.name if w else "")
 
 
 def on_depsgraph(scene, _depsgraph=None):

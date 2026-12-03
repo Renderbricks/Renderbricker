@@ -466,6 +466,19 @@ def _altitude_set(self, value):
     sun_changed(sc, core.set_sun(sc, "altitude", m))
 
 
+def _studio_prop(key, angle=False):
+    """Render Camera: Studio (UPDATES #79) - the values live on the studio world, nothing is baked."""
+    import math
+
+    def get(self):
+        v = core.studio_values(core.studio_world())[key]
+        return math.radians(v) if angle else v
+
+    def set(self, value):
+        core.set_studio(key, math.degrees(value) if angle else value)
+    return get, set
+
+
 def _sun_prop(key, angle=False):
     import math
 
@@ -671,3 +684,17 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
         get=_sun_prop("strength")[0], set=_sun_prop("strength")[1],
         description="Brightness of the sky (Strength of the Background node): the slider goes from 0.01 to "
                     "0.1, a typed value can lie outside. The arrows go in steps of 0.01")
+    # Render Camera: Sky | Studio (UPDATES #79, maintainer 03.12.2026); the studio's values live on its world
+    look: bpy.props.EnumProperty(
+        name="Look", default='SKY',
+        items=(('SKY', "Sky", "The physical sky and its sun light the model"),
+               ('STUDIO', "Studio", "A white studio lights the model evenly; the camera sees a plain grey behind it")))
+    studio_rotation: bpy.props.FloatProperty(
+        name="Rotation", subtype='ANGLE', min=0.0, max=6.2832, precision=0,
+        get=_studio_prop("rotation", True)[0], set=_studio_prop("rotation", True)[1],
+        description="Turns the studio around the model. The arrows go in 10° steps, a typed value stays as it is")
+    studio_strength: bpy.props.FloatProperty(
+        name="Strength", min=0.0, max=10.0, soft_min=0.1, soft_max=2.0, precision=2,
+        get=_studio_prop("strength")[0], set=_studio_prop("strength")[1],
+        description="Brightness of the studio (Strength of the Background node): the slider goes from 0.1 to 2, "
+                    "a typed value can lie outside. The arrows go in steps of 0.1")

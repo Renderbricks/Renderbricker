@@ -26,6 +26,11 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for fn in sorted(os.listdir(icons)):
             if fn.endswith(".png"):
                 z.write(f"{icons}/{fn}", f"renderbricker/icons/{fn}")
+    studio = f"{pkg}/studio"                # the HDRI White Home Studio of Render Camera: Studio (UPDATES #79)
+    if os.path.isdir(studio):
+        for fn in sorted(os.listdir(studio)):
+            if fn.endswith((".exr", ".md")):
+                z.write(f"{studio}/{fn}", f"renderbricker/studio/{fn}")
     lib = f"{pkg}/physicalbricks"           # the vendored Physicalbricks library, whole (vendor_physicalbricks.py)
     if os.path.isdir(lib):
         for dirpath, dirs, files in os.walk(lib):

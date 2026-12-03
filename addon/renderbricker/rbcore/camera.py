@@ -299,9 +299,9 @@ def sun_values(world):
     return out
 
 
-def sun_step(key, value, direction):
-    """The next value of the grid above (direction 1) or below (-1); rotation goes round."""
-    grid = SUN_GRID[key]
+def sun_step(key, value, direction, grid=None):
+    """The next value of the grid above (direction 1) or below (-1); rotation goes round. grid: the studio's."""
+    grid = (grid or SUN_GRID)[key]
     eps = 1e-6 * max(1.0, abs(value))
     if direction > 0:
         up = [g for g in grid if g > value + eps]
@@ -642,9 +642,12 @@ def _apply_sky_worlds(scene, view):
     rb_sun_follow, user 2026-09-28; sun_rotation turns the other way round than the camera: the sun's
     azimuth is 90 deg - sun_rotation); the view Bottom gets the mirrored sky. A world of the user is
     never touched. Returns a note or ""."""
+    from . import studio
     w = scene.world
-    if w is None or not (w.get(SKY_TAG) or w.get(BELOW_TAG)):
+    if w is None or not (w.get(SKY_TAG) or w.get(BELOW_TAG) or w.get(studio.STUDIO_TAG)):
         return ""
+    if studio.look_of(scene) == 'STUDIO':           # Render Camera: Studio (UPDATES #79)
+        return studio.apply_studio(scene, view)
     sky = sky_world()
     if sky is None:
         return ""
