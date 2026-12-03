@@ -32,7 +32,8 @@ GROUP_OF = "rb_mmua_group_of"
 MODE_KEY, SKIPPED_KEY = "rb_mmua", "rb_mmua_skipped"
 SHARED_SCALE = "mb_scale"   # Renderbricks Dev: one Scale group per import, Real Dimensions sets it for all its materials
 SUFFIX, PARK, TMP = ":MMUA", "rb_parked ", "rb_mmua_tmp"
-SLICE_MATERIALS = 10        # materials per call of MMUA: about 1 s on the Mushroom House (419 materials, run 316)
+SLICE_MATERIALS = 30        # materials per call of MMUA: each call costs about 0.5 s of its own, plus its sync
+                            # of the slice (NINJAGO City, 912 materials: slices of 10 228 s, of 50 133 s; run 316)
 
 NEEDS = "MMUA needs the add-on MecaMatUpgrader Advanced, installed and enabled"
 OBJECT_MODE = "MMUA works in Object Mode only - leave Edit Mode first"
@@ -210,8 +211,10 @@ def _socket(tree, name, in_out, kind):
 
 def make_copy(original, memo):
     """A copy that shares no node group with an original; it counts (DONE) once MMUA has taken it."""
-    name = core.scale.mb_name(original)
+    name = (original.get(MB_NAME) or original.get(PARKED) or original.name).removeprefix(FAMILY)   # parked: a run
     copy = original.copy()
+    if PARKED in copy:
+        del copy[PARKED]
     copy.name = name + SUFFIX
     copy[OWN_NAME] = copy.name
     copy[MB_NAME] = FAMILY + name
@@ -242,11 +245,22 @@ def _drop_groups():
 
 # ---------------------------------------------------------------- MMUA's operator
 def _park(material):
-    """Out of the way of MMUA's closing sync, which runs over every converted mb: material at each call (419
-    materials: 300 s, parked 55 s)."""
+    """Out of the way of MMUA's closing sync, which runs over every mb: material at each call, originals and waiting
+    copies too (419 materials: 300 s, finished copies parked 55 s; NINJAGO City 912: sync 134 s of 344 s)."""
     if PARKED not in material:
         material[PARKED] = material.name
         material.name = PARK + material.name
+
+
+def _sync_reach():
+    """Every material MMUA's sync would look at: named mb:, not ours parked already."""
+    return [m for m in bpy.data.materials if m.library is None and m.name.startswith("mb:") and m.name != "mb:nodes"]
+
+
+def _unpark_all():
+    for m in bpy.data.materials:
+        if PARKED in m:
+            _unpark(m)
 
 
 def _unpark(material):
@@ -286,14 +300,15 @@ def apply_steps(job, copies):
     originals). MMUA's operator has no error handling per material: a raise leaves one material and perhaps a group
     others share half changed - every copy that reaches such a group is made again, the failing slice one by one."""
     taken, refused, done = set(), set(), 0
-    for c in family():
-        if c.get(DONE):
-            _park(c)
+    for m in _sync_reach():                                 # its closing sync walks them all at every call
+        _park(m)
     queue = [copies[i:i + SLICE_MATERIALS] for i in range(0, len(copies), SLICE_MATERIALS)]
     while queue:
         part = queue.pop(0)
         before = {c: {n.name for n in c.node_tree.nodes} for c in part}
         sizes = _sizes(_group_copies())
+        for c in part:
+            _unpark(c)
         try:
             _call(job, part)
         except Exception as exc:  # noqa: BLE001 another add-on's operator: the slice is made again one by one
@@ -321,15 +336,18 @@ def apply_steps(job, copies):
                     del g[GROUP_OF]
             job.memo = group_memo()
             queue = [[make_copy(o, job.memo)] for o in dict.fromkeys(again)] + queue
+            for q in queue:
+                for c in q:
+                    _park(c)
             yield done
             continue
         for c in part:
             if {n.name for n in c.node_tree.nodes} != before[c]:
                 c[DONE] = 1
                 taken.add(c)
-                _park(c)
             else:
                 refused.add(c[ORIGINAL])
+            _park(c)
         gone = [c for c in part if c not in taken]
         if gone:
             for ob in job.tmp:
@@ -337,8 +355,7 @@ def apply_steps(job, copies):
             bpy.data.batch_remove(gone)
         done += len(part)
         yield done
-    for c in family():
-        _unpark(c)
+    _unpark_all()
     return taken, refused
 
 
@@ -582,9 +599,8 @@ def repair():
     meshes = [m for m in bpy.data.meshes if m.library is None and m.get(TMP)]
     if objects or meshes:
         bpy.data.batch_remove(objects + meshes)
+    _unpark_all()                                       # originals too: a run parks every mb: material
     copies = family()
-    for c in copies:
-        _unpark(c)
     raw = [c for c in copies if not c.get(DONE)]
     if raw:
         swap({c: c[ORIGINAL] for c in raw if c.get(ORIGINAL) is not None})
