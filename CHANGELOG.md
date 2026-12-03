@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
+## [Unreleased]
+
+- **Sky | Studio** under *Render Camera*: *Studio* lights the model with a white studio (HDRI *White Home Studio*, Poly Haven, CC0) and shows an even grey behind it; *Rotation* and *Strength* set it. The picture is packed into the file, so the scene renders on other computers too.
+
 ## [1.4.1] – 2026-11-30
 
 - **Clear Scene.** In a new file, a button above *Import from Mecabricks* deletes Blender's start collection – the cube, the camera and the light – so that the scene is clean for the import. It is only there while that collection is exactly as Blender made it; models and your own objects are never touched, and Ctrl+Z brings the three objects back.
