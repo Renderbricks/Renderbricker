@@ -550,7 +550,8 @@ def refusal(scene, target):
 
 def report_text(count, skipped):
     if not count:
-        return "MMUA took none of the materials - the file stays in Mecabricks"
+        return ("MMUA took none of the materials - it works with models imported by Mecabricks Advanced (or "
+                "Renderbricks Dev), not Mecabricks Lite. The file stays in Mecabricks")
     return f"MMUA: {count} materials" + (f", {skipped} left as they are" if skipped else "")
 
 
