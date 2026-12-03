@@ -29,6 +29,9 @@ if "props" in locals():
         del _sys.modules[_name]
     globals().pop("physicalbricks", None)
     core.reload_all()
+    # the core package itself too: installed over an older version, its MODULES and OWNER are the old ones and a core
+    # module new in this version (scale over 1.3.0, studio over 1.4.1) is not reachable through core.NAME
+    importlib.reload(core)
     # only the modules the old version bound: installing over an older version reloads this file in its namespace,
     # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
     for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",

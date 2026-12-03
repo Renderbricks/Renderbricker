@@ -41,19 +41,13 @@ def _ours(image):
 
 
 def studio_image():
-    found = sorted((i for i in bpy.data.images if _ours(i)), key=lambda i: i.packed_file is None)
-    for image in found:
-        if image.packed_file is not None:
+    for image in bpy.data.images:                   # Dev's packed copy, or ours from before
+        if _ours(image) and image.packed_file is not None:
             return image
-    image = found[0] if found else None
-    if image is None:
-        if not os.path.isfile(STUDIO_PATH):
-            return None
-        image = bpy.data.images.load(STUDIO_PATH, check_existing=True)
-    try:
-        image.pack()
-    except RuntimeError:                    # an image of that name whose file is gone
+    if not os.path.isfile(STUDIO_PATH):
         return None
+    image = bpy.data.images.load(STUDIO_PATH, check_existing=False)    # an unpacked one of the user's stays as it is
+    image.pack()
     return image
 
 
