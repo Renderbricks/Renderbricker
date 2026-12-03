@@ -22,6 +22,7 @@
     workers   several Blender processes (shares, segments, merge)
     camera    the render camera
     engine    Cycles or EEVEE with the Renderbricks sky (EEVEE: sun lamp linked to the sky)
+    studio    Render Camera: Studio - the world Renderbricks Studio (HDRI White Home Studio, UPDATES #79)
     scale     Real Dimensions: the size of the file's Mecabricks models, set_size
     headless  the run without a window (run.py)
 
@@ -34,9 +35,9 @@ Without a window: blender -b scene.blend --python rbcore/run.py -- result.blend 
 """
 import importlib, sys, types as _types
 
-from . import config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, welding, batches, memory, cache, workers, camera, engine, scale, renderfile, headless
+from . import config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, welding, batches, memory, cache, workers, camera, engine, studio, scale, renderfile, headless
 
-MODULES = (config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, welding, batches, memory, cache, workers, camera, engine, scale, renderfile, headless,)
+MODULES = (config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, welding, batches, memory, cache, workers, camera, engine, studio, scale, renderfile, headless,)
 
 def _owners(modules):
     """name -> module that defines it: everything a module binds itself (functions and classes defined

@@ -29,6 +29,9 @@ if "props" in locals():
         del _sys.modules[_name]
     globals().pop("physicalbricks", None)
     core.reload_all()
+    # the core package itself too: installed over an older version, its MODULES and OWNER are the old ones and a core
+    # module new in this version (scale over 1.3.0, studio over 1.4.1) is not reachable through core.NAME
+    importlib.reload(core)
     # only the modules the old version bound: installing over an older version reloads this file in its namespace,
     # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
     for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",
@@ -98,6 +101,7 @@ classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Setti
            camera_ui.MECSUB_OT_frame_camera, camera_ui.MECSUB_OT_render_camera, camera_ui.MECSUB_OT_camera_view, camera_ui.MECSUB_OT_samples,
            render.MECSUB_OT_render_views, camera_ui.MECSUB_OT_sun_follow, edit.MECSUB_OT_edit_mode, edit.MECSUB_OT_edit_finish,
            camera_ui.MECSUB_OT_transparent, camera_ui.MECSUB_OT_sun_step, camera_ui.MECSUB_OT_sun_reset,
+           camera_ui.MECSUB_OT_look, camera_ui.MECSUB_OT_studio_step, camera_ui.MECSUB_OT_studio_reset,
            camera_ui.MECSUB_OT_import_mecabricks, camera_ui.MECSUB_OT_sun_picture,
            camera_ui.MECSUB_OT_render_engine)
 

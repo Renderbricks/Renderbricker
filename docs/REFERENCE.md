@@ -214,6 +214,16 @@ Ren­der­bricks one – nothing of yours is over­writ­ten:
   set to every­thing it can do: ray tracing and global illu­mi­na­tion at full res­o­lu­tion, soft shadows
   with the most rays and steps, also in the view­port, a sharp world probe. In Cycles, and with the
   render camera off, the lamp is hidden.
+- **Sky | Studio** below *Cycles | EEVEE*: what lights the model. **Sky** (the default) is the phys­i­cal
+  sky with its sun, as described below. **Studio** lights the model with a white studio – the HDRI
+  *White Home Studio* by Poly Haven (CC0), the same one Ren­der­bricks Dev and its Editor use; reflec­tions
+  and glass show the studio, the camera sees an even light grey behind the model. In *Studio* only
+  **Rota­tion** (0°, turns the studio around the model, arrows in 10° steps) and **Strength** (1, arrows in
+  steps of 0.1) are shown, each with its reset button; the sun's buttons and sliders are hidden and keep
+  their values for *Sky*. EEVEE needs no sun lamp in the studio, and *Bottom* turns the studio upside
+  down as it does the sky. The picture is packed into the file, so the scene renders on other com­put­ers
+  too; a file that already holds Dev's studio uses that picture. *Render Camera: OFF* brings your own
+  world back.
 - **Models at real size** (*Real Dimen­sions* on, see *Import from Mecabricks*): EEVEE's shadow and
   ray-tracing sizes follow the size of the parts, and when the size changes – with *Real Dimen­sions*
   or the scale in the Mecabricks panel – the camera *Ren­der­bricks* moves with the model; the picture

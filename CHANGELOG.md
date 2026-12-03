@@ -8,6 +8,7 @@ documentation changes are not.
 ## [Unreleased]
 
 - **Materials: MMUA.** A button between *Mecabricks* and *Physicalbricks* puts your installed MecaMatUpgrader Advanced on the whole model at once, with a progress bar and one undo step. The Mecabricks materials stay untouched: MMUA works on copies, and *Mecabricks* or *Physicalbricks* switches back at any time, also in a Blender without MMUA; what you set in MMUA's own tab is kept for the next time. *SSS Depth* below the buttons sets MMUA's subsurface depth for all solid materials at once, without a selection. A model imported into a file in MMUA follows. It works from Blender 4.5 on. It looks the same with *Real Dimensions* on and off: the lengths in MMUA's nodes follow the size of the model. The button is greyed out until MMUA is installed. MMUA (MecaMatUpgrader Advanced) is an independent, paid add-on by Bricksane and LegoCrow. It is not part of Renderbricker and must be installed and enabled; Renderbricker ships nothing of it and only starts it.
+- **Sky | Studio** under *Render Camera*: *Studio* lights the model with a white studio (HDRI *White Home Studio*, Poly Haven, CC0) and shows an even grey behind it; *Rotation* and *Strength* set it. The picture is packed into the file, so the scene renders on other computers too.
 
 ## [1.4.1] – 2026-11-30
 
