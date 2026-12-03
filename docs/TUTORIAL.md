@@ -231,7 +231,9 @@ set­tings of its own, without touch­ing yours.
    Right below, **Cycles** and **EEVEE** switch the view­port to that engine (*Ren­dered*, with the sky) and F12 renders with it; pressed again, the view is as before. EEVEE gets a
    sun lamp that follows the sky, so it comes close to Cycles. In Blender 5.0 and newer the camera
    also switches the view to **ACES 2.0** with gamut com­pres­sion (Blender 4.5 keeps AgX); **OFF**
-   brings back your own view and look.
+   brings back your own view and look. Below them, **Sky | Studio** chooses the light: *Sky* is the
+   sun and sky described in 3; *Studio* lights the model with a white studio and shows an even grey
+   behind it, with only **Rota­tion** and **Strength** to set.
 2. **Front … Bottom** turn the camera around the model and frame it again.
 3. **Sun: fixed** keeps the sun in place; *turns with the camera* lights every view like Front.
    Below it, four sliders set the sky: **Ele­va­tion** (−15° to 195°, over the top to the other side),
