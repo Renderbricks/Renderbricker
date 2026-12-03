@@ -12,7 +12,7 @@ never changed; Renderbricker's copies are children of the root and move with it.
     REAL, MECABRICKS   Blender units per millimetre of a part at the two sizes
     target(real)       REAL or MECABRICKS
     is_real(unit)      a unit below SPLIT counts as real size
-    mb_name(m)         the Mecabricks name: the one Physicalbricks stored, else the name
+    mb_name(m)         the Mecabricks name: the one Physicalbricks stored, else the name (a copy for MMUA: its original's)
     mb_materials()     the Mecabricks materials (not mb:nodes) with a node tree
     scale_nodes(m)     Nicolas' Scale value nodes of a material
     roots()            {root: [its parts]} over all scenes
@@ -37,7 +37,7 @@ def is_real(unit_value):
 
 
 def mb_name(material):
-    return material.get(MB_NAME) or material.name
+    return (material.get(MB_NAME) or material.name).removeprefix("mmua:")     # (mmua.py: FAMILY)
 
 
 def mb_materials():

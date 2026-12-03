@@ -1,4 +1,4 @@
-"""Materials: Mecabricks or Physicalbricks for every Mecabricks material of the file (UPDATES #59).
+"""Materials: Mecabricks, Physicalbricks or MMUA for every Mecabricks material of the file (UPDATES #59, #78).
 
 The row below Import from Mecabricks, its options in mode Physicalbricks and the sub-panels Print and Parts Jitter.
 The work is the vendored Physicalbricks library's (renderbricker.physicalbricks): this module calls only its
@@ -6,19 +6,23 @@ registry (acting, switch, settings_of), switch.has_import() and reads AVAILABLE 
 switches by itself: only the button does. A panel's draw() reads only the settings object of the scene, AVAILABLE and
 scene['rb_phys_skipped']. After an import into a file in Physicalbricks (import_watch) after_import brings the new
 materials in line - the importer's duplicates merged, the new ones switched and named, with the bar (plan
-material-names, task 7)."""
+material-names, task 7). MMUA - the user's installed MecaMatUpgrader Advanced on copies - is mmua.py; here are only
+its button, bar and undo step."""
 import json
 import sys
 import time
 
 import bpy
 
+from . import mmua
+
 NO_MODEL = "No Mecabricks model in the file"
 NEEDS_5 = "Physicalbricks needs Blender 5.0+"
 MODES = (("MECABRICKS", "Mecabricks", "The original Mecabricks materials"),
          ("PHYSICAL", "Physicalbricks", "Physically based LEGO materials: ABS with subsurface scattering, glass with "
                                         "absorption in the volume, rubber, pearl, metal, glitter, speckle, opal "
-                                        "(Blender 5.0+)"))
+                                        "(Blender 5.0+)"),
+         ("MMUA", "MMUA", mmua.TIP))
 
 
 def lib():
@@ -85,6 +89,7 @@ class SwitchRun:
     def __init__(self, mode, steps):
         self.mode, self.steps = mode, steps
         self.done = self.total = self.ticks = 0
+        self.label = None                       # what the bar says when a step names it (MMUA)
         self.result = None
         self.aborted = False
         self.started = self.stamp = time.perf_counter()
@@ -96,7 +101,9 @@ class SwitchRun:
         end = time.perf_counter() + budget
         try:
             while True:
-                self.done, self.total = next(self.steps)
+                step = next(self.steps)
+                self.done, self.total = step[:2]
+                self.label = step[2] if len(step) > 2 else None
                 if time.perf_counter() >= end:
                     return False
         except StopIteration as stop:
@@ -110,6 +117,7 @@ def _guard(*_args):
     """undo_pre / redo_pre / load_pre: the generator holds materials that would be stale afterwards - the run stops."""
     if RUN is not None:
         RUN.aborted = True
+        mmua.dead()
 
 
 def begin(mode, steps=None):
@@ -149,12 +157,16 @@ def running():
 
 
 def progress_text(run):
+    if run.label:
+        return f"{run.label}  {run.done} / {run.total}"
     if run.mode == 'PHYSICAL' and not run.total:
         return "Loading Physicalbricks"
     return f"{'Physicalbricks' if run.mode == 'PHYSICAL' else 'Mecabricks'}  {run.done} / {run.total}"
 
 
 def report_text(mode, networks, skipped):
+    if mode == 'MMUA':
+        return mmua.report_text(networks, skipped)
     if mode != 'PHYSICAL':
         return "Mecabricks materials"
     text = f"Physicalbricks: {networks} materials"
@@ -185,9 +197,9 @@ def _reconcile_steps(names):
     return stepwise(names) if stepwise is not None else None
 
 
-def _drain(steps):
+def _drain(steps, mode='PHYSICAL'):
     """A reconciliation in one go through begin / advance / end_run, so LAST holds its result."""
-    run = begin('PHYSICAL', steps)
+    run = begin(mode, steps)
     if run is None:
         return None
     try:
@@ -205,6 +217,8 @@ def after_import(scene, names):
     names = list(dict.fromkeys(_LATER + list(names)))
     _LATER.clear()
     s = settings(scene)
+    if mmua.mode(scene) and getattr(s, "material_system", None) != 'PHYSICAL':
+        return _after_import_mmua(scene, names)
     if not names or s is None or getattr(s, "material_system", None) != 'PHYSICAL':
         return 'none'
     if running() or getattr(getattr(scene, "mecsub", None), "running", False):
@@ -229,6 +243,29 @@ def after_import(scene, names):
     _drain(steps)
     if windows:
         bpy.ops.ed.undo_push(message="Physicalbricks materials")
+    return 'direct'
+
+
+def _after_import_mmua(scene, names):
+    """An import into a file in MMUA: known materials swapped, new ones to MMUA - with the bar, or in one go."""
+    if running() or getattr(getattr(scene, "mecsub", None), "running", False):
+        _LATER.extend(names)
+        if not bpy.app.background and not bpy.app.timers.is_registered(_later):
+            bpy.app.timers.register(_later, first_interval=1.0)
+        return 'none'
+    if not mmua.needs_sync(names):
+        return 'none'
+    windows = list(bpy.context.window_manager.windows) if not bpy.app.background else []
+    if windows:
+        try:
+            with bpy.context.temp_override(window=windows[0]):
+                bpy.ops.mecsub.mmua_reconcile('INVOKE_DEFAULT', names=json.dumps(names))
+            return 'bar'
+        except RuntimeError:
+            pass
+    _drain(mmua.to_steps(only=names), 'MMUA')
+    if windows:
+        bpy.ops.ed.undo_push(message="MMUA materials")
     return 'direct'
 
 
@@ -312,13 +349,25 @@ class MECSUB_OT_material_system(_Stepwise, bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        L = lib()
-        return (bool(L.AVAILABLE) and L.registry.acting() is not None and settings(context.scene) is not None
-                and not running())
+        return lib().registry.acting() is not None and settings(context.scene) is not None and not running()
 
     @classmethod
     def description(cls, context, properties):
+        if properties.mode == 'MMUA' and not mmua.available():
+            return mmua.TIP_MISSING
         return dict((m[0], m[2]) for m in MODES).get(properties.mode, "")
+
+    def _mmua(self, context):
+        """The steps of a switch into or out of MMUA, None for the library's own."""
+        return mmua.chain(context.scene, self.mode)
+
+    def _refused(self, context, steps):
+        text = mmua.refusal(context.scene, self.mode)
+        if not text and steps is None and not (lib().AVAILABLE and lib().switch.has_import()):
+            text = NO_MODEL
+        if text:
+            self.report({'WARNING'}, text)
+        return bool(text)
 
     def _prepare(self, context):
         if self.mode == 'PHYSICAL':
@@ -328,10 +377,13 @@ class MECSUB_OT_material_system(_Stepwise, bpy.types.Operator):
     def execute(self, context):
         """In one call: scripts, tests, the background."""
         L = lib()
-        if not L.switch.has_import():
-            self.report({'WARNING'}, NO_MODEL)
+        steps = self._mmua(context)
+        if self._refused(context, steps):
             return {'CANCELLED'}
         self._prepare(context)
+        if steps is not None:
+            self._report(_drain(steps, self.mode))
+            return {'FINISHED'}
         networks, skipped = L.registry.switch(self.mode)
         self.report({'INFO'}, report_text(self.mode, networks, skipped))
         return {'FINISHED'}
@@ -340,13 +392,13 @@ class MECSUB_OT_material_system(_Stepwise, bpy.types.Operator):
         """A click: in slices with the bar; one undo step for the whole switch (the modal operator pushes it when it
         returns FINISHED)."""
         L = lib()
-        if not L.switch.has_import():
-            self.report({'WARNING'}, NO_MODEL)
+        steps = self._mmua(context)
+        if self._refused(context, steps):
             return {'CANCELLED'}
         if bpy.app.background or context.window is None:
             return self.execute(context)
         self._prepare(context)
-        if begin(self.mode) is None:
+        if begin(self.mode, steps) is None:
             networks, skipped = L.registry.switch(self.mode)
             self.report({'INFO'}, report_text(self.mode, networks, skipped))
             return {'FINISHED'}
@@ -399,6 +451,32 @@ class MECSUB_OT_materials_reconcile(_Stepwise, bpy.types.Operator):
         built, skipped, merged = result
         self.report({'INFO'}, reconcile_text(built, skipped, merged))
 
+
+class MECSUB_OT_mmua_reconcile(_Stepwise, bpy.types.Operator):
+    """After an import into a file in MMUA (import_watch starts it; INTERNAL, not in the search)."""
+    bl_idname = "mecsub.mmua_reconcile"
+    bl_label = "MMUA Materials"
+    bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
+
+    names: bpy.props.StringProperty(default="[]")
+
+    def invoke(self, context, event):
+        steps = mmua.to_steps(only=json.loads(self.names))
+        if running():
+            return {'CANCELLED'}
+        if bpy.app.background or context.window is None:
+            self._report(_drain(steps, 'MMUA'))
+            return {'FINISHED'}
+        begin('MMUA', steps)
+        self._timer = context.window_manager.event_timer_add(TIMER, window=context.window)
+        context.window_manager.modal_handler_add(self)
+        _redraw(context)
+        return {'RUNNING_MODAL'}
+
+    def _report(self, result):
+        self.report({'INFO'}, report_text('MMUA', *result))
+
+
 CLASS_NAMES = {"solid": "Solid", "rubber": "Rubber", "glitter": "Glitter", "speckle": "Speckle", "milky": "Milky",
                "transparent": "Transparent", "pearlescent": "Pearl", "opal": "Opal", "metal": "Metal",
                "chrome": "Chrome"}
@@ -409,11 +487,23 @@ _MODEL = {}
 def model_present():
     """The file holds a Mecabricks model the library reads (switch.has_import). The panel asks on every redraw: the
     answer is kept while the number of materials stays the same (an import, a new file, an undo change it)."""
+    _look()
+    return _MODEL["value"]
+
+
+def mmua_usable():
+    """MMUA is installed, the file holds a Mecabricks material and is not a Physicalbricks file below 5.0."""
+    _look()
+    return _MODEL["mmua"] and mmua.available()
+
+
+def _look():
     key = (len(bpy.data.materials), bpy.data.filepath)
     if _MODEL.get("key") != key:
         L = lib()
-        _MODEL["key"], _MODEL["value"] = key, bool(L.AVAILABLE and L.switch.has_import())
-    return _MODEL["value"]
+        _MODEL["value"] = bool(L.AVAILABLE and L.switch.has_import())
+        _MODEL["mmua"] = mmua.has_candidate() and (bool(L.AVAILABLE) or L.switch.current_mode() != 'PHYSICAL')
+        _MODEL["key"] = key
 
 
 def sss_groups():
@@ -467,7 +557,7 @@ def draw_sss_mm(col, scene, factor):
 
 
 def draw_materials(L, context):
-    """The label Materials, below it Mecabricks | Physicalbricks in a row of the full width (the maintainer,
+    """The label Materials, below it Mecabricks | Physicalbricks | MMUA in a row of the full width (the maintainer,
     15.11.2026: „Eigene Zeile für die beiden Knöpfe“ - beside the label Physicalbricks was cut off), and the options
     of mode Physicalbricks below them."""
     s = settings(context.scene)
@@ -488,19 +578,28 @@ def draw_materials(L, context):
         col = col.column()
         col.enabled = False
     else:
-        model = s.material_system == 'PHYSICAL' or model_present()
+        in_mmua = mmua.mode(context.scene)
+        shown = 'MMUA' if in_mmua else s.material_system
+        usable = {'PHYSICAL': available and (s.material_system == 'PHYSICAL' or model_present()), 'MMUA': mmua_usable()}
         for mode, text, _tip in MODES:
             # the maintainer, 27.11.2026 (recording 16:21): „bevor wir kein Modell mit Mecabricks geladen haben, ist
             # Physical Bricks deaktiviert“
             where = buttons
-            if mode == 'PHYSICAL' and not model:
+            if not usable.get(mode, True):
                 where = buttons.row(align=True)
                 where.enabled = False
             where.operator(MECSUB_OT_material_system.bl_idname, text=text,
-                           depress=s.material_system == mode).mode = mode
-    head.enabled = buttons.enabled = bool(available)
+                           depress=shown == mode).mode = mode
     if not available:
         col.label(text=NEEDS_5, icon='INFO')
+    if mmua.mode(context.scene):
+        if getattr(context.scene.mecsub, "real_dimensions", False):
+            col.label(text=mmua.REAL_NOTE, icon='ERROR')
+        left = context.scene.get(mmua.SKIPPED_KEY, 0)
+        if left:
+            col.label(text=f"{left} materials left as they are", icon='ERROR')
+        return
+    if not available:
         return
     if s.material_system != 'PHYSICAL':
         return

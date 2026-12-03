@@ -58,13 +58,14 @@ def new_materials(scene):
     task 7: a file in Physicalbricks brings them in line) - and every material an importer made again under a name a
     Physicalbricks material stores (rb_phys_mb_name, the library's file format): a switch by the button renames
     without a new snapshot, so the snapshot may still hold that name (branch review, finding 1). [] without a
-    snapshot."""
+    snapshot. The copies made for MMUA (mmua.py) are no import."""
     known = _KNOWN.get(scene.name)
     if known is None:
         return []
     stored = {m.get("rb_phys_mb_name") for m in bpy.data.materials} - {None}
     return [m.name for m in bpy.data.materials
-            if m.name not in known[2] or (m.name in stored and not m.get("rb_phys_mb_name"))]
+            if (m.name not in known[2] or (m.name in stored and not m.get("rb_phys_mb_name")))
+            and not str(m.get("rb_phys_mb_name") or "").startswith("mmua:")]
 
 
 def check(scene):
@@ -126,8 +127,9 @@ def _settle():
     if scene is None:
         _PENDING[0] = None
         return None
+    from . import mmua
     now = _counts()
-    if now != last or import_busy():
+    if now != last or import_busy() or mmua.busy():
         _PENDING[0] = (name, now)
         return SETTLE
     _PENDING[0] = None
@@ -143,7 +145,7 @@ def _settle():
             print(f"Renderbricker: the import not brought to the file's size - {type(exc).__name__}: {exc}")
         no_relationship_lines()
         deselect(new)
-    if names:
+    if names or (new and mmua.mode(scene)):     # in MMUA a known model brings no new names, but slots to swap
         from . import materials_ui
         try:
             materials_ui.after_import(scene, names)

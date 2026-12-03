@@ -1,0 +1,535 @@
+"""MMUA, the third material system (UPDATES #78): MecaMatUpgrader Advanced, an independent paid add-on by Bricksane and
+LegoCrow. Nothing of it is in Renderbricker: the button is there for who has it installed (the maintainer, 03.12.2026:
+„Wir dürfen das MMUA nutzen, aber aktiv wird es nur, wenn es installiert wird ... Gleiches Prinzip, wie bei
+Mecabricks.“).
+
+MMUA rebuilds a Mecabricks material in place and has no way back. So it works on copies: every Mecabricks material of
+the model gets one (with a copy of every node group below it, each group once per file - several materials share
+groups, and MMUA writes into them), MMUA's own operator runs on the copies, then the slots go to the copies. The way
+back puts the slots on the originals again; the copies stay in the file with everything set in MMUA.
+
+A copy is told by its properties, not by its name: ORIGINAL is a pointer to the material it was made from (it also
+keeps that one in the file while no slot shows it), MB_NAME starts with FAMILY, so the Physicalbricks library leaves
+the copy alone. Nothing is kept in Python between two runs: everything is read from the file.
+
+    available()            MMUA's operator is there
+    refusal(scene, mode)   why a button cannot do what it says, or ''
+    mode(scene)            the file is in MMUA (all a panel reads)
+    chain(scene, target)   the steps of a switch into or out of MMUA, (done, total, label); None when neither
+    to_steps(only), back_steps()   the two ways without the library
+    after_import names: needs_sync(names)
+    repair(), on_load()    a file left in the middle of a run brought in order"""
+import bpy
+from bpy.app.handlers import persistent
+
+from . import rbcore as core
+
+# the library's file format, written out: installed over an older version in the same session, rbcore is the old one while
+# the modules are imported (upgrade_install)
+FAMILY, MB_NAME = "mmua:", "rb_phys_mb_name"
+ORIGINAL, OWN_NAME, DONE, PARKED = "rb_mmua_original", "rb_mmua_name", "rb_mmua_done", "rb_mmua_parked"
+GROUP_OF = "rb_mmua_group_of"
+MODE_KEY, SKIPPED_KEY = "rb_mmua", "rb_mmua_skipped"
+SUFFIX, PARK, TMP = ":MMUA", "rb_parked ", "rb_mmua_tmp"
+SLICE_MATERIALS = 10        # materials per call of MMUA: about 1 s on the Mushroom House (419 materials, run 316)
+
+NEEDS = "MMUA needs the add-on MecaMatUpgrader Advanced, installed and enabled"
+OBJECT_MODE = "MMUA works in Object Mode only - leave Edit Mode first"
+PHYSICAL_FILE = "This file is in Physicalbricks - switch it to Mecabricks in Blender 5.0 or newer first"
+# MMUA 0.0.2 computes its subsurface depth for the size Mecabricks imports in: at 0.001 the parts look like coloured
+# glass (run 316). Its nodes are not ours to change
+REAL_SIZE = "MMUA is made for the size Mecabricks imports in - switch Real Dimensions off first"
+REAL_NOTE = "MMUA looks wrong with Real Dimensions on"
+TIP = ("Puts MecaMatUpgrader Advanced (MMUA) on copies of the Mecabricks materials and shows them on the model - the "
+       "originals stay as they are, MMUA's settings stay in its own tab. MMUA is an independent paid add-on by "
+       "Bricksane and LegoCrow, not part of Renderbricker")
+TIP_MISSING = ("Needs MecaMatUpgrader Advanced (MMUA), installed and enabled - an independent paid add-on by Bricksane "
+               "and LegoCrow, not part of Renderbricker")
+
+JOB = None                  # the run in progress
+
+
+class Job:
+    """One run of MMUA's operator: its temporary objects, the groups copied so far."""
+
+    def __init__(self, scene):
+        self.scene, self.memo, self.tmp, self.dead = scene, group_memo(), [], False
+
+
+def available():
+    """MMUA's operator is registered."""
+    try:
+        bpy.ops.mmua.add_mmua.get_rna_type()
+        return True
+    except (AttributeError, KeyError, RuntimeError):
+        return False
+
+
+def busy():
+    return JOB is not None
+
+
+# ---------------------------------------------------------------- the family
+def is_copy(material):
+    return material.library is None and str(material.get(MB_NAME) or "").startswith(FAMILY)
+
+
+def family():
+    return [m for m in bpy.data.materials if is_copy(m)]
+
+
+def candidates():
+    """The Mecabricks materials a copy can be made of: local ones with a tree."""
+    return [m for m in core.scale.mb_materials() if m.override_library is None and not is_copy(m)]
+
+
+def has_candidate():
+    return bool(candidates())
+
+
+def _slots():
+    """Every material slot of the file that can be written: (the slots' owner, index, material)."""
+    for me in bpy.data.meshes:
+        if me.library is None:
+            for i, mt in enumerate(me.materials):
+                if mt is not None:
+                    yield me, i, mt
+    for ob in bpy.data.objects:
+        if ob.library is None and ob.type == 'MESH':
+            for i, slot in enumerate(ob.material_slots):
+                if slot.link == 'OBJECT' and slot.material is not None:
+                    yield ob, i, slot.material
+
+
+def used():
+    return {mt for owner, _i, mt in _slots() if not owner.get(TMP)}
+
+
+def pairs():
+    """({original: its copy}, [copies that are nobody's]): a copy the user duplicated for one part has the same
+    original; the one that still has the name it was given counts, the others are the user's own."""
+    by_original, others = {}, []
+    for c in family():
+        if not c.get(DONE):
+            continue
+        original = c.get(ORIGINAL)
+        if original is None:
+            others.append(c)
+        else:
+            by_original.setdefault(original, []).append(c)
+    out = {}
+    for original, copies in by_original.items():
+        copies.sort(key=lambda c: (c.name != c.get(OWN_NAME) and c.get(PARKED) != c.get(OWN_NAME), c.name))
+        out[original] = copies[0]
+        others += copies[1:]
+    return out, others
+
+
+def group_memo():
+    """{node group: its copy}, read from the file."""
+    return {g[GROUP_OF]: g for g in bpy.data.node_groups if g.library is None and g.get(GROUP_OF) is not None}
+
+
+def _copy_groups(tree, memo):
+    for node in tree.nodes:
+        group = node.node_tree if node.type == 'GROUP' else None
+        if group is None or GROUP_OF in group:
+            continue
+        copy = memo.get(group)
+        if copy is None:
+            copy = memo[group] = group.copy()
+            copy[GROUP_OF] = group
+            _copy_groups(copy, memo)
+        node.node_tree = copy
+
+
+def make_copy(original, memo):
+    """A copy that shares no node group with an original; it counts (DONE) once MMUA has taken it."""
+    name = core.scale.mb_name(original)
+    copy = original.copy()
+    copy.name = name + SUFFIX
+    copy[OWN_NAME] = copy.name
+    copy[MB_NAME] = FAMILY + name
+    copy[ORIGINAL] = original
+    copy.use_fake_user = True
+    _copy_groups(copy.node_tree, memo)
+    return copy
+
+
+def _groups_below(tree, seen=None):
+    seen = set() if seen is None else seen
+    for node in tree.nodes:
+        if node.type == 'GROUP' and node.node_tree is not None and node.node_tree not in seen:
+            seen.add(node.node_tree)
+            _groups_below(node.node_tree, seen)
+    return seen
+
+
+def _drop_groups():
+    """Group copies nobody uses any more (MMUA takes Mecabricks' base shaders out; a refused copy left its own)."""
+    while True:
+        idle = [g for g in bpy.data.node_groups if g.library is None and GROUP_OF in g
+                and g.users == int(g.use_fake_user)]
+        if not idle:
+            return
+        bpy.data.batch_remove(idle)
+
+
+# ---------------------------------------------------------------- MMUA's operator
+def _park(material):
+    """Out of the way of MMUA's closing sync, which runs over every converted mb: material at each call (419
+    materials: 300 s, parked 55 s)."""
+    if PARKED not in material:
+        material[PARKED] = material.name
+        material.name = PARK + material.name
+
+
+def _unpark(material):
+    name = material.get(PARKED)
+    if name is not None:
+        del material[PARKED]
+        material.name = name
+
+
+def _temporary(job, count):
+    while len(job.tmp) < count:
+        mesh = bpy.data.meshes.new(TMP)
+        ob = bpy.data.objects.new(TMP, mesh)
+        mesh[TMP] = ob[TMP] = 1
+        mesh.materials.append(None)
+        job.scene.collection.objects.link(ob)
+        job.tmp.append(ob)
+    return job.tmp[:count]
+
+
+def _call(job, copies):
+    """MMUA's operator on these copies: one object each, handed over as the selection - the user's stays."""
+    obs = _temporary(job, len(copies))
+    for ob, copy in zip(obs, copies, strict=True):
+        ob.data.materials[0] = copy
+        ob.active_material_index = 0
+    with bpy.context.temp_override(selected_objects=obs, active_object=obs[0], object=obs[0]):
+        bpy.ops.mmua.add_mmua()
+
+
+def _sizes(groups):
+    return {g: (len(g.nodes), len(g.links), len(g.interface.items_tree)) for g in groups}
+
+
+def apply_steps(job, copies):
+    """MMUA on the copies in slices; yields the number of copies done after each call. Returns (taken, refused
+    originals). MMUA's operator has no error handling per material: a raise leaves one material and perhaps a group
+    others share half changed - every copy that reaches such a group is made again, the failing slice one by one."""
+    taken, refused, done = set(), set(), 0
+    for c in family():
+        if c.get(DONE):
+            _park(c)
+    queue = [copies[i:i + SLICE_MATERIALS] for i in range(0, len(copies), SLICE_MATERIALS)]
+    while queue:
+        part = queue.pop(0)
+        before = {c: {n.name for n in c.node_tree.nodes} for c in part}
+        sizes = _sizes(job.memo.values())
+        try:
+            _call(job, part)
+        except Exception as exc:  # noqa: BLE001 another add-on's operator: the slice is made again one by one
+            print(f"Renderbricker: MMUA stopped at {[c.name for c in part][:3]} - {type(exc).__name__}: {exc}")
+            now = _sizes(job.memo.values())
+            touched = {g for g in sizes if now[g] != sizes[g]}
+            touched |= {g for g in job.memo.values() if _groups_below(g) & touched}
+            own = set(pairs()[1])                           # the user's own copies are never ours to remove
+            victims = part + [c for c in family() if c not in before and c not in own
+                              and _groups_below(c.node_tree) & touched]
+            queue = [left for left in ([c for c in q if c not in victims] for q in queue) if left]    # waiting ones too
+            again = [c[ORIGINAL] for c in victims if c.get(ORIGINAL) is not None]
+            done = max(0, done - len(victims) + len(part))
+            swap({c: c[ORIGINAL] for c in victims if c.get(ORIGINAL) is not None})
+            taken -= set(victims)
+            for ob in job.tmp:
+                ob.data.materials[0] = None
+            if len(part) == 1:
+                refused.add(part[0][ORIGINAL])
+                again = [o for o in again if o not in refused]
+            bpy.data.batch_remove(victims)
+            _drop_groups()                                  # (with nobody left they go, the half changed ones too)
+            for g in bpy.data.node_groups:
+                if g in touched:                            # one of the user's own materials holds it: never again ours
+                    del g[GROUP_OF]
+            job.memo = group_memo()
+            queue = [[make_copy(o, job.memo)] for o in dict.fromkeys(again)] + queue
+            yield done
+            continue
+        for c in part:
+            if {n.name for n in c.node_tree.nodes} != before[c]:
+                c[DONE] = 1
+                taken.add(c)
+                _park(c)
+            else:
+                refused.add(c[ORIGINAL])
+        gone = [c for c in part if c not in taken]
+        if gone:
+            for ob in job.tmp:
+                ob.data.materials[0] = None
+            bpy.data.batch_remove(gone)
+        done += len(part)
+        yield done
+    for c in family():
+        _unpark(c)
+    return taken, refused
+
+
+# ---------------------------------------------------------------- the slots
+def _radius_moves(mapping):
+    """Edges: Shader - the Radius Renderbricker set on a material goes with the slots; the one that leaves gets the
+    importer's value back, so Remove need not know about materials no slot shows."""
+    for left, came in mapping.items():
+        for node in core.bevel._material_radius_nodes(left):
+            if core.bevel.RADIUS_WAS in node:
+                core.bevel._set_radius(core.bevel._material_radius_nodes(came), node.inputs["Bevel"].default_value)
+                break
+        core.bevel._restore_radius(core.bevel._material_radius_nodes(left))
+
+
+def swap(mapping):
+    """Every slot that shows a key of {material: material} gets its value. Returns the number of slots."""
+    shown = set()
+    n = 0
+    for owner, i, mt in list(_slots()):
+        to = mapping.get(mt)
+        if to is None or owner.get(TMP):
+            continue
+        if isinstance(owner, bpy.types.Object):
+            owner.material_slots[i].material = to
+        else:
+            owner.materials[i] = to
+        shown.add(mt)
+        n += 1
+    _radius_moves({left: mapping[left] for left in shown})
+    bevelled = {core.original_of(me) for me in bpy.data.meshes if me.get(core.EDGE_MARK)} - {None} if shown else ()
+    for orig in bevelled:                                # Edges: Bevel - the material's own rounding off there too
+        core.build_switches(orig)
+    return n
+
+
+def in_file():
+    """A slot shows a copy of ours."""
+    copies = set(pairs()[0].values())
+    return any(mt in copies for _owner, _i, mt in _slots())
+
+
+def mode(scene):
+    return bool(scene.get(MODE_KEY))
+
+
+def _set_mode(on, skipped=0):
+    for sc in bpy.data.scenes:
+        if sc.library is None:
+            sc[MODE_KEY], sc[SKIPPED_KEY] = int(on), skipped
+
+
+# ---------------------------------------------------------------- the two ways
+def _end_job():
+    global JOB
+    job, JOB = JOB, None
+    if job is None:
+        return
+    if job.dead:                        # an undo or another file came in between: nothing held from before is touched
+        if not bpy.app.timers.is_registered(_repair_later):
+            bpy.app.timers.register(_repair_later, first_interval=0.1)
+    else:
+        repair()
+
+
+def dead():
+    """undo_pre / redo_pre / load_pre."""
+    if JOB is not None:
+        JOB.dead = True
+
+
+def _repair_later():
+    if JOB is None:
+        on_load()
+    return None
+
+
+def to_steps(only=None):
+    """The model to MMUA: copies for the materials that have none (only: just these names), MMUA on them, then the
+    slots. Yields (done, total, label); returns (materials shown by a copy, materials left as they are)."""
+    global JOB
+    JOB = job = Job(bpy.context.scene)
+    try:
+        repair()
+        job.memo = group_memo()
+        have, shown = pairs()[0], used()
+        todo = sorted((m for m in candidates() if m in shown and m not in have and (only is None or m.name in only)),
+                      key=lambda m: m.name) if available() else []
+        copies = []
+        for k, original in enumerate(todo, 1):
+            copies.append(make_copy(original, job.memo))
+            if k % 20 == 0 or k == len(todo):
+                yield k, len(todo), "MMUA: Copies"
+        if copies:
+            steps, total = apply_steps(job, copies), len(copies)
+            del copies                                      # (a copy made again is another one)
+            yield 0, total, "MMUA"
+            for done in steps:
+                yield done, total, "MMUA"
+        have = pairs()[0]
+        if have:
+            swap({o: c for o, c in have.items() if o in shown})
+        left = sum(1 for m in candidates() if m in shown and m not in have)
+        count = len(set(have.values()) & used())
+        _set_mode(count > 0, left if count else 0)
+        return count, left
+    finally:
+        _end_job()
+
+
+def back_steps():
+    """The slots to the originals; the copies stay. Returns (slots changed, copies of the user's own in slots)."""
+    repair()
+    have, others = pairs()
+    yield 0, 1, "Mecabricks"
+    n = swap({c: o for o, c in have.items()})
+    _set_mode(False)
+    return n, len(set(others) & used())
+
+
+def _library(L, target):
+    """The library's own switch as steps with a label."""
+    label = 'Physicalbricks' if target == 'PHYSICAL' else 'Mecabricks'
+    stepwise = getattr(L.registry, "switch_steps", None)
+    steps = stepwise(target) if stepwise is not None else None
+    if steps is None:                                       # Renderbricks Dev's settings: its update switches at once
+        return L.registry.switch(target)
+    while True:
+        try:
+            done, total = next(steps)
+        except StopIteration as stop:
+            return stop.value
+        yield done, total, label
+
+
+def chain(scene, target):
+    """A switch into or out of MMUA. None: neither the file nor the target is MMUA."""
+    if target != 'MMUA' and not mode(scene):
+        return None
+    return _chain(scene, target)
+
+
+def _chain(scene, target):
+    from . import materials_ui
+    L = materials_ui.lib()
+    s = materials_ui.settings(scene)
+    if target == 'MMUA':
+        if L.AVAILABLE and getattr(s, "material_system", None) == 'PHYSICAL':
+            if mode(scene):                                 # a mixed file (Renderbricks Dev's import switched it)
+                yield from back_steps()
+            yield from _library(L, 'MECABRICKS')
+        return (yield from to_steps())
+    n, _own = yield from back_steps()
+    if L.AVAILABLE and (target == 'PHYSICAL' or getattr(s, "material_system", None) == 'PHYSICAL'):
+        return (yield from _library(L, target))
+    return n, 0
+
+
+def refusal(scene, target):
+    """'' or the message a press of the button ends with."""
+    from . import materials_ui
+    L = materials_ui.lib()
+    if target == 'PHYSICAL' and not L.AVAILABLE:
+        return materials_ui.NEEDS_5
+    if target != 'MMUA':
+        return ""
+    if not available():
+        return NEEDS
+    if bpy.context.mode != 'OBJECT':
+        return OBJECT_MODE
+    if not has_candidate():
+        return materials_ui.NO_MODEL
+    if not L.AVAILABLE and L.switch.current_mode() == 'PHYSICAL':
+        return PHYSICAL_FILE
+    if core.scale.file_real():
+        return REAL_SIZE
+    return ""
+
+
+def report_text(count, skipped):
+    if not count:
+        return "MMUA took none of the materials - the file stays in Mecabricks"
+    return f"MMUA: {count} materials" + (f", {skipped} left as they are" if skipped else "")
+
+
+def needs_sync(names):
+    """After an import into a file in MMUA: a slot shows a material that has a copy, or a new one MMUA can take."""
+    have, shown = pairs()[0], used()
+    if any(m in have for m in shown):
+        return True
+    names = set(names)
+    return available() and any(m.name in names and m in shown for m in candidates())
+
+
+# ---------------------------------------------------------------- order in the file
+def repair():
+    """What a run that did not end left behind (a crash, an autosave in the middle): temporary objects, parked names,
+    copies MMUA never took. A copy whose original was deleted takes the one that has its name again. Harmless when all
+    is well."""
+    objects = [o for o in bpy.data.objects if o.library is None and o.get(TMP)]
+    meshes = [m for m in bpy.data.meshes if m.library is None and m.get(TMP)]
+    if objects or meshes:
+        bpy.data.batch_remove(objects + meshes)
+    copies = family()
+    for c in copies:
+        _unpark(c)
+    raw = [c for c in copies if not c.get(DONE)]
+    if raw:
+        swap({c: c[ORIGINAL] for c in raw if c.get(ORIGINAL) is not None})
+        bpy.data.batch_remove(raw)
+    orphans = [c for c in family() if c.get(ORIGINAL) is None]
+    if orphans:
+        have = pairs()[0]
+        free = {core.scale.mb_name(m): m for m in candidates() if m not in have}
+        for c in orphans:
+            original = free.pop(core.scale.mb_name(c), None)
+            if original is not None:
+                c[ORIGINAL] = original
+    _drop_groups()
+    return {"temporary": len(objects), "unfinished": len(raw)}
+
+
+def _drop_idle():
+    """Copies of a model that is gone: nothing shows the copy, nothing its original - their fake user would keep
+    MMUA's textures in the file for ever."""
+    pointers = {}
+    for c in family():
+        pointers[c.get(ORIGINAL)] = pointers.get(c.get(ORIGINAL), 0) + 1
+    idle = [c for o, c in pairs()[0].items()
+            if c.users == int(c.use_fake_user) and o.users == int(o.use_fake_user) + pointers[o]]
+    if idle:
+        bpy.data.batch_remove(idle)
+        _drop_groups()
+    return len(idle)
+
+
+@persistent
+def on_load(*_args):
+    """A file opened: in order, and every scene knows whether the file is in MMUA."""
+    global JOB
+    JOB = None
+    try:
+        if not any(is_copy(m) for m in bpy.data.materials):
+            if any(sc.get(MODE_KEY) for sc in bpy.data.scenes):
+                _set_mode(False)
+            return
+        repair()
+        _drop_idle()
+        on = in_file()
+        skipped = max((sc.get(SKIPPED_KEY, 0) for sc in bpy.data.scenes), default=0)
+        _set_mode(on, skipped if on else 0)
+    except Exception as exc:  # noqa: BLE001 opening a file must never fail because of this
+        print(f"Renderbricker: MMUA's copies not checked - {type(exc).__name__}: {exc}")
+
+
+def forget():
+    """The add-on goes: no timer stays."""
+    if bpy.app.timers.is_registered(_repair_later):
+        bpy.app.timers.unregister(_repair_later)
