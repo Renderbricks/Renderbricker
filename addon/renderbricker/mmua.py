@@ -52,6 +52,7 @@ class Job:
 
     def __init__(self, scene):
         self.scene, self.memo, self.tmp, self.dead = scene, group_memo(), [], False
+        self.back = set()   # originals a failure put back into the slots: their copies made again go there too
 
 
 def available():
@@ -322,7 +323,9 @@ def apply_steps(job, copies):
             queue = [left for left in ([c for c in q if c not in victims] for q in queue) if left]    # waiting ones too
             again = [c[ORIGINAL] for c in victims if c.get(ORIGINAL) is not None]
             done = max(0, done - len(victims) + len(part))
-            swap({c: c[ORIGINAL] for c in victims if c.get(ORIGINAL) is not None})
+            back = {c: c[ORIGINAL] for c in victims if c.get(ORIGINAL) is not None}
+            job.back |= {o for c, o in back.items() if c in used()}
+            swap(back)
             taken -= set(victims)
             for ob in job.tmp:
                 ob.data.materials[0] = None
@@ -469,7 +472,7 @@ def to_steps(only=None):
         if have and real is not None:                       # MMUA's lengths are made for Mecabricks' size
             core.scale.mmua_lengths(core.scale.target(real))
         if have:
-            swap({o: c for o, c in have.items() if o in shown})
+            swap({o: c for o, c in have.items() if o in shown or o in job.back})
         left = sum(1 for m in candidates() if m in shown and m not in have)
         count = len(set(have.values()) & used())
         _set_mode(count > 0, left if count else 0)

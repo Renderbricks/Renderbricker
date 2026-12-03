@@ -109,6 +109,8 @@ def mmua_lengths(want):
                 if sock.is_linked:
                     mul = sock.links[0].from_node
                     if mul.name.startswith(LENGTH_NODE) and mul.operation == 'SNAP':
+                        if not mul.inputs[0].is_linked:     # our Multiply taken out by hand: left alone
+                            continue
                         mul = mul.inputs[0].links[0].from_node
                     if not mul.name.startswith(LENGTH_NODE):
                         if want == MECABRICKS or _reads_scale(sock):
