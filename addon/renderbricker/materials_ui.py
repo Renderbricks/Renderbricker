@@ -556,6 +556,18 @@ def draw_sss_mm(col, scene, factor):
         info.label(text=f"{_mm(depth * factor)}: {text}")
 
 
+def _button_cells(row):
+    """One cell per button of MODES, as wide as its label needs: three equal buttons cut off \"Physicalbricks\" in the
+    sidebar's default width (1.5.0 documentation pictures, 04.12.2026). Each label's length plus room for the padding."""
+    weights = [len(text) + 3 for _mode, text, _tip in MODES]
+    cells, rest = [], row
+    for k in range(len(weights) - 1):
+        split = rest.split(factor=weights[k] / sum(weights[k:]), align=True)
+        cells.append(split.row(align=True))
+        rest = split.row(align=True)
+    return cells + [rest]
+
+
 def draw_materials(L, context):
     """The label Materials, below it Mecabricks | MMUA | Physicalbricks in a row of the full width (the maintainer,
     15.11.2026: „Eigene Zeile für die beiden Knöpfe“ - beside the label Physicalbricks was cut off), and the options
@@ -581,12 +593,10 @@ def draw_materials(L, context):
         in_mmua = mmua.mode(context.scene)
         shown = 'MMUA' if in_mmua else s.material_system
         usable = {'PHYSICAL': available and (s.material_system == 'PHYSICAL' or model_present()), 'MMUA': mmua_usable()}
-        for mode, text, _tip in MODES:
+        for (mode, text, _tip), where in zip(MODES, _button_cells(buttons), strict=True):
             # the maintainer, 27.11.2026 (recording 16:21): „bevor wir kein Modell mit Mecabricks geladen haben, ist
             # Physical Bricks deaktiviert“
-            where = buttons
             if not usable.get(mode, True):
-                where = buttons.row(align=True)
                 where.enabled = False
             where.operator(MECSUB_OT_material_system.bl_idname, text=text,
                            depress=shown == mode).mode = mode
