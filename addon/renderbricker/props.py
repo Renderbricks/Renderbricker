@@ -577,7 +577,7 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
                           min=0, max=9999, get=_ink_seed_get, set=_ink_seed_set)
     mmua_sss_depth: FloatProperty(
         name="SSS Depth", description="MMUA's Sss Depth for all solid materials at once, also of models imported later - "
-        "how deep the light goes into the plastic (5 % at first; MMUA itself starts with 20 %). Overwrites values set on single "
+        "how deep the light goes into the plastic (10 % at first; MMUA itself starts with 20 %). Overwrites values set on single "
         "parts in MMUA's own tab (Minifig > All)",
         min=0.0, max=100.0, step=100, precision=1, subtype='PERCENTAGE', get=_mmua_sss_get, set=_mmua_sss_set)
     pb_colors: BoolProperty(

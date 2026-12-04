@@ -560,9 +560,9 @@ def report_text(count, skipped):
 
 # ---------------------------------------------------------------- SSS Depth for all (the maintainer, 03.12.2026: „Ja, bau
 # den Regler SSS Depth ein.“): MMUA's own slider reaches only the selected parts and hides while an Empty is active
-# 5 %: the edges as sharp as Physicalbricks', below it they hardly change (the maintainer 04.12.2026: „MMUA: SSS auf
-# 5%“ after the comparison sheet; MMUA itself starts at 20 % = 3 mm)
-SSS_KEY, SSS_INPUT, SSS_DEFAULT = "rb_mmua_sss_depth", "Sss Depth", 5.0
+# 10 % (the maintainer 04.12.2026: „Wir verwenden doch 10 % als Initial SSS.“, before that day „MMUA: SSS auf 5%“);
+# MMUA itself starts at 20 % = 3 mm
+SSS_KEY, SSS_INPUT, SSS_DEFAULT = "rb_mmua_sss_depth", "Sss Depth", 10.0
 
 
 def _sss_inputs(copies):
