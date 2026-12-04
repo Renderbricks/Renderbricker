@@ -14,7 +14,7 @@ import time
 
 import bpy
 
-from . import mmua
+from . import mb_colors, mmua
 
 NO_MODEL = "No Mecabricks model in the file"
 NEEDS_5 = "Physicalbricks needs Blender 5.0+"
@@ -217,6 +217,8 @@ def after_import(scene, names):
     names = list(dict.fromkeys(_LATER + list(names)))
     _LATER.clear()
     s = settings(scene)
+    if names and getattr(s, "material_system", None) != 'PHYSICAL' and mb_colors.is_on():
+        mb_colors.apply([m for m in mb_colors.materials() if m.name in set(names)])    # before MMUA copies them
     if mmua.mode(scene) and getattr(s, "material_system", None) != 'PHYSICAL':
         return _after_import_mmua(scene, names)
     if not names or s is None or getattr(s, "material_system", None) != 'PHYSICAL':
@@ -340,6 +342,12 @@ class _Stepwise:
         end_run()
 
 
+def _colors_after(mode):
+    """Back in Mecabricks or MMUA with Physicalbricks Colors on: the materials imported meanwhile get them too."""
+    if mode != 'PHYSICAL' and mb_colors.is_on():
+        mb_colors.apply()
+
+
 class MECSUB_OT_material_system(_Stepwise, bpy.types.Operator):
     bl_idname = "mecsub.material_system"
     bl_label = "Materials"
@@ -385,6 +393,7 @@ class MECSUB_OT_material_system(_Stepwise, bpy.types.Operator):
             self._report(_drain(steps, self.mode))
             return {'FINISHED'}
         networks, skipped = L.registry.switch(self.mode)
+        _colors_after(self.mode)
         self.report({'INFO'}, report_text(self.mode, networks, skipped))
         return {'FINISHED'}
 
@@ -400,6 +409,7 @@ class MECSUB_OT_material_system(_Stepwise, bpy.types.Operator):
         self._prepare(context)
         if begin(self.mode, steps) is None:
             networks, skipped = L.registry.switch(self.mode)
+            _colors_after(self.mode)
             self.report({'INFO'}, report_text(self.mode, networks, skipped))
             return {'FINISHED'}
         self._timer = context.window_manager.event_timer_add(TIMER, window=context.window)
@@ -409,6 +419,7 @@ class MECSUB_OT_material_system(_Stepwise, bpy.types.Operator):
 
     def _report(self, result):
         networks, skipped = result
+        _colors_after(self.mode)
         self.report({'INFO'}, report_text(self.mode, networks, skipped))
 
 
@@ -602,6 +613,9 @@ def draw_materials(L, context):
                            depress=shown == mode).mode = mode
     if not available:
         col.label(text=NEEDS_5, icon='INFO')
+    if available and s.material_system != 'PHYSICAL' and model_present():
+        # the maintainer, 04.12.2026: „Ein Schalter für den Switch der Physicalbrickswerte auf Mecabricks und MMUA.“
+        col.row().prop(context.scene.mecsub, "pb_colors")
     if mmua.mode(context.scene):
         col.row().prop(context.scene.mecsub, "mmua_sss_depth")
         left = context.scene.get(mmua.SKIPPED_KEY, 0)

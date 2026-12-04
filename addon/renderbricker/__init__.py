@@ -35,12 +35,12 @@ if "props" in locals():
     # only the modules the old version bound: installing over an older version reloads this file in its namespace,
     # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
     for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",
-               "widgets", "convert", "operators", "guide", "mmua", "materials_ui", "panels", "edit", "load_bar",
-               "scale_ui"):
+               "widgets", "convert", "operators", "guide", "mmua", "mb_colors", "materials_ui", "panels", "edit",
+               "load_bar", "scale_ui"):
         if _n in globals():
             importlib.reload(globals()[_n])
 from . import (collection_list, common, hyphens, import_watch, importer, props, render, camera_ui, logfile, widgets, convert,
-               operators, guide, mmua, materials_ui, panels, edit, load_bar, scale_ui)
+               operators, guide, mmua, mb_colors, materials_ui, panels, edit, load_bar, scale_ui)  # noqa: F401 mb_colors: only for the reload list above
 from . import physicalbricks        # the vendored library (UPDATES #59): not in the reload list, not in OWNER
 
 # the package reads and writes like one module: renderbricker.NAME finds NAME in the module that holds it,

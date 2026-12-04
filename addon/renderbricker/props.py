@@ -1,6 +1,6 @@
 """Scene settings of the panel (mecsub), the levels with their question above 2, the collection list."""
 import bpy
-from bpy.props import EnumProperty, FloatProperty, IntProperty, StringProperty, CollectionProperty, PointerProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty, CollectionProperty, PointerProperty
 from . import rbcore as core
 from . import collection_list, common
 
@@ -538,6 +538,16 @@ def _mmua_sss_set(self, value):
     mmua.set_sss_depth(value)
 
 
+def _pb_colors_get(self):
+    from . import mb_colors
+    return mb_colors.is_on()
+
+
+def _pb_colors_set(self, value):
+    from . import mb_colors
+    mb_colors.set_on(value)
+
+
 # Bevel Maps for EEVEE and Use Several Blender Processes left out of 1.4.0 (maintainer 29.11.2026: „Bevel Map und Use
 # Several Blender Processes erst mal weglassen. Die Funktion macht aktuell wenig Sinn und muss überarbeitet werden.“):
 # not in the panel; no maps are baked whatever a scene stored. Apply keeps its standard, several processes.
@@ -569,6 +579,10 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
         "how deep the light goes into the plastic (20 % is what MMUA 0.0.2 starts with). Overwrites values set on single "
         "parts in MMUA's own tab (Minifig > All)",
         min=0.0, max=100.0, step=100, precision=1, subtype='PERCENTAGE', get=_mmua_sss_get, set=_mmua_sss_set)
+    pb_colors: BoolProperty(
+        name="Physicalbricks Colors", description="The measured colours of Physicalbricks in the Mecabricks and MMUA "
+        "materials, also of models imported later - off brings back Mecabricks' own. Needs Blender 5.0+",
+        get=_pb_colors_get, set=_pb_colors_set)
     sss_mm: FloatProperty(
         name="SSS (mm)",
         description="The base distance light travels inside the plastic, for every colour: the solid, rubber, glitter "

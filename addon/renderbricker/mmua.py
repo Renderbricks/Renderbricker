@@ -469,6 +469,10 @@ def to_steps(only=None):
                 for sc in bpy.data.scenes:
                     if sc.library is None:
                         sc[SSS_KEY] = round(first.default_value * 100.0, 3)
+        if new:                                             # Physicalbricks Colors: MMUA keeps the raw values
+            from . import mb_colors
+            if mb_colors.is_on():
+                mb_colors.apply(new)
         if have and real is not None:                       # MMUA's lengths are made for Mecabricks' size
             core.scale.mmua_lengths(core.scale.target(real))
         if have:

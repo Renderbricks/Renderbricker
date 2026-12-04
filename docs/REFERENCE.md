@@ -138,6 +138,17 @@ The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of
 - The file grows by MMUA's tex­tures, by about 130 MB.
 - A model imported into a file in MMUA is brought to MMUA too. Apply and the cache work as with the other materials.
 
+### Physicalbricks Colors
+
+**Phys­i­cal­bricks Colors** (off) below the buttons, in *Mecabricks* and *MMUA*: the colours mea­sured for Phys­i­cal­bricks – matched to photos of real parts – in the Mecabricks and MMUA materials. The mate­ri­als keep their own shaders; only the colour changes.
+
+- Every colour goes into the mate­rial so that the mate­rial shows it: Mecabricks' pearl shader darkens its colour and its chrome shader bright­ens it, so these colours are written lighter or darker by the same amount. Chrome colours are the colour of the lacquer on the metal.
+- Trans­par­ent, glitter and opal colours get the tint Phys­i­cal­bricks uses for its surface glass, made from the mea­sured light through 4 mm of the plastic.
+- Colours without a mea­sure­ment – some opal, speckle and milky colours – stay as Mecabricks has them.
+- Off brings back Mecabricks' colours exactly. Models imported later and mate­ri­als put on MMUA later get the colours too.
+- MMUA recog­nises white and skin colours by their Mecabricks value and treats them in its own way; it keeps getting that value.
+- Needs Blender 5.0 or newer, like Physicalbricks.
+
 ## Start Guide
 
 **Start Guide** at the top of the panel replaces the panel by a guide through the work­flow in eight

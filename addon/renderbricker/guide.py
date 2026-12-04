@@ -173,7 +173,7 @@ GUIDE = (
         "Materials: Mecabricks | MMUA | Physicalbricks switches the look of the whole model and back at any "
         "time. Physicalbricks: materials matched to photos of real bricks (Blender 5.0 or newer). MMUA: your "
         "installed MecaMatUpgrader Advanced by Bricksane and LegoCrow, for models imported with Mecabricks "
-        "Advanced.",
+        "Advanced. Physicalbricks Colors puts the measured colours into the Mecabricks and MMUA materials.",
         "Remove takes the scene back to the plain import.",
         "Save As under another name or folder: Renderbricker asks whether to move or copy the cache file, so "
         "the new file gets its cache. Not now leaves both buttons in the panel.",
