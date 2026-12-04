@@ -77,13 +77,13 @@ def target(record, base_kind):
         colour = [c ** lib.glass.wall_exponent() for c in _working(lib, four, acescg=True)]
     else:
         colour = [max(v, 0.0) for v in lib.network.record_working_colour(record)]
-        metal = record.get('effect', {}).get('metal_rgb')
+        metal = (record.get('effect') or {}).get('metal_rgb')
         if record.get('class') == 'chrome' and metal:                # tint x metal, as the chrome's EEVEE colour
             colour = [a * b for a, b in zip(colour, _working(lib, metal), strict=True)]
     if base_kind in HSV:
         colour = _inverse_hsv(colour, *HSV[base_kind])
     out = {"Color": colour + [1.0]}
-    particles = record.get('particles', {}).get('acescg')
+    particles = (record.get('particles') or {}).get('acescg')
     if base_kind == "speckle" and particles:
         out["Speckle Color"] = _working(lib, particles, acescg=True) + [1.0]
     return out
@@ -116,7 +116,8 @@ def _base(tree, number):
     if node is not None:
         return node
     for n in tree.nodes:
-        if n.type == 'GROUP' and n.name.startswith("mmua_base_") and n.name.endswith("_2") == (number == 2):
+        name = SUFFIX.sub('', n.name)                   # (a .001 Blender added)
+        if n.type == 'GROUP' and name.startswith("mmua_base_") and name.endswith("_2") == (number == 2):
             return n
     return None
 
@@ -164,9 +165,10 @@ def _keep_raw(tree, base, original):
     if link is None:
         return False
     sock = link.to_socket
+    hidden = list(sock.default_value)               # the value under the link, back with it (_off)
     tree.links.remove(link)
     sock.default_value = original
-    return True
+    return hidden
 
 
 def _on(material):
@@ -177,8 +179,9 @@ def _on(material):
         for number, entry in stored.items():
             base = _base(tree, int(number))
             # MMUA links Color Raw again on every copy it takes, whatever the original had
-            if base is not None and "Color" in entry and _keep_raw(tree, base, list(entry["Color"])):
-                entry["raw"] = 1
+            hidden = _keep_raw(tree, base, list(entry["Color"])) if base is not None and "Color" in entry else False
+            if hidden:
+                entry["raw"], entry["raw_hidden"] = 1, hidden
         return False
     kept = {}
     for number, base_kind, record in _plan(material):
@@ -192,8 +195,10 @@ def _on(material):
             continue
         for name in entry:
             _set(sockets[name], want[name])
-        if "Color" in entry and _keep_raw(tree, base, entry["Color"]):
-            entry["raw"] = 1
+        entry["via_node"] = int(_colour_node(base) is not None)
+        hidden = _keep_raw(tree, base, entry["Color"]) if "Color" in entry else False
+        if hidden:
+            entry["raw"], entry["raw_hidden"] = 1, hidden
         kept[str(number)] = entry
     if kept:
         material[KEY] = kept
@@ -201,24 +206,32 @@ def _on(material):
 
 
 def _off(material):
-    """The kept originals back into one material."""
+    """The kept originals back into one material. A base no longer found (its tree changed since) keeps its entry,
+    so its original is not lost (branch review, finding 1)."""
     stored = material.get(KEY)
     if stored is None:
         return False
     tree = material.node_tree
+    done = []
     for number, entry in stored.items():
         base = _base(tree, int(number))
-        if base is None:
+        node = _colour_node(base) if base is not None else None
+        if base is None or (entry.get("via_node", 1) and node is None):     # not the socket it was written to
             continue
         sockets = _sockets(base)
         for name, sock in sockets.items():
             if name in entry:
                 _set(sock, list(entry[name]))
-        node = _colour_node(base)
         if entry.get("raw") and node is not None and "Color Raw" in node.outputs and "Color Raw" in base.inputs:
+            if "raw_hidden" in entry:
+                base.inputs["Color Raw"].default_value = list(entry["raw_hidden"])
             tree.links.new(node.outputs["Color Raw"], base.inputs["Color Raw"])
-    del material[KEY]
-    return True
+        done.append(number)
+    for number in done:
+        del stored[number]
+    if not stored.keys():
+        del material[KEY]
+    return bool(done)
 
 
 # ---------------------------------------------------------------- the file
@@ -241,7 +254,15 @@ def apply(mats=None):
     """Physicalbricks colours where they are missing; the number of materials written."""
     if not available():
         return 0
-    return sum(_on(m) for m in (materials() if mats is None else mats) if m.node_tree is not None)
+    n = 0
+    for m in (materials() if mats is None else mats):
+        if m.node_tree is None:
+            continue
+        try:
+            n += _on(m)
+        except Exception as exc:  # noqa: BLE001 one material must not stop an import or an MMUA run (review, 2)
+            print(f"Renderbricker: Physicalbricks Colors left out of {m.name} - {type(exc).__name__}: {exc}")
+    return n
 
 
 def set_on(on):

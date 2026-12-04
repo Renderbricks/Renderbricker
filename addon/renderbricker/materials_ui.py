@@ -218,7 +218,8 @@ def after_import(scene, names):
     _LATER.clear()
     s = settings(scene)
     if names and getattr(s, "material_system", None) != 'PHYSICAL' and mb_colors.is_on():
-        mb_colors.apply([m for m in mb_colors.materials() if m.name in set(names)])    # before MMUA copies them
+        wanted = set(names)
+        mb_colors.apply([m for m in mb_colors.materials() if m.name in wanted])    # before MMUA copies them
     if mmua.mode(scene) and getattr(s, "material_system", None) != 'PHYSICAL':
         return _after_import_mmua(scene, names)
     if not names or s is None or getattr(s, "material_system", None) != 'PHYSICAL':
