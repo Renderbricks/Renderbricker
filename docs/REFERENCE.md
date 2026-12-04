@@ -134,7 +134,7 @@ The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of
 - The first switch takes a while – about a minute for 400 mate­ri­als – and shows a bar; Undo takes it back in one step.
 - MMUA works with the mate­ri­als of Mecabricks Advanced, also those imported with Ren­der­bricks Dev. Mate­ri­als it does not take, such as those of Mecabricks Lite, stay as they are and are counted below the buttons.
 - **Real Dimen­sions:** MMUA 0.0.2 is made for the size Mecabricks imports in. Ren­der­bricker sets the lengths in the scene's MMUA nodes – sub­sur­face depth, bevel radii, dis­tances – to the size of the model, so it looks the same with the switch on and off. MMUA's sliders and the add-on itself stay as they are.
-- **SSS Depth** below the buttons: MMUA's *Sss Depth* for all solid mate­ri­als at once, without a selec­tion; models imported later get it too. It starts at MMUA's own value (20 % in 0.0.2) and over­writes values set on single parts. For single parts use MMUA's tab, *Minifig > All*: click a part first, its sliders follow the active object.
+- **SSS Depth** below the buttons: MMUA's *Sss Depth* for all solid mate­ri­als at once, without a selec­tion; models imported later get it too. It starts at 5 % – MMUA itself starts at 20 %, which lets light deeper into the plastic than in real parts – and over­writes values set on single parts. For single parts use MMUA's tab, *Minifig > All*: click a part first, its sliders follow the active object.
 - The file grows by MMUA's tex­tures, by about 130 MB.
 - A model imported into a file in MMUA is brought to MMUA too. Apply and the cache work as with the other materials.
 
@@ -145,6 +145,7 @@ The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of
 - Every colour goes into the mate­rial so that the mate­rial shows it: Mecabricks' pearl shader darkens its colour and its chrome shader bright­ens it, so these colours are written lighter or darker by the same amount. Chrome colours are the colour of the lacquer on the metal.
 - Trans­par­ent, glitter and opal colours get the tint Phys­i­cal­bricks uses for its surface glass, made from the mea­sured light through 4 mm of the plastic.
 - Colours without a mea­sure­ment – some opal, speckle and milky colours – stay as Mecabricks has them.
+- The Solid view shows the mea­sured colours too, as in Physicalbricks.
 - Off brings back Mecabricks' colours exactly. Models imported later and mate­ri­als put on MMUA later get the colours too.
 - MMUA recog­nises white and skin colours by their Mecabricks value and treats them in its own way; it keeps getting that value.
 - Needs Blender 5.0 or newer, like Physicalbricks.

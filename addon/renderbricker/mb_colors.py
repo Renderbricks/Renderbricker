@@ -33,6 +33,7 @@ from types import SimpleNamespace
 import bpy
 
 KEY = "rb_mb_colors"
+SOLID = "rb_mb_colors_solid"            # material: its viewport (Solid) colour before, while the switch is on
 SUFFIX = re.compile(r'\.\d{3,}$')
 GLASS = ("transparent", "glitter", "opal")
 # Mecabricks' Hue/Saturation/Value in front of Base Color: (saturation, value)
@@ -53,6 +54,21 @@ def kind(tree_name):
     """'solid', 'pearlescent' ... of a Mecabricks base group name (mb_base_<kind>, a .001 dropped); None otherwise."""
     name = SUFFIX.sub('', tree_name or '')
     return name[len("mb_base_"):] if name.startswith("mb_base_") else None
+
+
+def solid_colour(record, base_kind):
+    """The Solid view's colour of a record, as Physicalbricks sets it (network.py: the glass's transmittance after
+    4 mm, else the record's colour; clipped to 1), None without a record."""
+    if record is None or base_kind is None or base_kind == "decoration":
+        return None
+    lib = _lib()
+    trans = record.get('transmittance')
+    if trans and 'acescg' in trans:
+        depth = trans.get('depth_mm', 4.0) or 4.0
+        rgb = _working(lib, [max(c, 1e-6) ** (4.0 / depth) for c in trans['acescg']], acescg=True)
+    else:
+        rgb = [max(v, 0.0) for v in lib.network.record_working_colour(record)]
+    return [min(v, 1.0) for v in rgb[:3]]
 
 
 def _working(lib, values, acescg=False):
@@ -184,7 +200,10 @@ def _on(material):
                 entry["raw"], entry["raw_hidden"] = 1, hidden
         return False
     kept = {}
+    solid = None
     for number, base_kind, record in _plan(material):
+        if number == 1:                             # the Solid view shows the first colour (as Physicalbricks)
+            solid = solid_colour(record, base_kind)
         want = target(record, base_kind)
         base = _base(tree, number)
         if not want or base is None:
@@ -202,6 +221,9 @@ def _on(material):
         kept[str(number)] = entry
     if kept:
         material[KEY] = kept
+        if solid is not None and SOLID not in material:
+            material[SOLID] = list(material.diffuse_color)
+            material.diffuse_color = solid + [material.diffuse_color[3]]
     return bool(kept)
 
 
@@ -231,6 +253,9 @@ def _off(material):
         del stored[number]
     if not stored.keys():
         del material[KEY]
+        if SOLID in material:
+            material.diffuse_color = list(material[SOLID])
+            del material[SOLID]
     return bool(done)
 
 

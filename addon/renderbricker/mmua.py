@@ -453,6 +453,7 @@ def to_steps(only=None):
             copies.append(make_copy(original, job.memo))
             if k % 20 == 0 or k == len(todo):
                 yield k, len(todo), "MMUA: Copies"
+        worked = bool(copies)
         if copies:
             steps, total = apply_steps(job, copies), len(copies)
             del copies                                      # (a copy made again is another one)
@@ -461,14 +462,12 @@ def to_steps(only=None):
                 yield done, total, "MMUA"
         before, have = set(have.values()), pairs()[0]
         new = [c for c in have.values() if c not in before]
-        if new and SSS_KEY in job.scene:
-            set_sss_depth(sss_depth(job.scene), new)
-        elif new:                                           # what MMUA itself starts with
-            first = next(_sss_inputs(new), None)
-            if first is not None:
+        if new or worked:           # the file's value, at first SSS_DEFAULT: MMUA puts its own 20 % on every copy it takes
+            if SSS_KEY not in job.scene:
                 for sc in bpy.data.scenes:
                     if sc.library is None:
-                        sc[SSS_KEY] = round(first.default_value * 100.0, 3)
+                        sc[SSS_KEY] = SSS_DEFAULT
+            set_sss_depth(sss_depth(job.scene), list(have.values()))
         if new:                                             # Physicalbricks Colors: MMUA keeps the raw values
             from . import mb_colors
             if mb_colors.is_on():
@@ -561,7 +560,9 @@ def report_text(count, skipped):
 
 # ---------------------------------------------------------------- SSS Depth for all (the maintainer, 03.12.2026: „Ja, bau
 # den Regler SSS Depth ein.“): MMUA's own slider reaches only the selected parts and hides while an Empty is active
-SSS_KEY, SSS_INPUT, SSS_DEFAULT = "rb_mmua_sss_depth", "Sss Depth", 20.0
+# 5 %: the edges as sharp as Physicalbricks', below it they hardly change (the maintainer 04.12.2026: „MMUA: SSS auf
+# 5%“ after the comparison sheet; MMUA itself starts at 20 % = 3 mm)
+SSS_KEY, SSS_INPUT, SSS_DEFAULT = "rb_mmua_sss_depth", "Sss Depth", 5.0
 
 
 def _sss_inputs(copies):
