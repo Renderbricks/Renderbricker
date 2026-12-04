@@ -143,6 +143,10 @@ def end_run():
         while _guard in handlers:
             handlers.remove(_guard)
     run, RUN = RUN, None
+    # the panel's answer to "a model in the file?" may come from a redraw in the middle of the run, when the trees
+    # were half rebuilt; the number of materials it is keyed on stays the same afterwards (MMUA: 1078 before and
+    # after the last slice), so it is asked again (the maintainer, 04.12.2026: buttons greyed after MMUA)
+    _MODEL.clear()
     if run is None:
         return
     try:
