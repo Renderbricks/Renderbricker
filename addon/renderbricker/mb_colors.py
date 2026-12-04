@@ -131,7 +131,8 @@ def _colour_node(base):
 
 
 def _sockets(base):
-    """{input name: the socket that holds it}: Color on the colour node (else on the base), Speckle Color on the base."""
+    """{input name: the socket that holds it}: Color on the colour node (else on the base), Speckle Color on the
+    base."""
     out = {}
     node = _colour_node(base)
     if node is not None:

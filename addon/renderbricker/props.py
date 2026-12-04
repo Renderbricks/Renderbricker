@@ -1,6 +1,7 @@
 """Scene settings of the panel (mecsub), the levels with their question above 2, the collection list."""
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty, CollectionProperty, PointerProperty
+from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty, CollectionProperty,
+                       PointerProperty)
 from . import rbcore as core
 from . import collection_list, common
 
