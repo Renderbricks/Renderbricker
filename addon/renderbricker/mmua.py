@@ -582,12 +582,24 @@ def set_sss_depth(value, copies=None):
         for sc in bpy.data.scenes:
             if sc.library is None:
                 sc[SSS_KEY] = float(value)
+    _mmua_slider(value)
     n = 0
     for sock in _sss_inputs(family() if copies is None else copies):
         if abs(sock.default_value - value / 100.0) > 1e-6:
             sock.default_value = value / 100.0
         n += 1
     return n
+
+
+def _mmua_slider(value):
+    """MMUA's own slider Minifig > SSS Depth shows the value too (an integer percent in its scene property; it reads
+    the active part's material only when the selection changes). Written as an ID property, so MMUA's update, which
+    works on the selected parts, does not run (the maintainer 04.12.2026: „Warum ist unter MMUA Minifig SSS doch bei
+    20%?“)."""
+    for sc in bpy.data.scenes:
+        group = getattr(sc, "mmua_properties_minifig", None) if sc.library is None else None
+        if group is not None:
+            group["sss_depth"] = int(round(value))
 
 
 def needs_sync(names):
