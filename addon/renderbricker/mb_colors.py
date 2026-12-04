@@ -47,7 +47,7 @@ def _lib():
     """The vendored library's modules, looked up at call time (enabling the add-on again imports them anew)."""
     package = __package__ + ".physicalbricks"
     return SimpleNamespace(**{name: importlib.import_module(package + "." + name)
-                              for name in ("colour", "glass", "network", "readers", "records")})
+                              for name in ("colour", "glass", "network", "readers", "records", "surface")})
 
 
 def kind(tree_name):
@@ -66,9 +66,23 @@ def solid_colour(record, base_kind):
     if trans and 'acescg' in trans:
         depth = trans.get('depth_mm', 4.0) or 4.0
         rgb = _working(lib, [max(c, 1e-6) ** (4.0 / depth) for c in trans['acescg']], acescg=True)
+        yellowing = record.get('yellowing')
+        if yellowing and 'acescg' in yellowing:     # blended to the yellowing end as Physicalbricks' slider says
+            ydepth = yellowing.get('depth_mm', 4.0) or 4.0
+            end = _working(lib, [max(c, 1e-6) ** (4.0 / ydepth) for c in yellowing['acescg']], acescg=True)
+            t = _yellowing(lib, yellowing)
+            rgb = [a + (b - a) * t for a, b in zip(rgb, end, strict=True)]
     else:
         rgb = [max(v, 0.0) for v in lib.network.record_working_colour(record)]
     return [min(v, 1.0) for v in rgb[:3]]
+
+
+def _yellowing(lib, yellowing):
+    """The value of Physicalbricks' slider Yellowing: its settings group's, else the record's default (what the first
+    switch to Physicalbricks sets, surface.py)."""
+    group = bpy.data.node_groups.get(lib.surface.SETTINGS_GROUP)
+    node = group.nodes.get('Yellowing') if group else None
+    return float(node.outputs[0].default_value) if node is not None else float(yellowing.get('default', 0.0))
 
 
 def _working(lib, values, acescg=False):
