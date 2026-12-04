@@ -160,14 +160,20 @@ GUIDE = (
         "again, the view is as before. EEVEE gets a sun lamp that follows the sky.",
         "Front, Right, Back, Left, Top, Bottom turn the camera around the model: Front is the view of the "
         "render setup, the others go round in 90° steps or look from above and below.",
-        "Below: the sun fixed or turning with the camera, the sun sliders (elevation, rotation, altitude, "
-        "strength), Sun in Picture, Transparent, Resolution Scale, the samples, Render (F12) and All Views "
-        "(each view into its own slot).")),
+        "Sky | Studio chooses the light: Sky is the physical sky with its sun; Studio a white studio with an "
+        "even grey behind the model, set by Rotation and Strength only.",
+        "Below, with Sky: the sun fixed or turning with the camera, the sun sliders (elevation, rotation, "
+        "altitude, strength) and Sun in Picture. Then Transparent, Resolution Scale, the samples, Render (F12) "
+        "and All Views (each view into its own slot).")),
     ("Done - what next", _g_next, (
         "Convert Headless does the same as Apply, but outside Blender in a console window – for large scenes. "
         "It writes a new scene file with the converted parts; the open scene stays as it is. It does not "
         "render.",
         "Tutorial shows every step with pictures, Documentation explains every setting and button.",
+        "Materials: Mecabricks | MMUA | Physicalbricks switches the look of the whole model and back at any "
+        "time. Physicalbricks: materials matched to photos of real bricks (Blender 5.0 or newer). MMUA: your "
+        "installed MecaMatUpgrader Advanced by Bricksane and LegoCrow, for models imported with Mecabricks "
+        "Advanced.",
         "Remove takes the scene back to the plain import.",
         "Save As under another name or folder: Renderbricker asks whether to move or copy the cache file, so "
         "the new file gets its cache. Not now leaves both buttons in the panel.",
