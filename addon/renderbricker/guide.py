@@ -92,10 +92,10 @@ def _g_render(L, context, s):
 
 def _g_next(L, context, s):
     L.operator("mecsub.headless", icon='CONSOLE')
-    # the maintainer, 05.12.2026: „Darauf achten, dass auch das Guide die neuen Features thematisiert.“ - the guide
-    # replaces the panel, so the Materials row its text describes is drawn here too
-    materials_ui.draw_materials(L.box(), context)
     panels.draw_help_links(L)
+    # the maintainer, 05.12.2026: „Darauf achten, dass auch das Guide die neuen Features thematisiert.“ - the guide
+    # replaces the panel, so the Materials row its text describes is drawn here too, in the order of the text
+    materials_ui.draw_materials(L.box(), context)
     panels.draw_cache_box(L, only_trouble=True)     # Move / Copy cache, when Save As left the cache behind
     return True
 
