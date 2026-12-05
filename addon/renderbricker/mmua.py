@@ -172,7 +172,10 @@ def _as_advanced(copy):
             order += [links[0].from_node if links and links[0].from_node.type == 'GROUP' else None, base]
     order.append(by_label.get("Decoration"))
     want = {n: "Group" if i == 0 else f"Group.{i:03d}" for i, n in enumerate(order) if n is not None}
-    taken = set(want.values()) | {"Group.007"}      # (MMUA takes a Group.007 for a second base material)
+    # MMUA takes a Group.007 for a second base material, and its sliders take Group.008 (else Group.006) as the
+    # decoration - a printed part from Dev still has a Group.008 of its own there (Physicalbricks' normals): without
+    # this, every print slider stopped with a KeyError and MMUA took 105 of NINJAGO City's 912 materials not at all
+    taken = set(want.values()) | {"Group.007", "Group.008"}
     for n in groups:
         if n not in want and n.name in taken:
             n.name = "rb " + n.name                 # every rename costs an update of the file's trees: only these
