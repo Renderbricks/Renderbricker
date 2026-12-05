@@ -125,6 +125,7 @@ TABLE = {
     "photos": "pho|tos",
     "physical": "phys|i|cal",
     "pictures": "pic|tures",
+    "plastic": "plas|tic",
     "pressed": "pressed",
     "problems": "prob|lems",
     "rbcache": "rbcache",

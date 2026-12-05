@@ -1,7 +1,7 @@
 """The Start Guide: its steps, their controls and the navigation."""
 import bpy
 from bpy.props import IntProperty
-from . import camera_ui, logfile, panels, props, widgets
+from . import camera_ui, logfile, materials_ui, panels, props, widgets
 
 
 def _g_save(L, context, s):
@@ -92,6 +92,9 @@ def _g_render(L, context, s):
 
 def _g_next(L, context, s):
     L.operator("mecsub.headless", icon='CONSOLE')
+    # the maintainer, 05.12.2026: „Darauf achten, dass auch das Guide die neuen Features thematisiert.“ - the guide
+    # replaces the panel, so the Materials row its text describes is drawn here too
+    materials_ui.draw_materials(L.box(), context)
     panels.draw_help_links(L)
     panels.draw_cache_box(L, only_trouble=True)     # Move / Copy cache, when Save As left the cache behind
     return True
@@ -174,6 +177,7 @@ GUIDE = (
         "time. Physicalbricks: materials matched to photos of real bricks (Blender 5.0 or newer). MMUA: your "
         "installed MecaMatUpgrader Advanced by Bricksane and LegoCrow, for models imported with Mecabricks "
         "Advanced. Physicalbricks Colors puts the measured colours into the Mecabricks and MMUA materials.",
+        "In MMUA, SSS Depth sets how deep light goes into the plastic of all solid parts at once (10 % at first).",
         "Remove takes the scene back to the plain import.",
         "Save As under another name or folder: Renderbricker asks whether to move or copy the cache file, so "
         "the new file gets its cache. Not now leaves both buttons in the panel.",
