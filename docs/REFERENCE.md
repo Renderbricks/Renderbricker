@@ -127,7 +127,7 @@ normal maps in Phys­i­cal­bricks – Lite leaves them out of the file.
 
 ### MMUA
 
-**MMUA** puts Meca­MatUp­grader Advanced on the model. MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it. Without it the button is greyed out.
+**MMUA** puts Meca­MatUp­grader Advanced on the model. MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it. Without it the button is greyed out, and a link below the buttons leads to [MMUA's shop page](https://crowwobs.gumroad.com/l/mmua).
 
 ![Materials with MMUA pressed (1) and its SSS Depth (2)](images/tutorial/TM_mmua.webp)
 
