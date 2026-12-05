@@ -129,6 +129,8 @@ normal maps in Phys­i­cal­bricks – Lite leaves them out of the file.
 
 **MMUA** puts Meca­MatUp­grader Advanced on the model. MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it. Without it the button is greyed out.
 
+![Materials with MMUA pressed (1) and its SSS Depth (2)](images/tutorial/TM_mmua.webp)
+
 The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of every mate­rial of the model (named `…:MMUA`), starts MMUA on the copies and shows them on the parts. MMUA's sliders and presets stay in MMUA's own tab, and at first all of its wear is at 0. **Mecabricks** and **Phys­i­cal­bricks** switch back at any time, also in a Blender without MMUA; the copies stay in the file with every­thing set in them, so the next switch to MMUA is immediate.
 
 - The first switch takes a while – about a minute for 400 mate­ri­als – and shows a bar; Undo takes it back in one step.
@@ -236,6 +238,9 @@ Ren­der­bricks one – nothing of yours is over­writ­ten:
   down as it does the sky. The picture is packed into the file, so the scene renders on other com­put­ers
   too; a file that already holds Dev's studio uses that picture. *Render Camera: OFF* brings your own
   world back.
+
+  ![The render camera in Studio: Sky | Studio (1), Rotation (2) and Strength (3)](images/tutorial/T08s_render_camera_studio.webp)
+
 - **Models at real size** (*Real Dimen­sions* on, see *Import from Mecabricks*): EEVEE's shadow and
   ray-tracing sizes follow the size of the parts, and when the size changes – with *Real Dimen­sions*
   or the scale in the Mecabricks panel – the camera *Ren­der­bricks* moves with the model; the picture

@@ -248,6 +248,10 @@ set­tings of its own, without touch­ing yours.
 7. **Render (F12)** renders the current view into its own slot of the Render window.
 8. **All Views** renders the six views one after the other; **Esc** stops the chain.
 
+In *Studio* the sun's set­tings make way for **Rota­tion** and **Strength**:
+
+![The render camera in Studio: Sky | Studio (1), Rotation (2) and Strength (3)](images/tutorial/T08s_render_camera_studio.webp)
+
 ![Render of the Front view, 128 samples](images/tutorial/T08a_render_front.webp)
 
 > **Tip – a Blender feature for every slider:** hold **Shift** while drag­ging for fine control,
@@ -454,6 +458,8 @@ The sub-panel **Print** sets the ink of printed parts. All set­tings: [Ref­er�
 MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick­sane and LegoCrow. It is not part of Ren­der­bricker and must be installed and enabled; Ren­der­bricker ships nothing of it and only starts it.
 
 Press **MMUA** below *Mate­ri­als*. When the bar has fin­ished, set the look in MMUA's own tab. **Mecabricks** brings the model back as it was imported.
+
+![Materials with MMUA pressed (1) and its SSS Depth (2)](images/tutorial/TM_mmua.webp)
 
 The Italian Riviera with Mecabricks mate­ri­als (left) and MMUA (right), both with Phys­i­cal­bricks Colors and the wear set in MMUA's tab, whole and in detail:
 
