@@ -42,7 +42,10 @@ TIP = ("Puts MecaMatUpgrader Advanced (MMUA) on copies of the Mecabricks materia
        "originals stay as they are, MMUA's settings stay in its own tab. MMUA is an independent paid add-on by "
        "Bricksane and LegoCrow, not part of Renderbricker")
 TIP_MISSING = ("Needs MecaMatUpgrader Advanced (MMUA), installed and enabled - an independent paid add-on by Bricksane "
-               "and LegoCrow, not part of Renderbricker")
+               "and LegoCrow, not part of Renderbricker (link below the buttons)")
+# Where to get MMUA, shown below the Materials row while it is not installed (the maintainer, 05.12.2026: „wenn MUAA
+# nicht installiert ist, brauchen wir ein zusätzliches Feld mit Link zum Add-on“) - LegoCrow's own shop page
+SHOP = ("MMUA (paid)", "https://crowwobs.gumroad.com/l/mmua")
 
 JOB = None                  # the run in progress
 

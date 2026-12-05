@@ -616,6 +616,12 @@ def draw_materials(L, context):
                 where.enabled = False
             where.operator(MECSUB_OT_material_system.bl_idname, text=text,
                            depress=shown == mode).mode = mode
+        if not mmua.available():        # as the Mecabricks note under Import: what is missing and where to get it
+            note = col.column(align=True)
+            note.scale_y = 0.8
+            note.label(text="MMUA needs MecaMatUpgrader", icon='INFO')
+            note.label(text="Advanced, installed and enabled", icon='BLANK1')
+            col.operator("wm.url_open", text=mmua.SHOP[0], icon='URL').url = mmua.SHOP[1]
     if not available:
         col.label(text=NEEDS_5, icon='INFO')
     if available and s.material_system != 'PHYSICAL' and model_present():
