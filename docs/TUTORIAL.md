@@ -455,9 +455,21 @@ MMUA (Meca­MatUp­grader Advanced) is an inde­pen­dent, paid add-on by Brick�
 
 Press **MMUA** below *Mate­ri­als*. When the bar has fin­ished, set the look in MMUA's own tab. **Mecabricks** brings the model back as it was imported.
 
+The Italian Riviera with Mecabricks mate­ri­als (left) and MMUA (right), both with Phys­i­cal­bricks Colors and the wear set in MMUA's tab, whole and in detail:
+
+![Italian Riviera rendered with Mecabricks materials (left) and MMUA (right)](images/tutorial/TM_render_mecabricks_mmua.webp)
+
+![Detail of the yellow house: Mecabricks materials (left) and MMUA (right)](images/tutorial/TM_render_mecabricks_mmua_close.webp)
+
 ### Physicalbricks Colors (optional)
 
 In *Mecabricks* and *MMUA*, **Phys­i­cal­bricks Colors** below the buttons puts the colours mea­sured for Phys­i­cal­bricks into the mate­ri­als: the Mecabricks or MMUA look with the colours of real parts. Off brings back Mecabricks' colours. All details: [Ref­er­ence – Phys­i­cal­bricks Colors](REFERENCE.md#physicalbricks-colors).
+
+Mecabricks mate­ri­als without (left) and with Phys­i­cal­bricks Colors (right) – the yellow of the house changes most:
+
+![Italian Riviera with Mecabricks materials: without (left) and with Physicalbricks Colors (right)](images/tutorial/TM_pb_colors.webp)
+
+![Detail of the yellow house: without (left) and with Physicalbricks Colors (right)](images/tutorial/TM_pb_colors_close.webp)
 
 ### Edges: Shader or Bevel
 
