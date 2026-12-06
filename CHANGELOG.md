@@ -7,7 +7,7 @@ documentation changes are not.
 
 ## [Unreleased]
 
-- **Support Renderbricks** at the foot of the panel, under *Tutorial* and *Documentation*: opens the tip page of the Renderbricks website.
+- **Support Renderbricks** at the foot of the panel, under *Tutorial* and *Documentation*: opens Stripe's payment page, where you can leave Renderbricks a tip.
 
 ## [1.5.0] – 2026-12-06
 
