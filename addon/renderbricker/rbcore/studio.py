@@ -14,6 +14,7 @@ that holds Dev's packed copy uses that one. Dev's own worlds are left alone.
     studio_step(key, v, dir)  the next value of the arrows (10 deg round the circle, 0.1 from 0.1 to 2)
     set_studio(key, value)    on the world and its nodes
     look_of(scene)            'SKY' or 'STUDIO' (scene.mecsub.look)
+    studio_turn(scene)        how far the studio turns with the camera (radians; 0 while it is fixed)
     apply_studio(scene, view) the studio as the scene's world, mirrored for the view Bottom; a note or ''"""
 import math
 import os
@@ -24,6 +25,10 @@ from . import camera
 
 STUDIO_TAG, STUDIO_NAME, STUDIO_FILE = "rb_studio", "Renderbricks Studio", "white_home_studio_4k.exr"
 STUDIO_KEY = "rb_studio_values"
+# scene: the studio turns with the camera, as the sun (maintainer 06.12.2026: „Bitte noch eine Option für das Studio HDR
+# einbauen, wie bei Sun: Studio fixed“); the Rotation stays the value set, the Mapping node gets it minus the camera's
+# turn (Blender's point mapping rotates the direction: gpu_shader_material_mapping.bsl.hh, mapping_point)
+STUDIO_FOLLOW = "rb_studio_follow"
 STUDIO_STANDARD = {"rotation": 0.0, "strength": 1.0}       # Dev's STUDIO_STRENGTH, unturned as Dev's
 STUDIO_GRID = {"rotation": [float(d) for d in range(0, 361, 10)], "strength": [round(0.1 * i, 1) for i in range(1, 21)]}
 BACKDROP = 0.6                                              # the Editor's even grey for the camera
@@ -158,7 +163,7 @@ def set_studio(key, value):
     mapping, light = _node(world, STUDIO_MAPPING), _node(world, STUDIO_LIGHT)
     if mapping is not None:
         rot = mapping.inputs["Rotation"].default_value
-        rot[2] = math.radians(vals["rotation"])
+        rot[2] = math.radians(vals["rotation"]) - studio_turn(bpy.context.scene)
     if light is not None:
         light.inputs["Strength"].default_value = vals["strength"]
 
@@ -167,12 +172,20 @@ def look_of(scene):
     return getattr(getattr(scene, "mecsub", None), "look", 'SKY')
 
 
+def studio_turn(scene):
+    return camera.camera_turn(scene) if scene is not None and scene.get(STUDIO_FOLLOW) else 0.0
+
+
 def apply_studio(scene, view):
     world = studio_world() or make_studio()
     if world is None:
         return MISSING
     mapping = _node(world, STUDIO_MAPPING)
     if mapping is not None:
+        rot = mapping.inputs["Rotation"].default_value
+        z = math.radians(studio_values(world)["rotation"]) - studio_turn(scene)
+        if abs(rot[2] - z) > 1e-9:
+            rot[2] = z
         scale = mapping.inputs["Scale"].default_value
         z = -1.0 if view == "BOTTOM" else 1.0
         if scale[2] != z:

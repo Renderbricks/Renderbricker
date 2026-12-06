@@ -229,6 +229,27 @@ class MECSUB_OT_sun_follow(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class MECSUB_OT_studio_follow(bpy.types.Operator):
+    bl_idname = "mecsub.studio_follow"
+    bl_label = "Studio turns with the camera"
+    bl_description = ("Off (default): the studio stays where it is and the views show the model from all sides in the "
+                      "same light. On: the studio turns with the camera, so every view is lit as the Front view")
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return core.render_camera_is_on(context.scene)
+
+    def execute(self, context):
+        sc = context.scene
+        sc[core.STUDIO_FOLLOW] = not bool(sc.get(core.STUDIO_FOLLOW))
+        note = core.apply_sky(sc, sc.get("rb_camera_view", "FRONT"))
+        if note:
+            self.report({'WARNING'}, "Renderbricker: " + note)
+        convert.redraw(context)
+        return {'FINISHED'}
+
+
 SUN_ROWS = (("sun_elevation", "elevation", "Elevation"), ("sun_rotation", "rotation", "Rotation"),
             ("sun_altitude", "altitude", "Altitude (m)"), ("sky_strength", "strength", "Strength"))
 
@@ -646,6 +667,9 @@ def draw_render_camera(L, context, render_button=True):
             for k, label, _d in keys:
                 row.operator("mecsub.camera_view", text=label, depress=(k == current)).view = k
         if look == 'STUDIO':                    # only Rotation and Strength (maintainer 03.12.2026)
+            follow = bool(sc.get(core.STUDIO_FOLLOW))   # as the sun (maintainer 06.12.2026)
+            col.operator("mecsub.studio_follow", text="Studio: turns with the camera" if follow else "Studio: fixed",
+                         icon='LIGHT_AREA', depress=follow)
             draw_studio(col, context)
         else:
             follow = bool(sc.get(core.SUN_FOLLOW))  # sun fixed or turning with the camera (user, 2026-09-28)

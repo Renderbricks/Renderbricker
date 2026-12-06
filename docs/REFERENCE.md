@@ -232,13 +232,15 @@ Ren­der­bricks one – nothing of yours is over­writ­ten:
 - **Sky | Studio** below *Cycles | EEVEE*: what lights the model. **Sky** (the default) is the phys­i­cal
   sky with its sun, as described below. **Studio** lights the model with a white studio – the HDRI
   *White Home Studio* by Poly Haven (CC0), the same one Ren­der­bricks Dev and its Editor use; reflec­tions
-  and glass show the studio, the camera sees an even light grey behind the model. In *Studio* only
+  and glass show the studio, the camera sees an even light grey behind the model. In *Studio* only *Studio: fixed*,
   **Rota­tion** (0°, turns the studio around the model, arrows in 10° steps) and **Strength** (1, arrows in
   steps of 0.1) are shown, each with its reset button; the sun's buttons and sliders are hidden and keep
   their values for *Sky*. EEVEE needs no sun lamp in the studio, and *Bottom* turns the studio upside
   down as it does the sky. The picture is packed into the file, so the scene renders on other com­put­ers
   too; a file that already holds Dev's studio uses that picture. *Render Camera: OFF* brings your own
-  world back.
+  world back. **Studio: fixed / Studio: turns with the camera** works as for the sun (below): fixed (the
+  default) keeps the studio in place, so the views show the model from all sides in the same light; turning,
+  it turns with the camera, so every view is lit as *Front*.
 
   ![The render camera in Studio: Sky | Studio (1), Rotation (2) and Strength (3)](images/tutorial/T08s_render_camera_studio.webp)
 

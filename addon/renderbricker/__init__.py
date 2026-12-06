@@ -99,7 +99,7 @@ classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Setti
            operators.MECSUB_OT_cache_switch, operators.MECSUB_OT_render_scene, render.MECSUB_OT_render, panels.MECSUB_PT_about,
            guide.MECSUB_OT_guide_start, guide.MECSUB_OT_guide_nav, guide.MECSUB_OT_guide_exit, props.MECSUB_OT_level_confirm,
            camera_ui.MECSUB_OT_frame_camera, camera_ui.MECSUB_OT_render_camera, camera_ui.MECSUB_OT_camera_view, camera_ui.MECSUB_OT_samples,
-           render.MECSUB_OT_render_views, camera_ui.MECSUB_OT_sun_follow, edit.MECSUB_OT_edit_mode, edit.MECSUB_OT_edit_finish,
+           render.MECSUB_OT_render_views, camera_ui.MECSUB_OT_sun_follow, camera_ui.MECSUB_OT_studio_follow, edit.MECSUB_OT_edit_mode, edit.MECSUB_OT_edit_finish,
            camera_ui.MECSUB_OT_transparent, camera_ui.MECSUB_OT_sun_step, camera_ui.MECSUB_OT_sun_reset,
            camera_ui.MECSUB_OT_look, camera_ui.MECSUB_OT_studio_step, camera_ui.MECSUB_OT_studio_reset,
            camera_ui.MECSUB_OT_import_mecabricks, camera_ui.MECSUB_OT_sun_picture,

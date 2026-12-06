@@ -248,7 +248,7 @@ set­tings of its own, without touch­ing yours.
 7. **Render (F12)** renders the current view into its own slot of the Render window.
 8. **All Views** renders the six views one after the other; **Esc** stops the chain.
 
-In *Studio* the sun's set­tings make way for **Rota­tion** and **Strength**:
+In *Studio* the sun's set­tings make way for **Studio: fixed** (as *Sun: fixed*), **Rota­tion** and **Strength**:
 
 ![The render camera in Studio: Sky | Studio (1), Rotation (2) and Strength (3)](images/tutorial/T08s_render_camera_studio.webp)
 

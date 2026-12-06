@@ -164,7 +164,7 @@ GUIDE = (
         "Front, Right, Back, Left, Top, Bottom turn the camera around the model: Front is the view of the "
         "render setup, the others go round in 90° steps or look from above and below.",
         "Sky | Studio chooses the light: Sky is the physical sky with its sun; Studio a white studio with an "
-        "even grey behind the model, set by Rotation and Strength only.",
+        "even grey behind the model, set by Studio fixed or turning with the camera, Rotation and Strength.",
         "Below, with Sky: the sun fixed or turning with the camera, the sun sliders (elevation, rotation, "
         "altitude, strength) and Sun in Picture. Then Transparent, Resolution Scale, the samples, Render (F12) "
         "and All Views (each view into its own slot).")),
