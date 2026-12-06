@@ -19,6 +19,8 @@ the copy alone. Nothing is kept in Python between two runs: everything is read f
     to_steps(only), back_steps()   the two ways without the library
     after_import names: needs_sync(names)
     repair(), on_load()    a file left in the middle of a run brought in order"""
+import sys
+
 import bpy
 from bpy.app.handlers import persistent
 
@@ -299,73 +301,99 @@ def _call(job, copies):
 
 
 def _sizes(groups):
-    return {g: (len(g.nodes), len(g.links), len(g.interface.items_tree)) for g in groups}
+    return {g.name: (len(g.nodes), len(g.links), len(g.interface.items_tree)) for g in groups}
+
+
+def one_call():
+    """The installed MMUA converts any number of materials in one call and says so (APPLY_IN_ONE_CALL): the copies go
+    in one call then. Such an MMUA replaces the materials and groups it changes by others of the same name and ID
+    properties - everything held across its call is held by name."""
+    return bool(getattr(sys.modules.get("MecaMatUpgraderAdvanced"), "APPLY_IN_ONE_CALL", False))
+
+
+def _slices(copies, size):
+    return [copies[i:i + size] for i in range(0, len(copies), size)]
+
+
+def _name(material):
+    """A copy's name with the park prefix taken off."""
+    return material.get(PARKED) or material.name
 
 
 def apply_steps(job, copies):
-    """MMUA on the copies in slices; yields the number of copies done after each call. Returns (taken, refused
-    originals). MMUA's operator has no error handling per material: a raise leaves one material and perhaps a group
-    others share half changed - every copy that reaches such a group is made again, the failing slice one by one."""
-    taken, refused, done = set(), set(), 0
+    """MMUA on the copies - in one call when MMUA offers it (one_call), else in slices; yields the number of copies
+    done after each call. Returns (taken, refused originals). MMUA's operator has no error handling per material: a
+    raise leaves one material and perhaps a group others share half changed - every copy that reaches such a group is
+    made again, the failing call's copies one by one (a failed single call: in slices)."""
+    taken, refused, done = set(), set(), 0                  # taken: names
     for m in _sync_reach():                                 # its closing sync walks them all at every call
         _park(m)
-    queue = [copies[i:i + SLICE_MATERIALS] for i in range(0, len(copies), SLICE_MATERIALS)]
+    queue = _slices(copies, max(len(copies), 1) if one_call() else SLICE_MATERIALS)
     while queue:
         part = queue.pop(0)
-        before = {c: {n.name for n in c.node_tree.nodes} for c in part}
-        sizes = _sizes(_group_copies())
         for c in part:
             _unpark(c)
+        names = [c.name for c in part]
+        before = {c.name: {n.name for n in c.node_tree.nodes} for c in part}
+        original = {c.name: c[ORIGINAL] for c in part}
+        sizes = _sizes(_group_copies())
         try:
             _call(job, part)
-        except Exception as exc:  # noqa: BLE001 another add-on's operator: the slice is made again one by one
-            print(f"Renderbricker: MMUA stopped at {[c.name for c in part][:3]} - {type(exc).__name__}: {exc}")
+        except Exception as exc:  # noqa: BLE001 another add-on's operator: the call's copies are made again
+            print(f"Renderbricker: MMUA stopped at {names[:3]} - {type(exc).__name__}: {exc}")
             now = _sizes(_group_copies())
-            touched = {g for g in sizes if now[g] != sizes[g]}
-            touched |= {g for g in sizes if _groups_below(g) & touched}
-            own = set(pairs()[1])                           # the user's own copies are never ours to remove
-            victims = part + [c for c in family() if c not in before and c not in own
-                              and _groups_below(c.node_tree) & touched]
-            queue = [left for left in ([c for c in q if c not in victims] for q in queue) if left]    # waiting ones too
-            again = [c[ORIGINAL] for c in victims if c.get(ORIGINAL) is not None]
+            touched = {g for g in sizes if now.get(g) != sizes[g]}
+            groups = bpy.data.node_groups
+            touched |= {g for g in sizes if g in groups and {x.name for x in _groups_below(groups[g])} & touched}
+            own = {c.name for c in pairs()[1]}              # the user's own copies are never ours to remove
+            here = [bpy.data.materials[n] for n in names if n in bpy.data.materials]
+            victims = here + [c for c in family() if c.name not in before and c.name not in own
+                              and {x.name for x in _groups_below(c.node_tree)} & touched]
+            gone = {_name(c) for c in victims}
+            queue = [left for left in ([c for c in q if _name(c) not in gone] for q in queue) if left]  # waiting too
+            back = {c: original.get(c.name) or c.get(ORIGINAL) for c in victims}
+            back = {c: o for c, o in back.items() if o is not None}
+            again = list(back.values())
             done = max(0, done - len(victims) + len(part))
-            back = {c: c[ORIGINAL] for c in victims if c.get(ORIGINAL) is not None}
             job.back |= {o for c, o in back.items() if c in used()}
             swap(back)
-            taken -= set(victims)
+            taken -= gone
             for ob in job.tmp:
                 ob.data.materials[0] = None
             if len(part) == 1:
-                refused.add(part[0][ORIGINAL])
+                refused.add(original[names[0]])
                 again = [o for o in again if o not in refused]
             bpy.data.batch_remove(victims)
             _drop_groups()                                  # (with nobody left they go, the half changed ones too)
             for g in bpy.data.node_groups:
-                if g in touched:                            # one of the user's own materials holds it: never again ours
+                if g.name in touched and GROUP_OF in g:     # one of the user's own materials holds it: never ours
                     del g[GROUP_OF]
             job.memo = group_memo()
-            queue = [[make_copy(o, job.memo)] for o in dict.fromkeys(again)] + queue
+            made = [make_copy(o, job.memo) for o in dict.fromkeys(again)]
+            queue = _slices(made, 1 if len(part) <= SLICE_MATERIALS else SLICE_MATERIALS) + queue
             for q in queue:
                 for c in q:
                     _park(c)
             yield done
             continue
+        part = [bpy.data.materials[n] for n in names]       # (one_call: MMUA put others of the same name in)
+        job.memo = group_memo()
         for c in part:
-            if {n.name for n in c.node_tree.nodes} != before[c]:
+            if {n.name for n in c.node_tree.nodes} != before[c.name]:
                 c[DONE] = 1
-                taken.add(c)
+                taken.add(c.name)
             else:
-                refused.add(c[ORIGINAL])
+                refused.add(original[c.name])
             _park(c)
-        gone = [c for c in part if c not in taken]
-        if gone:
+        unused = [c for c in part if _name(c) not in taken]
+        if unused:
             for ob in job.tmp:
                 ob.data.materials[0] = None
-            bpy.data.batch_remove(gone)
+            bpy.data.batch_remove(unused)
         done += len(part)
         yield done
     _unpark_all()
-    return taken, refused
+    return {bpy.data.materials[n] for n in taken if n in bpy.data.materials}, refused
 
 
 # ---------------------------------------------------------------- the slots

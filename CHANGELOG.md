@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
+## [Unreleased]
+
+- **MMUA in one step.** With a version of MecaMatUpgrader Advanced that converts all materials in one call, the *MMUA* button hands the model over at once instead of in portions – NINJAGO City: about 66 s instead of 270 s. With MMUA 0.0.2 nothing changes.
+
 ## [1.5.0] – 2026-12-04
 
 - **Materials: MMUA.** A button between *Mecabricks* and *Physicalbricks* puts your installed MecaMatUpgrader Advanced on the whole model at once, with a progress bar and one undo step. The Mecabricks materials stay untouched: MMUA works on copies, and *Mecabricks* or *Physicalbricks* switches back at any time, also in a Blender without MMUA; what you set in MMUA's own tab is kept for the next time. *SSS Depth* below the buttons sets MMUA's subsurface depth for all solid materials at once, without a selection. A model imported into a file in MMUA follows. It works from Blender 4.5 on. It looks the same with *Real Dimensions* on and off: the lengths in MMUA's nodes follow the size of the model. The button is greyed out until MMUA is installed; until then a link below the buttons leads to its shop page. MMUA works with models imported by Mecabricks Advanced, not Mecabricks Lite. MMUA (MecaMatUpgrader Advanced) is an independent, paid add-on by Bricksane and LegoCrow. It is not part of Renderbricker and must be installed and enabled; Renderbricker ships nothing of it and only starts it.
