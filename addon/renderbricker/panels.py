@@ -104,6 +104,7 @@ class MECSUB_PT_panel(bpy.types.Panel):
         body.operator("mecsub.headless", icon='CONSOLE')
         body.operator("mecsub.render_scene", icon='RENDER_STILL')
         draw_help_links(body)
+        draw_support_link(L)
         widgets.draw_summary(L, s)
         wrapped(L, COPYRIGHT, context, center=True)     # centred under Documentation (user, 2026-09-29)
 
@@ -166,11 +167,30 @@ def draw_help_links(L):
     row.operator("wm.url_open", text="Documentation", icon='HELP').url = DOCUMENTATION_URL
 
 
+def draw_support_link(L):
+    """Support Renderbricks, a full row under Tutorial | Documentation (maintainer 06.12.2026: „Auch sichtbar im
+    Panel.“). It stays usable while a job runs."""
+    L.operator(MECSUB_OT_support.bl_idname, text="Support Renderbricks", icon='FUND')
+
+
+class MECSUB_OT_support(bpy.types.Operator):
+    """Opens the support section of renderbricks.com - never the payment page itself, so a change of the payment way
+    needs no new add-on version. Labelled "Support", not "Donate": Stripe takes donations only for charities."""
+    bl_idname = "mecsub.support"
+    bl_label = "Support Renderbricks"
+    bl_description = "Support the work on Renderbricks (opens renderbricks.com)"
+
+    def execute(self, context):
+        bpy.ops.wm.url_open(url=SUPPORT_URL)
+        return {'FINISHED'}
+
+
 COPYRIGHT = "© 2026 Renderbricks®"                     # centred under Documentation (user, 2026-09-29)
 
 
 DOCUMENTATION_URL = "https://github.com/Renderbricks/Renderbricker#documentation"
 TUTORIAL_URL = "https://github.com/Renderbricks/Renderbricker/blob/main/docs/TUTORIAL.md"
+SUPPORT_URL = "https://renderbricks.com/#support"
 
 
 NAME_DROP = 1.15                        # header: height of the name's box - the logo's B between cap line and baseline (user's mock-up)
