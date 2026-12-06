@@ -250,7 +250,7 @@ set­tings of its own, without touch­ing yours.
 
 In *Studio* the sun's set­tings make way for **Studio: fixed** (as *Sun: fixed*), **Rota­tion** and **Strength**:
 
-![The render camera in Studio: Sky | Studio (1), Rotation (2) and Strength (3)](images/tutorial/T08s_render_camera_studio.webp)
+![The render camera in Studio: Sky | Studio (1), Studio: fixed (2), Rotation (3) and Strength (4)](images/tutorial/T08s_render_camera_studio.webp)
 
 ![Render of the Front view, 128 samples](images/tutorial/T08a_render_front.webp)
 

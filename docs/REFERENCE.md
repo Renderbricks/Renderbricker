@@ -242,7 +242,7 @@ Ren­der­bricks one – nothing of yours is over­writ­ten:
   default) keeps the studio in place, so the views show the model from all sides in the same light; turning,
   it turns with the camera, so every view is lit as *Front*.
 
-  ![The render camera in Studio: Sky | Studio (1), Rotation (2) and Strength (3)](images/tutorial/T08s_render_camera_studio.webp)
+  ![The render camera in Studio: Sky | Studio (1), Studio: fixed (2), Rotation (3) and Strength (4)](images/tutorial/T08s_render_camera_studio.webp)
 
 - **Models at real size** (*Real Dimen­sions* on, see *Import from Mecabricks*): EEVEE's shadow and
   ray-tracing sizes follow the size of the parts, and when the size changes – with *Real Dimen­sions*
