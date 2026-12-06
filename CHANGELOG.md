@@ -7,7 +7,7 @@ documentation changes are not.
 
 ## [Unreleased]
 
-- **MMUA in one step.** With a version of MecaMatUpgrader Advanced that converts all materials in one call, the *MMUA* button hands the model over at once instead of in portions – NINJAGO City: about 66 s instead of 265 s. With MMUA 0.0.2 nothing changes.
+- **MMUA in one step.** With a version of MecaMatUpgrader Advanced that converts all materials in one call, the *MMUA* button hands the model over at once instead of in portions – NINJAGO City: about 66 s instead of 270 s. With MMUA 0.0.2 nothing changes.
 
 ## [1.5.0] – 2026-12-04
 
