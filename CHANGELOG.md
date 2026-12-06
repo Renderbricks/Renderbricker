@@ -7,7 +7,7 @@ documentation changes are not.
 
 ## [Unreleased]
 
-- **Support Renderbricks** at the foot of the panel, under *Tutorial* and *Documentation*: opens the support page on renderbricks.com.
+- **Support Renderbricks** at the foot of the panel, under *Tutorial* and *Documentation*: opens the support page of the Renderbricks website.
 
 ## [1.5.0] – 2026-12-06
 

@@ -174,11 +174,11 @@ def draw_support_link(L):
 
 
 class MECSUB_OT_support(bpy.types.Operator):
-    """Opens the support section of renderbricks.com - never the payment page itself, so a change of the payment way
+    """Opens the support section of the Renderbricks website - never the payment page itself, so a change of the payment way
     needs no new add-on version. Labelled "Support", not "Donate": Stripe takes donations only for charities."""
     bl_idname = "mecsub.support"
     bl_label = "Support Renderbricks"
-    bl_description = "Support the work on Renderbricks (opens renderbricks.com)"
+    bl_description = "Support the work on Renderbricks (opens renderbricks.virtualrepublic.org)"
 
     def execute(self, context):
         bpy.ops.wm.url_open(url=SUPPORT_URL)
@@ -190,7 +190,7 @@ COPYRIGHT = "© 2026 Renderbricks®"                     # centred under Documen
 
 DOCUMENTATION_URL = "https://github.com/Renderbricks/Renderbricker#documentation"
 TUTORIAL_URL = "https://github.com/Renderbricks/Renderbricker/blob/main/docs/TUTORIAL.md"
-SUPPORT_URL = "https://renderbricks.com/#support"
+SUPPORT_URL = "https://renderbricks.virtualrepublic.org/#support"
 
 
 NAME_DROP = 1.15                        # header: height of the name's box - the logo's B between cap line and baseline (user's mock-up)
