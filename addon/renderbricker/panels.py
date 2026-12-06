@@ -176,8 +176,8 @@ def draw_support_link(L):
 class MECSUB_OT_support(bpy.types.Operator):
     """Opens the tip page through the short address /tip of the Renderbricks website (maintainer 07.12.2026: „Noch
     gibt es kein Patreon. Deshalb direkt auf die Tip-Seite.“) - the website forwards it to the payment page, so a
-    change of the payment way needs no new add-on version. Labelled "Support", not "Donate": Stripe takes donations only for
-    charities."""
+    change of the payment way needs no new add-on version. Labelled "Support", not "Donate": Stripe takes donations
+    only for charities."""
     bl_idname = "mecsub.support"
     bl_label = "Support Renderbricks"
     bl_description = "Support the work on Renderbricks (opens renderbricks.virtualrepublic.org)"
