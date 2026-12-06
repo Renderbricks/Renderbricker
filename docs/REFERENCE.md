@@ -149,6 +149,7 @@ The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of
 - Colours without a mea­sure­ment – some opal, speckle and milky colours – stay as Mecabricks has them.
 - The Solid view shows the mea­sured colours too, as in Physicalbricks.
 - Off brings back Mecabricks' colours exactly. Models imported later and mate­ri­als put on MMUA later get the colours too.
+- While it switches, a progress bar stands above it in place of the mate­rial buttons; one undo takes the switch back.
 - MMUA recog­nises white and skin colours by their Mecabricks value and treats them in its own way; it keeps getting that value.
 - Needs Blender 5.0 or newer, like Physicalbricks.
 

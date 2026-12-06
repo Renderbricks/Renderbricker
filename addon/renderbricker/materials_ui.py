@@ -468,6 +468,40 @@ class MECSUB_OT_materials_reconcile(_Stepwise, bpy.types.Operator):
         self.report({'INFO'}, reconcile_text(built, skipped, merged))
 
 
+class MECSUB_OT_pb_colors(_Stepwise, bpy.types.Operator):
+    """Physicalbricks Colors on or off with the bar above the switch (maintainer 06.12.2026: „Für den Wechsel auf
+    Physicalbricks-Colors brauchen wir auch einen Fortschrittsbalken (darüber).“) - the bar in the row of the material
+    buttons, as for a switch of the materials; one undo step. The property pb_colors stays for scripts."""
+    bl_idname = "mecsub.pb_colors"
+    bl_label = "Physicalbricks Colors"
+    bl_description = mb_colors.TIP
+    bl_options = {'REGISTER', 'UNDO'}
+
+    on: bpy.props.BoolProperty(name="On", default=True)
+
+    @classmethod
+    def poll(cls, context):
+        return mb_colors.available() and settings(context.scene) is not None and not running()
+
+    def execute(self, context):
+        """In one call: scripts, tests, the background."""
+        self._report(mb_colors.set_on(self.on))
+        return {'FINISHED'}
+
+    def invoke(self, context, event):
+        if bpy.app.background or context.window is None:
+            return self.execute(context)
+        begin('COLORS', mb_colors.steps(self.on))
+        self._timer = context.window_manager.event_timer_add(TIMER, window=context.window)
+        context.window_manager.modal_handler_add(self)
+        _redraw(context)
+        return {'RUNNING_MODAL'}
+
+    def _report(self, result):
+        n = result or 0
+        self.report({'INFO'}, f"Physicalbricks Colors: {n} materials" if self.on else f"Mecabricks colours: {n} materials")
+
+
 class MECSUB_OT_mmua_reconcile(_Stepwise, bpy.types.Operator):
     """After an import into a file in MMUA (import_watch starts it; INTERNAL, not in the search)."""
     bl_idname = "mecsub.mmua_reconcile"
@@ -626,7 +660,12 @@ def draw_materials(L, context):
         col.label(text=NEEDS_5, icon='INFO')
     if available and s.material_system != 'PHYSICAL' and model_present():
         # the maintainer, 04.12.2026: „Ein Schalter für den Switch der Physicalbrickswerte auf Mecabricks und MMUA.“
-        col.row().prop(context.scene.mecsub, "pb_colors")
+        # a button drawn as the tick box: a property cannot run with the bar (maintainer 06.12.2026)
+        on = mb_colors.is_on()
+        tick = col.row()
+        tick.alignment = 'LEFT'
+        tick.operator(MECSUB_OT_pb_colors.bl_idname, text=mb_colors.LABEL, emboss=False,
+                      icon='CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT').on = not on
     if mmua.mode(context.scene):
         col.row().prop(context.scene.mecsub, "mmua_sss_depth")
         left = context.scene.get(mmua.SKIPPED_KEY, 0)

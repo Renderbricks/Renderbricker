@@ -22,6 +22,7 @@ MMUA carries them along. Nothing is kept in Python.
 
     is_on()                 any material carries Physicalbricks colours
     set_on(on)              all Mecabricks and MMUA materials of the file; the number changed
+    steps(on)               the same, one material per step: (done, total, LABEL) for the bar; returns the number
     apply(materials)        Physicalbricks colours where they are missing (an import, new copies for MMUA)
     target(record, kind)    {input name: RGBA} for a base of this Mecabricks kind"""
 import colorsys
@@ -39,6 +40,7 @@ GLASS = ("transparent", "glitter", "opal")
 # Mecabricks' Hue/Saturation/Value in front of Base Color: (saturation, value)
 HSV = {"pearlescent": (1.05, 0.75), "chrome": (0.9, 2.0)}
 MMUA_ORIGINAL = "rb_mmua_original"      # (mmua.ORIGINAL)
+LABEL = "Physicalbricks Colors"         # what the bar says while the switch runs
 TIP = ("The measured colours of Physicalbricks in the Mecabricks and MMUA materials - off brings back Mecabricks' own "
        "(Blender 5.0+)")
 
@@ -304,7 +306,30 @@ def apply(mats=None):
     return n
 
 
+def steps(on):
+    """The switch one material at a time (maintainer 06.12.2026: „Für den Wechsel auf Physicalbricks-Colors brauchen
+    wir auch einen Fortschrittsbalken“): yields (done, total, LABEL), returns the number of materials changed."""
+    if on and not available():
+        return 0
+    todo = materials() if on else [m for m in bpy.data.materials if m.library is None and m.node_tree is not None]
+    n = 0
+    for done, m in enumerate(todo, 1):
+        if not on:
+            n += _off(m)
+        elif m.node_tree is not None:
+            try:
+                n += _on(m)
+            except Exception as exc:  # noqa: BLE001 one material must not stop the switch (as apply)
+                print(f"Renderbricker: Physicalbricks Colors left out of {m.name} - {type(exc).__name__}: {exc}")
+        yield done, len(todo), LABEL
+    return n
+
+
 def set_on(on):
-    if on:
-        return apply()
-    return sum(_off(m) for m in bpy.data.materials if m.library is None and m.node_tree is not None)
+    """In one call (the property, scripts)."""
+    run = steps(on)
+    while True:
+        try:
+            next(run)
+        except StopIteration as stop:
+            return stop.value

@@ -92,7 +92,7 @@ classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Setti
            operators.MECSUB_OT_remove, operators.MECSUB_OT_clear_scene, operators.MECSUB_OT_select,
            operators.MECSUB_OT_headless,
            materials_ui.MECSUB_OT_material_system, materials_ui.MECSUB_OT_materials_reconcile,
-           materials_ui.MECSUB_OT_mmua_reconcile,
+           materials_ui.MECSUB_OT_mmua_reconcile, materials_ui.MECSUB_OT_pb_colors,
            scale_ui.MECSUB_OT_real_dimensions,
            panels.MECSUB_PT_panel, materials_ui.MECSUB_PT_print,
            materials_ui.MECSUB_PT_parts_jitter, operators.MECSUB_OT_move_cache, operators.MECSUB_OT_copy_cache, operators.MECSUB_OT_cache_after_save,
