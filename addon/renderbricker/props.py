@@ -549,6 +549,11 @@ def _pb_colors_set(self, value):
     mb_colors.set_on(value)
 
 
+def _pb_colors_ui_set(self, value):
+    from . import materials_ui
+    materials_ui.colors_from_panel(value)
+
+
 # Bevel Maps for EEVEE and Use Several Blender Processes left out of 1.4.0 (maintainer 29.11.2026: „Bevel Map und Use
 # Several Blender Processes erst mal weglassen. Die Funktion macht aktuell wenig Sinn und muss überarbeitet werden.“):
 # not in the panel; no maps are baked whatever a scene stored. Apply keeps its standard, several processes.
@@ -584,6 +589,12 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
         name="Physicalbricks Colors", description="The measured colours of Physicalbricks in the Mecabricks and MMUA "
         "materials, also of models imported later - off brings back Mecabricks' own. Needs Blender 5.0+",
         get=_pb_colors_get, set=_pb_colors_set)
+    # the panel's tick box: the same switch, run by the operator with the bar (maintainer 06.12.2026: a button with a
+    # tick icon showed an outline, not the filled box of Blender's own tick boxes); pb_colors stays at once for scripts
+    pb_colors_ui: BoolProperty(
+        name="Physicalbricks Colors", description="The measured colours of Physicalbricks in the Mecabricks and MMUA "
+        "materials, also of models imported later - off brings back Mecabricks' own. Needs Blender 5.0+",
+        get=_pb_colors_get, set=_pb_colors_ui_set)
     sss_mm: FloatProperty(
         name="SSS (mm)",
         description="The base distance light travels inside the plastic, for every colour: the solid, rubber, glitter "

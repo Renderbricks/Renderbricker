@@ -468,6 +468,31 @@ class MECSUB_OT_materials_reconcile(_Stepwise, bpy.types.Operator):
         self.report({'INFO'}, reconcile_text(built, skipped, merged))
 
 
+def colors_from_panel(on):
+    """The panel's tick box Physicalbricks Colors: a property's setter cannot run a modal operator, so the operator
+    with the bar starts right after the click, in the window of the click; without a window the switch runs at once."""
+    if running():
+        return
+    window = getattr(bpy.context, "window", None)
+    if bpy.app.background or window is None:
+        mb_colors.set_on(on)
+        return
+
+    def start():
+        wm = bpy.context.window_manager
+        if window not in list(wm.windows) or running():
+            return None
+        try:
+            with bpy.context.temp_override(window=window):
+                bpy.ops.mecsub.pb_colors('INVOKE_DEFAULT', on=on)
+        except RuntimeError as exc:
+            print(f"Renderbricker: Physicalbricks Colors in one go - {exc}")
+            mb_colors.set_on(on)
+        return None
+
+    bpy.app.timers.register(start, first_interval=0.0)
+
+
 class MECSUB_OT_pb_colors(_Stepwise, bpy.types.Operator):
     """Physicalbricks Colors on or off with the bar above the switch (maintainer 06.12.2026: „Für den Wechsel auf
     Physicalbricks-Colors brauchen wir auch einen Fortschrittsbalken (darüber).“) - the bar in the row of the material
@@ -661,12 +686,7 @@ def draw_materials(L, context):
         col.label(text=NEEDS_5, icon='INFO')
     if available and s.material_system != 'PHYSICAL' and model_present():
         # the maintainer, 04.12.2026: „Ein Schalter für den Switch der Physicalbrickswerte auf Mecabricks und MMUA.“
-        # a button drawn as the tick box: a property cannot run with the bar (maintainer 06.12.2026)
-        on = mb_colors.is_on()
-        tick = col.row()
-        tick.alignment = 'LEFT'
-        tick.operator(MECSUB_OT_pb_colors.bl_idname, text=mb_colors.LABEL, emboss=False,
-                      icon='CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT').on = not on
+        col.row().prop(context.scene.mecsub, "pb_colors_ui")      # starts MECSUB_OT_pb_colors (colors_from_panel)
     if mmua.mode(context.scene):
         col.row().prop(context.scene.mecsub, "mmua_sss_depth")
         left = context.scene.get(mmua.SKIPPED_KEY, 0)
