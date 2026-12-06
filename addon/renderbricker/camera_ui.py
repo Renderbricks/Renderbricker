@@ -231,7 +231,7 @@ class MECSUB_OT_sun_follow(bpy.types.Operator):
 
 class MECSUB_OT_studio_follow(bpy.types.Operator):
     bl_idname = "mecsub.studio_follow"
-    bl_label = "Studio turns with the camera"
+    bl_label = "Studio Turns with the Camera"
     bl_description = ("Off (default): the studio stays where it is and the views show the model from all sides in the "
                       "same light. On: the studio turns with the camera, so every view is lit as the Front view")
     bl_options = {'REGISTER', 'UNDO'}
@@ -319,6 +319,14 @@ class MECSUB_OT_look(bpy.types.Operator):
     look: EnumProperty(items=(('SKY', "Sky", ""), ('STUDIO', "Studio", "")), options={'SKIP_SAVE'})
 
     @classmethod
+    def description(cls, context, properties):
+        """One sentence per button, not the docstring (review 06.12.2026, B2)."""
+        if properties.look == 'STUDIO':
+            return ("A white studio (HDRI White Home Studio, Poly Haven, CC0) lights the model evenly; reflections and "
+                    "glass show it, the camera sees a plain grey behind the model")
+        return "The physical sky and its sun light the model"
+
+    @classmethod
     def poll(cls, context):
         return core.render_camera_is_on(context.scene)
 
@@ -361,7 +369,7 @@ class MECSUB_OT_studio_step(bpy.types.Operator):
 
     def execute(self, context):
         now = core.studio_values(core.studio_world())[self.key]
-        core.set_studio(self.key, core.studio_step(self.key, now, self.direction))
+        core.set_studio(self.key, core.studio_step(self.key, now, self.direction), scene=context.scene)
         convert.redraw(context)
         return {'FINISHED'}
 
@@ -382,7 +390,7 @@ class MECSUB_OT_studio_reset(bpy.types.Operator):
         return studio_poll(context)
 
     def execute(self, context):
-        core.set_studio(self.key, core.STUDIO_STANDARD[self.key])
+        core.set_studio(self.key, core.STUDIO_STANDARD[self.key], scene=context.scene)
         convert.redraw(context)
         return {'FINISHED'}
 

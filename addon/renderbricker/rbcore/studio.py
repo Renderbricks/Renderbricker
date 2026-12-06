@@ -12,7 +12,7 @@ that holds Dev's packed copy uses that one. Dev's own worlds are left alone.
     make_studio()             the world, made once (fake user; no scene touched); None without the picture
     studio_values(world)      {"rotation": degrees, "strength": float}
     studio_step(key, v, dir)  the next value of the arrows (10 deg round the circle, 0.1 from 0.1 to 2)
-    set_studio(key, value)    on the world and its nodes
+    set_studio(key, value, scene)  on the world and its nodes, turned for `scene` (default: the context's)
     look_of(scene)            'SKY' or 'STUDIO' (scene.mecsub.look)
     studio_turn(scene)        how far the studio turns with the camera (radians; 0 while it is fixed)
     apply_studio(scene, view) the studio as the scene's world, mirrored for the view Bottom; a note or ''"""
@@ -153,7 +153,7 @@ def studio_step(key, value, direction):
     return camera.sun_step(key, value, direction, grid=STUDIO_GRID)
 
 
-def set_studio(key, value):
+def set_studio(key, value, scene=None):
     world = studio_world()
     if world is None:
         return
@@ -163,7 +163,7 @@ def set_studio(key, value):
     mapping, light = _node(world, STUDIO_MAPPING), _node(world, STUDIO_LIGHT)
     if mapping is not None:
         rot = mapping.inputs["Rotation"].default_value
-        rot[2] = math.radians(vals["rotation"]) - studio_turn(bpy.context.scene)
+        rot[2] = math.radians(vals["rotation"]) - studio_turn(scene or bpy.context.scene)   # the scene that sets it
     if light is not None:
         light.inputs["Strength"].default_value = vals["strength"]
 
@@ -184,7 +184,7 @@ def apply_studio(scene, view):
     if mapping is not None:
         rot = mapping.inputs["Rotation"].default_value
         z = math.radians(studio_values(world)["rotation"]) - studio_turn(scene)
-        if abs(rot[2] - z) > 1e-9:
+        if abs(rot[2] - z) > 1e-6:                  # float32 in the socket: no write when it is the same
             rot[2] = z
         scale = mapping.inputs["Scale"].default_value
         z = -1.0 if view == "BOTTOM" else 1.0

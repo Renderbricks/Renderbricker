@@ -2,12 +2,12 @@
 
 The row below Import from Mecabricks, its options in mode Physicalbricks and the sub-panels Print and Parts Jitter.
 The work is the vendored Physicalbricks library's (renderbricker.physicalbricks): this module calls only its
-registry (acting, switch, settings_of), switch.has_import() and reads AVAILABLE and EFFECTS of its own copy. Nothing
-switches by itself: only the button does. A panel's draw() reads only the settings object of the scene, AVAILABLE and
-scene['rb_phys_skipped']. After an import into a file in Physicalbricks (import_watch) after_import brings the new
+registry (acting, switch, settings_of), switch.has_import() and reads AVAILABLE and EFFECTS of its own copy. The
+material mode changes only by the buttons. After an import into a file in Physicalbricks (import_watch) after_import brings the new
 materials in line - the importer's duplicates merged, the new ones switched and named, with the bar (plan
 material-names, task 7). MMUA - the user's installed MecaMatUpgrader Advanced on copies - is mmua.py; here are only
-its button, bar and undo step."""
+its button, bar and undo step. Physicalbricks Colors (mb_colors.py) runs with the same bar: MECSUB_OT_pb_colors,
+started by the panel's tick box (colors_from_panel)."""
 import json
 import sys
 import time
@@ -163,6 +163,8 @@ def running():
 def progress_text(run):
     if run.label:
         return f"{run.label}  {run.done} / {run.total}"
+    if run.mode in ('COLORS', 'MMUA'):              # before their first step (review 06.12.2026, B1)
+        return mb_colors.LABEL if run.mode == 'COLORS' else "MMUA"
     if run.mode == 'PHYSICAL' and not run.total:
         return "Loading Physicalbricks"
     return f"{'Physicalbricks' if run.mode == 'PHYSICAL' else 'Mecabricks'}  {run.done} / {run.total}"
@@ -488,6 +490,7 @@ def colors_from_panel(on):
         except RuntimeError as exc:
             print(f"Renderbricker: Physicalbricks Colors in one go - {exc}")
             mb_colors.set_on(on)
+            bpy.ops.ed.undo_push(message=mb_colors.LABEL)  # as after_import's direct way (review R2)
         return None
 
     bpy.app.timers.register(start, first_interval=0.0)
@@ -496,7 +499,8 @@ def colors_from_panel(on):
 class MECSUB_OT_pb_colors(_Stepwise, bpy.types.Operator):
     """Physicalbricks Colors on or off with the bar above the switch (maintainer 06.12.2026: „Für den Wechsel auf
     Physicalbricks-Colors brauchen wir auch einen Fortschrittsbalken (darüber).“) - the bar in the row of the material
-    buttons, as for a switch of the materials; one undo step. The property pb_colors stays for scripts."""
+    buttons, as for a switch of the materials. Ctrl+Z once takes it back (a click on the tick box leaves an empty
+    step of the property before the operator's own). The property pb_colors stays for scripts."""
     bl_idname = "mecsub.pb_colors"
     bl_label = "Physicalbricks Colors"
     bl_description = mb_colors.TIP

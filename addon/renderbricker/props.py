@@ -476,7 +476,7 @@ def _studio_prop(key, angle=False):
         return math.radians(v) if angle else v
 
     def set(self, value):
-        core.set_studio(key, math.degrees(value) if angle else value)
+        core.set_studio(key, math.degrees(value) if angle else value, scene=self.id_data)
     return get, set
 
 
@@ -588,13 +588,13 @@ class MECSUB_Settings(bpy.types.PropertyGroup):
     pb_colors: BoolProperty(
         name="Physicalbricks Colors", description="The measured colours of Physicalbricks in the Mecabricks and MMUA "
         "materials, also of models imported later - off brings back Mecabricks' own. Needs Blender 5.0+",
-        get=_pb_colors_get, set=_pb_colors_set)
+        get=_pb_colors_get, set=_pb_colors_set, options=set())     # not animatable: a key would switch every frame
     # the panel's tick box: the same switch, run by the operator with the bar (maintainer 06.12.2026: a button with a
     # tick icon showed an outline, not the filled box of Blender's own tick boxes); pb_colors stays at once for scripts
     pb_colors_ui: BoolProperty(
         name="Physicalbricks Colors", description="The measured colours of Physicalbricks in the Mecabricks and MMUA "
         "materials, also of models imported later - off brings back Mecabricks' own. Needs Blender 5.0+",
-        get=_pb_colors_get, set=_pb_colors_ui_set)
+        get=_pb_colors_get, set=_pb_colors_ui_set, options=set())
     sss_mm: FloatProperty(
         name="SSS (mm)",
         description="The base distance light travels inside the plastic, for every colour: the solid, rubber, glitter "
