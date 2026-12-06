@@ -1,10 +1,10 @@
 """Materials: Mecabricks, Physicalbricks or MMUA for every Mecabricks material of the file (UPDATES #59, #78).
 
 The row below Import from Mecabricks, its options in mode Physicalbricks and the sub-panels Print and Parts Jitter.
-The work is the vendored Physicalbricks library's (renderbricker.physicalbricks): this module calls only its
-registry (acting, switch, settings_of), switch.has_import() and reads AVAILABLE and EFFECTS of its own copy. The
-material mode changes only by the buttons. After an import into a file in Physicalbricks (import_watch)
-after_import brings the new materials in line - the importer's duplicates merged, the new ones switched and named, with the bar (plan
+The work is the vendored Physicalbricks library's (renderbricker.physicalbricks): this module calls only its registry
+(acting, switch, settings_of), switch.has_import() and reads AVAILABLE and EFFECTS of its own copy. The material mode
+changes only by the buttons. After an import into a file in Physicalbricks (import_watch) after_import brings the new
+materials in line - the importer's duplicates merged, the new ones switched and named, with the bar (plan
 material-names, task 7). MMUA - the user's installed MecaMatUpgrader Advanced on copies - is mmua.py; here are only
 its button, bar and undo step. Physicalbricks Colors (mb_colors.py) runs with the same bar: MECSUB_OT_pb_colors,
 started by the panel's tick box (colors_from_panel)."""
