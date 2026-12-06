@@ -174,8 +174,9 @@ def draw_support_link(L):
 
 
 class MECSUB_OT_support(bpy.types.Operator):
-    """Opens the support section of the Renderbricks website - never the payment page itself, so a change of the payment way
-    needs no new add-on version. Labelled "Support", not "Donate": Stripe takes donations only for charities."""
+    """Opens the support section of the Renderbricks website - never the payment page itself, so a change of the
+    payment way needs no new add-on version. Labelled "Support", not "Donate": Stripe takes donations only for
+    charities."""
     bl_idname = "mecsub.support"
     bl_label = "Support Renderbricks"
     bl_description = "Support the work on Renderbricks (opens renderbricks.virtualrepublic.org)"
