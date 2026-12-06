@@ -499,7 +499,8 @@ class MECSUB_OT_pb_colors(_Stepwise, bpy.types.Operator):
 
     def _report(self, result):
         n = result or 0
-        self.report({'INFO'}, f"Physicalbricks Colors: {n} materials" if self.on else f"Mecabricks colours: {n} materials")
+        text = f"Physicalbricks Colors: {n} materials" if self.on else f"Mecabricks colours: {n} materials"
+        self.report({'INFO'}, text)
 
 
 class MECSUB_OT_mmua_reconcile(_Stepwise, bpy.types.Operator):
