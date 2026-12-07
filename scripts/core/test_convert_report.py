@@ -37,5 +37,8 @@ check("convert_models.exit_code", code is not None, "")
 if code is not None:
     check("exit 0 when every model is OK", code(["OK    a: ...", "KEEP  b: result exists"]) == 0, "")
     check("exit 1 when a model failed", code(["OK    a: ...", "FAIL  b: 3 meshes skipped"]) == 1, "")
+import build_addon  # noqa: E402 - the version of results' names comes from the extension manifest (UPDATES #80)
+check("results carry the manifest's version", convert_models.addon_version() == build_addon.version().replace(".", "-"),
+      convert_models.addon_version())
 print(f"RESULT {'all passed' if not fails else 'FAILED: ' + ', '.join(fails)}")
 sys.exit(1 if fails else 0)

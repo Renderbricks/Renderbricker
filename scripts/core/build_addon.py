@@ -1,42 +1,66 @@
-"""Package the add-on (system Python).
+"""Package the add-on as a Blender extension and write its repository index (system Python; UPDATES #80).
 
 Usage:
   python build_addon.py
-Zips the package addon/renderbricker (the UI modules and the core package rbcore) to
-addon/dist/renderbricker-<version>.zip for Preferences > Add-ons > Install.
+Builds addon/renderbricker with Blender's `extension build` to addon/dist/renderbricker-<version>.zip, validates it,
+and writes addon/dist/index.json - the repository index that goes onto every GitHub release beside the zip (it lists
+this zip only: Blender's remote URL .../releases/latest/download/index.json always names the newest release).
+Blender: RENDERBRICKER_BLENDER, else _CLAUDE_/blender_path.txt, else `blender` on PATH (run_suite._default_blender).
 """
-import os, re, shutil, zipfile
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace(os.sep, "/")
-pkg = f"{ROOT}/addon/renderbricker"
-ver = re.search(r'"version": \((\d+), (\d+), (\d+)\)', open(f"{pkg}/__init__.py", encoding="utf-8").read()).groups()
-os.makedirs(f"{ROOT}/addon/dist", exist_ok=True)
-out = f"{ROOT}/addon/dist/renderbricker-{'.'.join(ver)}.zip"
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    for sub in ("", "rbcore/"):             # the UI modules and the core package
-        for fn in sorted(os.listdir(f"{pkg}/{sub}")):
-            if fn.endswith(".py") or (sub and fn.endswith(".json")):     # rbcore: sun lamp table
-                z.write(f"{pkg}/{sub}{fn}", f"renderbricker/{sub}{fn}")
-    setup = f"{pkg}/setup"                  # the Renderbricks setup scene (render settings, sky)
-    if os.path.isdir(setup):
-        for fn in sorted(os.listdir(setup)):
-            if fn.endswith(".blend"):
-                z.write(f"{setup}/{fn}", f"renderbricker/setup/{fn}")
-    icons = f"{pkg}/icons"                  # the Renderbricks logo (panel header, About)
-    if os.path.isdir(icons):
-        for fn in sorted(os.listdir(icons)):
-            if fn.endswith(".png"):
-                z.write(f"{icons}/{fn}", f"renderbricker/icons/{fn}")
-    studio = f"{pkg}/studio"                # the HDRI White Home Studio of Render Camera: Studio (UPDATES #79)
-    if os.path.isdir(studio):
-        for fn in sorted(os.listdir(studio)):
-            if fn.endswith((".exr", ".md")):
-                z.write(f"{studio}/{fn}", f"renderbricker/studio/{fn}")
-    lib = f"{pkg}/physicalbricks"           # the vendored Physicalbricks library, whole (vendor_physicalbricks.py)
-    if os.path.isdir(lib):
-        for dirpath, dirs, files in os.walk(lib):
-            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
-            for fn in sorted(files):
-                if not fn.endswith((".pyc", ".blend1")):
-                    full = os.path.join(dirpath, fn).replace(os.sep, "/")
-                    z.write(full, "renderbricker/" + os.path.relpath(full, pkg).replace(os.sep, "/"))
-print("BUILT", out)
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE)).replace(os.sep, "/")
+PKG = f"{ROOT}/addon/renderbricker"
+DIST = f"{ROOT}/addon/dist"
+FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)       # no console window per Blender (global rule)
+
+
+def version():
+    """The version in blender_manifest.toml (system Python 3.10 has no tomllib)."""
+    text = open(f"{PKG}/blender_manifest.toml", encoding="utf-8").read()
+    return re.search(r'^version\s*=\s*"([^"]+)"', text, re.M).group(1)
+
+
+def _blender(blender, *args):
+    p = subprocess.run([blender, "--factory-startup", "--command", "extension", *args],
+                       capture_output=True, text=True, creationflags=FLAGS)
+    if p.returncode != 0:
+        print(p.stdout + p.stderr, file=sys.stderr)
+    return p.returncode == 0
+
+
+def main():
+    sys.path.insert(0, HERE)
+    from run_suite import _default_blender
+    blender = _default_blender()
+    os.makedirs(DIST, exist_ok=True)
+    out = f"{DIST}/renderbricker-{version()}.zip"
+    if os.path.exists(out):
+        os.remove(out)
+    if not (_blender(blender, "build", "--source-dir", PKG, "--output-filepath", out)
+            and _blender(blender, "validate", out)):
+        print("extension build or validate failed", file=sys.stderr)
+        return 1
+    print("BUILT", out)
+    stage = f"{DIST}/_index"                # only this zip: the index lists the newest release only
+    shutil.rmtree(stage, ignore_errors=True)
+    os.makedirs(stage)
+    try:
+        shutil.copy2(out, stage)
+        if not _blender(blender, "server-generate", "--repo-dir", stage):
+            print("server-generate failed", file=sys.stderr)
+            return 1
+        shutil.copy2(f"{stage}/index.json", f"{DIST}/index.json")
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    print("INDEX", f"{DIST}/index.json")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
