@@ -6,6 +6,34 @@ The panel is in the 3D View­port sidebar (press N), tab **Ren­der­bricker**. 
 add-on version. Defaults in brackets. The
 tooltips in Blender say the same in short.
 
+## Installing and Updating
+
+**Once: add Ren­der­bricker's repos­i­tory, then install from it** – Blender then finds every new version itself.
+
+1. Blender: *Edit → Pref­er­ences → Get Exten­sions*, open **Repos­i­to­ries** at the top right, **+** → **Add Remote Repos­i­tory**.
+2. As URL enter:
+
+   ```
+   https://github.com/Renderbricks/Renderbricker/releases/latest/download/index.json
+   ```
+
+   Tick **Check for Updates on Startup**, then **Create**.
+3. Search for *Ren­der­bricker* in the list and click **Install**.
+
+Updates need *Allow Online Access* (*Pref­er­ences → System → Network*). A new version then shows in Blender's status bar and at the top of Ren­der­bricker's panel with **Update**.
+
+**By hand:** down­load `renderbricker-<version>.zip` from the [latest release](https://github.com/Renderbricks/Renderbricker/releases/latest) and choose *Get Exten­sions → Install from Disk*. This works, but gets no updates – the panel then offers **Add Update Repos­i­tory**.
+
+**Coming from Ren­der­bricker 1.5.0 or older:** remove the old Ren­der­bricker first (*Pref­er­ences → Add-ons*, or **Remove Old Ren­der­bricker** in the panel), restart Blender, then install as above. As long as the old add-on is there, the new one only shows that notice.
+
+At the top of the panel stands, when it applies, one of these rows:
+
+- **Ren­der­bricker X.Y.Z is avail­able** with **Update** – Blender's own install of the new version from the repos­i­tory; the scene keeps its set­tings and its copies.
+- **This instal­la­tion gets no updates** with **Add Update Repos­i­tory** – Ren­der­bricker was installed from a zip. The button adds the repos­i­tory (with *Check for Updates on Startup*); install Ren­der­bricker from it once under *Get Exten­sions*. With *Allow Online Access* off, the row says so.
+- **Install Ren­der­bricker from the update repos­i­tory** with **Open Exten­sions** – the repos­i­tory is there, but this copy came from elsewhere.
+
+When an old Ren­der­bricker (1.5.0 or older) is installed, or Ren­der­bricker is installed twice, the panel shows only a notice: **Remove Old Ren­der­bricker** or **Remove Other Ren­der­bricker** takes the other one away; then restart Blender.
+
 ## Clear Scene
 
 In a new file, **Clear Scene** above *Import from Mecabricks* deletes Blender's start col­lec­tion – the cube, the camera

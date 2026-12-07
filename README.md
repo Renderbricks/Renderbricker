@@ -37,11 +37,29 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 
 ## Installation
 
-1. Down­load `renderbricker-<version>.zip` from the [latest release](https://github.com/Renderbricks/Renderbricker/releases/latest).
-2. Blender: Edit → Pref­er­ences → Add-ons → Install from Disk → choose the zip, enable "Ren­der­bricker"
-3. Panel: 3D View­port → Sidebar (N) → Ren­der­bricker
+Ren­der­bricker is a Blender exten­sion (Blender 4.5 LTS or newer).
 
-To build the package from the source instead: `python scripts/core/build_addon.py` → `addon/dist/renderbricker-<version>.zip`
+**Once: add Ren­der­bricker's repos­i­tory, then install from it** – Blender then finds every new version itself.
+
+1. Blender: *Edit → Pref­er­ences → Get Exten­sions*, open **Repos­i­to­ries** at the top right, **+** → **Add Remote Repos­i­tory**.
+2. As URL enter:
+
+   ```
+   https://github.com/Renderbricks/Renderbricker/releases/latest/download/index.json
+   ```
+
+   Tick **Check for Updates on Startup**, then **Create**.
+3. Search for *Ren­der­bricker* in the list and click **Install**.
+
+Updates need *Allow Online Access* (*Pref­er­ences → System → Network*). A new version then shows in Blender's status bar and at the top of Ren­der­bricker's panel with **Update**.
+
+**By hand:** down­load `renderbricker-<version>.zip` from the [latest release](https://github.com/Renderbricks/Renderbricker/releases/latest) and choose *Get Exten­sions → Install from Disk*. This works, but gets no updates – the panel then offers **Add Update Repos­i­tory**.
+
+**Coming from Ren­der­bricker 1.5.0 or older:** remove the old Ren­der­bricker first (*Pref­er­ences → Add-ons*, or **Remove Old Ren­der­bricker** in the panel), restart Blender, then install as above. As long as the old add-on is there, the new one only shows that notice.
+
+The panel: 3D View­port → Sidebar (N) → Renderbricker.
+
+To build the package from the source instead: `python scripts/core/build_addon.py` → `addon/dist/renderbricker-<version>.zip` and the repos­i­tory index `addon/dist/index.json`
 
 ## Documentation
 

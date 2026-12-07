@@ -75,11 +75,21 @@ Steps: [0 Install](#step-0-install-renderbricker) · [1 Import](#step-1-import-f
 
 ![Preferences, Add-ons: the menu with Install from Disk (1) and Renderbricker enabled (2)](images/tutorial/T01_install.webp)
 
-**[⬇ Down­load renderbricker-*version*.zip](https://github.com/Renderbricks/Renderbricker/releases/latest)** (latest release)
+Ren­der­bricker comes from its own repos­i­tory, so Blender finds every new version itself:
 
-1. *Edit → Pref­er­ences → Add-ons*, open the menu at the top right and choose
-   **Install from Disk…**, then pick the zip.
-2. Tick **Ren­der­bricker** to enable it.
+1. *Edit → Pref­er­ences → Get Exten­sions*, open **Repos­i­to­ries** at the top right, **+** →
+   **Add Remote Repos­i­tory**, enter the URL below, tick **Check for Updates on Startup** and click **Create**.
+
+   ```
+   https://github.com/Renderbricks/Renderbricker/releases/latest/download/index.json
+   ```
+
+2. Search for *Ren­der­bricker* in the list and click **Install**.
+
+Without the repos­i­tory: **[⬇ Down­load renderbricker-*version*.zip](https://github.com/Renderbricks/Renderbricker/releases/latest)**
+(latest release), open the menu at the top right of *Get Exten­sions* and choose **Install from Disk…**, then pick
+the zip – this gets no updates. Coming from Ren­der­bricker 1.5.0 or older: remove the old one first
+(*Pref­er­ences → Add-ons*), restart Blender, then install.
 
 **Check:** in the 3D view­port, press **N** – the sidebar has a tab **Ren­der­bricker**.
 

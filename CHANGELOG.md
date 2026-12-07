@@ -7,6 +7,9 @@ documentation changes are not.
 
 ## [Unreleased]
 
+- **Updates through Blender.** Renderbricker is now a Blender extension with its own repository. Added once under *Preferences → Get Extensions → Repositories*, Blender finds every new version itself and shows it in its status bar.
+- **Update in the panel.** When a new version is available, the top of the panel says so and installs it with **Update**; the scene keeps its settings and its copies. An installation from a zip, which gets no updates, offers **Add Update Repository** instead.
+- **An old Renderbricker is removed in one click.** When Renderbricker 1.5.0 or older is still installed, or Renderbricker is installed twice, the panel shows only a notice with **Remove Old Renderbricker** or **Remove Other Renderbricker**, so that two versions never run side by side; then restart Blender.
 - **Support Renderbricks** at the foot of the panel, under *Tutorial* and *Documentation*: opens Stripe's payment page, where you can leave Renderbricks a tip.
 
 ## [1.5.0] – 2026-12-06

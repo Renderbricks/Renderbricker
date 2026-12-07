@@ -10,7 +10,7 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 
 | # | In Blender | You see |
 |---|---|---|
-| 1 | [Download](https://github.com/Renderbricks/Renderbricker/releases/latest) `renderbricker-<version>.zip`, install it (*Preferences → Add-ons → Install from Disk*), enable **Renderbricker** | Sidebar tab **Renderbricker** (press N) |
+| 1 | Install Renderbricker from its repository (*Preferences → Get Extensions → Repositories → + → Add Remote Repository*, URL in [Installing and Updating](REFERENCE.md#installing-and-updating)) – or the zip from the [latest release](https://github.com/Renderbricks/Renderbricker/releases/latest) with *Install from Disk*, without updates | Sidebar tab **Renderbricker** (press N) |
 | 2 | *In a new file:* **Clear Scene** (removes Blender's start cube, camera and light). Then **Import from Mecabricks** (Mecabricks Lite or Advanced add-on), leave **Real Dimensions: on**, then save the scene (*File → Save As*) | a bar shows the import; the model at the size of the real parts, nothing selected, its collection in the list |
 | 3 | *Optional, Blender 5.0 or newer:* **Materials: Physicalbricks** | physically based LEGO materials; **Mecabricks** switches back |
 | 4 | Leave **Collection** (the imported model is listed), **A – Mecabricks Normals**, Viewport **1**, Render **2** | – |
