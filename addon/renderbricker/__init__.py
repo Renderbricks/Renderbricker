@@ -24,11 +24,11 @@ if "props" in locals():
     # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
     for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",
                "widgets", "convert", "operators", "guide", "mmua", "mb_colors", "materials_ui", "panels", "edit",
-               "load_bar", "scale_ui"):
+               "load_bar", "scale_ui", "legacy"):
         if _n in globals():
             importlib.reload(globals()[_n])
 from . import (collection_list, common, hyphens, import_watch, importer, props, render, camera_ui, logfile, widgets, convert,
-               operators, guide, mmua, mb_colors, materials_ui, panels, edit, load_bar, scale_ui)  # noqa: F401 mb_colors: only for the reload list above
+               operators, guide, mmua, mb_colors, materials_ui, panels, edit, load_bar, scale_ui, legacy)  # noqa: F401 mb_colors: only for the reload list above
 from . import physicalbricks        # the vendored library (UPDATES #59): not in the reload list, not in OWNER
 
 # the package reads and writes like one module: renderbricker.NAME finds NAME in the module that holds it,
@@ -180,7 +180,14 @@ HANDLERS = ((bpy.app.handlers.depsgraph_update_post, _engine_watch),
             (bpy.app.handlers.undo_post, scale_ui.on_undo), (bpy.app.handlers.redo_post, scale_ui.on_undo))
 
 
+_NOTICE_ONLY = [False]          # an old Renderbricker found: only legacy's notice is registered (UPDATES #80)
+
+
 def register():
+    if legacy.blocked():
+        legacy.register()
+        _NOTICE_ONLY[0] = True
+        return
     # always load the rule module fresh: re-enabling or Reload Scripts kept the old one
     # in memory (header 1.5.4, rules of 1.5.3 - run 42)
     core.reload_all()
@@ -217,6 +224,10 @@ def register():
 
 
 def unregister():
+    if _NOTICE_ONLY[0]:
+        legacy.unregister()
+        _NOTICE_ONLY[0] = False
+        return
     materials_ui.end_run()                   # a switch in progress: its guards go, its generator closes
     physicalbricks.registry.unregister()     # first: the other copies elect again
     import bpy.utils.previews                # (binds bpy locally for the whole function - nothing above uses bpy)

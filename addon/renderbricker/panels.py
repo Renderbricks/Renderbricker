@@ -230,7 +230,7 @@ def wrapped(layout, text, context, center=False):
     tuple of strings that each start a new line; center: every line centred."""
     import textwrap
     width = context.region.width if context.region else 300
-    chars = max(20, int(width / (7.5 * context.preferences.system.ui_scale)))
+    chars = max(20, int(width / (7.5 * (context.preferences.system.ui_scale or 1.0))))   # 0 without a window
     col = layout.column(align=True)
     col.scale_y = 0.8
     for part in ((text,) if isinstance(text, str) else text):
