@@ -39,7 +39,8 @@ def legacy_path():
     mod = _legacy_module()
     if mod is not None and getattr(mod, "__file__", None):
         return os.path.dirname(os.path.abspath(mod.__file__))
-    for p in addon_utils.paths():          # the extension repositories are among them: a copy with a manifest is no old one
+    # the extension repositories are among Blender's add-on folders: a copy with a manifest is no old one
+    for p in addon_utils.paths():
         folder = os.path.join(p, LEGACY)
         if os.path.isfile(os.path.join(folder, "__init__.py")) and not os.path.isfile(
                 os.path.join(folder, "blender_manifest.toml")):
@@ -143,7 +144,8 @@ class MECSUB_OT_remove_old(bpy.types.Operator):
 class MECSUB_OT_remove_copy(bpy.types.Operator):
     bl_idname = "mecsub.remove_copy"
     bl_label = "Remove Other Renderbricker"
-    bl_description = "Uninstalls the other copy of Renderbricker, the one not from the update repository. Then restart Blender"
+    bl_description = ("Uninstalls the other copy of Renderbricker, the one not from the update repository. "
+                      "Then restart Blender")
 
     def execute(self, context):
         from . import updates

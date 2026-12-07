@@ -1,7 +1,7 @@
 """The sidebar panel Renderbricker and its sub-panel About (logo, links, legal text)."""
 import bpy
 from . import rbcore as core
-from . import camera_ui, common, edit, guide, logfile, materials_ui, props, widgets
+from . import camera_ui, common, edit, guide, logfile, materials_ui, props, updates, widgets
 
 
 _icons = {}                     # the Renderbricks logo (bpy.utils.previews), loaded in register()
@@ -33,6 +33,7 @@ class MECSUB_PT_panel(bpy.types.Panel):
     def draw(self, context):
         s = context.scene.mecsub
         L = self.layout
+        updates.draw_rows(L, context)              # an update, or an install without updates (UPDATES #80)
         if s.running and not s.progress_where:     # Apply, Check, levels, cache: on top; the others in their row
             box = L.box()
             if hasattr(box, "progress"):

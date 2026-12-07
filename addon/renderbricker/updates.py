@@ -74,3 +74,93 @@ class MECSUB_OT_open_extensions(bpy.types.Operator):
         except Exception:   # noqa: BLE001 - no window (background)
             return {'CANCELLED'}
         return {'FINISHED'}
+
+
+# ---------------------------------------------------------------- the panel's rows
+REPO_NAME = "Renderbricker"
+_CACHE = [0.0, None]        # (time, state) - draw is called often; the state is kept a few seconds
+_KEEP = 5.0
+
+
+def find_ours():
+    """(index, repository) of our remote repository in the Preferences, also when it is disabled."""
+    for i, r in enumerate(_repos()):
+        if is_ours(r):
+            return i, r
+    return None
+
+
+def forget():
+    _CACHE[0], _CACHE[1] = 0.0, None
+
+
+def _state():
+    if installed_from_ours():
+        return None                     # the row Update comes with the next step (UPDATES #80, task 6)
+    if own_repo() is None:
+        return None                     # not an extension install (a test or a development copy)
+    return ('NOT_FROM_REPO', '') if find_ours() else ('NO_REPO', '')
+
+
+def state():
+    """('NO_REPO', '') this copy is not from our repository and Blender has none of ours; ('NOT_FROM_REPO', '') ours
+    exists, this copy is from another; None otherwise - also when Blender's internals cannot be read."""
+    import time
+    now = time.monotonic()
+    if now - _CACHE[0] < _KEEP:
+        return _CACHE[1]
+    try:
+        result = _state()
+    except Exception:       # noqa: BLE001 - internals differ: no row
+        result = None
+    _CACHE[0], _CACHE[1] = now, result
+    return result
+
+
+def draw_rows(layout, context):
+    """At the top of the panel: the row that applies, or nothing."""
+    try:
+        st = state()
+        if not st:
+            return
+        box = layout.box()
+        col = box.column(align=True)
+        kind = st[0]
+        if kind == 'NO_REPO':
+            col.label(text="This installation gets no updates", icon='INFO')
+            if not bpy.app.online_access:
+                col.label(text="Allow Online Access is off in the Preferences", icon='BLANK1')
+            col.operator(MECSUB_OT_add_update_repo.bl_idname, text=MECSUB_OT_add_update_repo.bl_label,
+                         icon='URL')
+        elif kind == 'NOT_FROM_REPO':
+            col.label(text="Install Renderbricker from the update repository", icon='INFO')
+            col.operator(MECSUB_OT_open_extensions.bl_idname, text=MECSUB_OT_open_extensions.bl_label,
+                         icon='PREFERENCES')
+    except Exception:       # noqa: BLE001 - never break the panel
+        return
+
+
+class MECSUB_OT_add_update_repo(bpy.types.Operator):
+    bl_idname = "mecsub.add_update_repo"
+    bl_label = "Add Update Repository"
+    bl_description = ("Adds Renderbricker's update repository to the Preferences, with Check for Updates on Startup. "
+                      "Then install Renderbricker from it once under Get Extensions")
+
+    def execute(self, context):
+        try:
+            found = find_ours()
+            if found:
+                found[1].enabled = True        # there already: switched on, never a second one
+            else:
+                bpy.ops.preferences.extension_repo_add(name=REPO_NAME, type='REMOTE', remote_url=REPO_URL,
+                                                       use_sync_on_startup=True)
+        except Exception as exc:    # noqa: BLE001
+            self.report({'WARNING'}, f"The update repository could not be added: {exc}")
+            return {'CANCELLED'}
+        forget()
+        self.report({'INFO'}, "Update repository added. Install Renderbricker from it once under Preferences > "
+                              "Get Extensions")
+        return {'FINISHED'}
+
+
+CLASSES = (MECSUB_OT_open_extensions, MECSUB_OT_add_update_repo)
