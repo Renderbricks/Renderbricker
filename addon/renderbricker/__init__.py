@@ -1,16 +1,4 @@
 """Renderbricker - Blender add-on for Mecabricks imports (registration; the code is in the modules)."""
-bl_info = {
-    "name": "Renderbricker",
-    "author": "Renderbricks® – Prof. Michael Klein",
-    "version": (1, 5, 0),
-    "blender": (4, 5, 0),
-    "location": "3D Viewport > Sidebar > Renderbricker",
-    "description": "Creases and subdivision for imported Mecabricks parts: each mesh is processed once, "
-                   "its links use the subdivided copy - the original mesh stays untouched",
-    "doc_url": "https://github.com/Renderbricks/Renderbricker",
-    "tracker_url": "https://github.com/Renderbricks/Renderbricker/issues",
-    "category": "Object",
-}
 
 import bpy
 from bpy.app.handlers import persistent

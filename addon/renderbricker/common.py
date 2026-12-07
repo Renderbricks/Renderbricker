@@ -179,4 +179,12 @@ MEMORY_WAY_OUT = ", or use Convert Headless and let it close Blender"
 
 
 # ---------------------------------------------------------------- panel
-VERSION = ".".join(str(x) for x in __import__("sys").modules[__package__].bl_info["version"])
+def manifest():
+    """The extension's blender_manifest.toml beside this module - the one source of the version (UPDATES #80)."""
+    import os
+    import tomllib
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_manifest.toml"), "rb") as f:
+        return tomllib.load(f)
+
+
+VERSION = manifest()["version"]

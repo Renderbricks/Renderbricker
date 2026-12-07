@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+
+id = "renderbricker"
+version = "1.6.0"
+name = "Renderbricker"
+tagline = "Creases and subdivision for imported Mecabricks parts"
+maintainer = "Renderbricks"
+type = "add-on"
+website = "https://github.com/Renderbricks/Renderbricker"
+tags = ["Modeling", "Render"]
+
+blender_version_min = "4.5.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 Renderbricks"]
+
+[permissions]
+files = "Writes cache files and scenes next to your scene"
