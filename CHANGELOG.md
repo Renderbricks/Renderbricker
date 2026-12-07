@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
-## [Unreleased]
+## [1.6.0] – 2026-12-07
 
 - **Updates through Blender.** Renderbricker is now a Blender extension with its own repository. Added once under *Preferences → Get Extensions → Repositories*, Blender finds every new version itself and shows it in its status bar.
 - **Update in the panel.** When a new version is available, the top of the panel says so and installs it with **Update**; the scene keeps its settings and its copies. An installation from a zip, which gets no updates, offers **Add Update Repository** instead.
