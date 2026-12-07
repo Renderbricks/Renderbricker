@@ -94,17 +94,40 @@ def forget():
     _CACHE[0], _CACHE[1] = 0.0, None
 
 
+def newest():
+    """The version of Renderbricker in our repository as Blender's cache has it (after its last check), or None."""
+    found = own_repo()
+    if not found:
+        return None
+    import bl_pkg
+    store = bl_pkg.repo_cache_store_ensure()
+    pkgs = store.refresh_remote_from_directory(directory=found[1].directory, error_fn=lambda exc: None)
+    pkg = (pkgs or {}).get(PKG_ID)
+    return getattr(pkg, "version", None)
+
+
+def _tuple(version):
+    return tuple(int(x) for x in str(version).split("."))
+
+
 def _state():
     if installed_from_ours():
-        return None                     # the row Update comes with the next step (UPDATES #80, task 6)
+        if not bpy.app.online_access or bpy.context.window_manager.extensions_updates <= 0:
+            return None                 # Blender does not check, or knows no update; a stale cache shows no row
+        from . import common
+        version = newest()
+        if version and _tuple(version) > _tuple(common.VERSION):
+            return ('UPDATE', version)
+        return None
     if own_repo() is None:
         return None                     # not an extension install (a test or a development copy)
     return ('NOT_FROM_REPO', '') if find_ours() else ('NO_REPO', '')
 
 
 def state():
-    """('NO_REPO', '') this copy is not from our repository and Blender has none of ours; ('NOT_FROM_REPO', '') ours
-    exists, this copy is from another; None otherwise - also when Blender's internals cannot be read."""
+    """('UPDATE', version) Blender knows a newer Renderbricker in our repository; ('NO_REPO', '') this copy is not
+    from our repository and Blender has none of ours; ('NOT_FROM_REPO', '') ours exists, this copy is from another;
+    None otherwise - also when Blender's internals cannot be read."""
     import time
     now = time.monotonic()
     if now - _CACHE[0] < _KEEP:
@@ -126,7 +149,15 @@ def draw_rows(layout, context):
         box = layout.box()
         col = box.column(align=True)
         kind = st[0]
-        if kind == 'NO_REPO':
+        if kind == 'UPDATE':
+            col.label(text=f"Renderbricker {st[1]} is available", icon='IMPORT')
+            found = own_repo()
+            # Blender's own install, as its extension list draws it - no operator of ours around it: the install
+            # disables this add-on while it runs (bl_extension_ops.py:3362-3369)
+            op = col.operator("extensions.package_install", text="Update", icon='FILE_REFRESH')
+            op.repo_index = found[0]
+            op.pkg_id = PKG_ID
+        elif kind == 'NO_REPO':
             col.label(text="This installation gets no updates", icon='INFO')
             if not bpy.app.online_access:
                 col.label(text="Allow Online Access is off in the Preferences", icon='BLANK1')

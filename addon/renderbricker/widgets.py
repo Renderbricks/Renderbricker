@@ -32,7 +32,7 @@ def bullets(layout, items, context, prefix="•  ", gap=0):
     Apply kann auch mit einer halben Zeile pro Bullet-Point getrennt werden.")."""
     import textwrap
     width = context.region.width if context.region else 300
-    chars = max(20, int(width / (7.5 * context.preferences.system.ui_scale)))
+    chars = max(20, int(width / (7.5 * (context.preferences.system.ui_scale or 1.0))))   # 0 without a window
     col = layout.column(align=True)
     col.scale_y = 0.8
     for n, text in enumerate(items):

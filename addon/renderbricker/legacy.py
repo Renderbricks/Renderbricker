@@ -162,12 +162,20 @@ def _classes():
     return (MECSUB_PT_notice, MECSUB_OT_remove_old, MECSUB_OT_remove_copy, updates.MECSUB_OT_open_extensions)
 
 
+_MINE = []      # the classes this notice registered itself
+
+
 def register():
+    _MINE.clear()
     for c in _classes():
+        if getattr(bpy.types, c.__name__, None) is not None:
+            continue                    # the whole copy has it (Open Extensions): never take another copy's class
         bpy.utils.register_class(c)
+        _MINE.append(c)
 
 
 def unregister():
-    for c in reversed(_classes()):
+    for c in reversed(_MINE):
         if c.is_registered:
             bpy.utils.unregister_class(c)
+    _MINE.clear()
