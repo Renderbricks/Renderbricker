@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE)).replace(os.sep, "/")
 PKG = f"{ROOT}/addon/renderbricker"
 DIST = f"{ROOT}/addon/dist"
+RELEASES = "https://github.com/Renderbricks/Renderbricker/releases/download"   # + /vX.Y.Z/<zip>
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)       # no console window per Blender (global rule)
 
 
@@ -55,7 +56,16 @@ def main():
         if not _blender(blender, "server-generate", "--repo-dir", stage):
             print("server-generate failed", file=sys.stderr)
             return 1
-        shutil.copy2(f"{stage}/index.json", f"{DIST}/index.json")
+        # the archive as the absolute URL of this release: Blender resolves "./<zip>" against the index URL, and
+        # .../latest/download/ names the newest release at download time - a copy of an older index would then
+        # point at a zip that is not there (404)
+        import json
+        idx = json.load(open(f"{stage}/index.json", encoding="utf-8"))
+        for d in idx["data"]:
+            d["archive_url"] = f"{RELEASES}/v{version()}/{os.path.basename(out)}"
+        with open(f"{DIST}/index.json", "w", encoding="utf-8", newline="\n") as f:
+            json.dump(idx, f, indent=2)
+            f.write("\n")
     finally:
         shutil.rmtree(stage, ignore_errors=True)
     print("INDEX", f"{DIST}/index.json")

@@ -21,29 +21,40 @@ DONE = [False]          # removed - restart Blender to finish
 FAILED = [""]           # the folder that could not be deleted
 
 
+def _old_folder(folder):
+    """An old Renderbricker's folder: there, and without a manifest - a copy with one is an extension (1.6.0 or newer,
+    also when unzipped by hand into an add-on folder or loaded from a script directory), never removed as old."""
+    return (bool(folder) and os.path.isfile(os.path.join(folder, "__init__.py"))
+            and not os.path.isfile(os.path.join(folder, "blender_manifest.toml")))
+
+
 def _legacy_module():
-    """The enabled legacy module: enabled under `renderbricker` and named so itself (a disabled one may stay in
-    sys.modules until Blender restarts; an alias under that key is not one)."""
+    """The enabled legacy module: enabled under `renderbricker`, named so itself (a disabled one may stay in
+    sys.modules until Blender restarts; an alias under that key is not one) and its folder an old one."""
     mod = sys.modules.get(LEGACY)
     if LEGACY not in bpy.context.preferences.addons or getattr(mod, "__name__", "") != LEGACY:
+        return None
+    path = getattr(mod, "__file__", None)
+    if not path or not _old_folder(os.path.dirname(os.path.abspath(path))):
         return None
     return mod
 
 
 def legacy_enabled():
-    return LEGACY in bpy.context.preferences.addons
+    """Enabled in the Preferences and its files there - an entry whose files are gone ("Missing script files") is not
+    an old Renderbricker any more."""
+    return LEGACY in bpy.context.preferences.addons and legacy_path() is not None
 
 
 def legacy_path():
     """The folder of the old Renderbricker: the registered module's, else the first in Blender's add-on folders."""
     mod = _legacy_module()
-    if mod is not None and getattr(mod, "__file__", None):
+    if mod is not None:
         return os.path.dirname(os.path.abspath(mod.__file__))
     # the extension repositories are among Blender's add-on folders: a copy with a manifest is no old one
     for p in addon_utils.paths():
         folder = os.path.join(p, LEGACY)
-        if os.path.isfile(os.path.join(folder, "__init__.py")) and not os.path.isfile(
-                os.path.join(folder, "blender_manifest.toml")):
+        if _old_folder(folder):
             return folder
     return None
 
@@ -61,7 +72,9 @@ def other_copy():
 
 def blocked():
     """'LEGACY' when an old Renderbricker is enabled or present; 'DUPLICATE' when another copy is registered."""
-    if legacy_enabled() or legacy_path():
+    if __package__ == LEGACY:
+        return None             # this copy itself runs as `renderbricker` (unzipped by hand): it is not the old one
+    if legacy_path():
         return 'LEGACY'
     if other_copy():
         return 'DUPLICATE'
@@ -71,8 +84,10 @@ def blocked():
 def remove_legacy():
     """Disable the old Renderbricker and delete its folder; (True, path) or (False, path) when it cannot be deleted."""
     path = legacy_path()
-    if legacy_enabled():
+    if LEGACY in bpy.context.preferences.addons:
         addon_utils.disable(LEGACY, default_set=True)
+        if not bpy.context.preferences.use_preferences_save:
+            bpy.ops.wm.save_userpref()      # the entry must not come back after the restart
     if path:
         try:
             shutil.rmtree(path)
@@ -115,6 +130,9 @@ class MECSUB_PT_notice(bpy.types.Panel):
                 L.operator(updates.MECSUB_OT_open_extensions.bl_idname,
                            text=updates.MECSUB_OT_open_extensions.bl_label, icon='PREFERENCES')
             return
+        if blocked() is None:
+            _lines(L, "Restart Blender to start Renderbricker.", context)
+            return
         _lines(L, "An older Renderbricker is installed. It has to go before this version can start.", context)
         L.operator(MECSUB_OT_remove_old.bl_idname, text=MECSUB_OT_remove_old.bl_label, icon='TRASH')
 
@@ -146,6 +164,9 @@ class MECSUB_OT_remove_copy(bpy.types.Operator):
     bl_label = "Remove Other Renderbricker"
     bl_description = ("Uninstalls the other copy of Renderbricker, the one not from the update repository. "
                       "Then restart Blender")
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_confirm(self, event)
 
     def execute(self, context):
         from . import updates

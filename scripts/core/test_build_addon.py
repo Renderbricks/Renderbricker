@@ -30,7 +30,8 @@ idx = json.load(open(idx_path, encoding="utf-8")) if os.path.isfile(idx_path) el
 ok("one package, the newest only", [(d.get("id"), d.get("version")) for d in idx["data"]] == [("renderbricker", v)],
    str([(d.get("id"), d.get("version")) for d in idx["data"]]))
 d = idx["data"][0]
-ok("the archive is the zip beside the index", d.get("archive_url") == f"./renderbricker-{v}.zip"
+ok("the archive is the zip of this release (absolute: an old index never names a newer release's zip)",
+   d.get("archive_url") == f"https://github.com/Renderbricks/Renderbricker/releases/download/v{v}/renderbricker-{v}.zip"
    and os.path.isfile(z) and d.get("archive_size") == os.path.getsize(z)
    and str(d.get("archive_hash", "")).startswith("sha256:"), str(d.get("archive_url")))
 ok("no staging folder left", not os.path.isdir(f"{ROOT}/addon/dist/_index"))

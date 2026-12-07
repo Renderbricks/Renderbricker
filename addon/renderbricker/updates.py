@@ -52,14 +52,19 @@ def installed_from_ours():
 
 
 def uninstall_copy(module_name):
-    """Uninstall another copy of Renderbricker (Blender's own operator); False instead of an error."""
+    """Uninstall another copy of Renderbricker (Blender's own operator); False instead of an error, and False when its
+    folder is still there afterwards. The repository goes by its folder: Blender's repo_index counts only enabled
+    repositories with a folder (bl_extension_ops.py:819-841), not the list of the Preferences."""
     found = repo_of(module_name)
     if not found:
         return False
+    import os
+    folder = os.path.join(found[1].directory, PKG_ID)
     try:
-        return 'FINISHED' in bpy.ops.extensions.package_uninstall(repo_index=found[0], pkg_id=PKG_ID)
+        bpy.ops.extensions.package_uninstall(repo_index=-1, repo_directory=found[1].directory, pkg_id=PKG_ID)
     except Exception:       # noqa: BLE001
         return False
+    return not os.path.isdir(folder)
 
 
 class MECSUB_OT_open_extensions(bpy.types.Operator):
@@ -121,7 +126,8 @@ def _state():
         return None
     if own_repo() is None:
         return None                     # not an extension install (a test or a development copy)
-    return ('NOT_FROM_REPO', '') if find_ours() else ('NO_REPO', '')
+    ours = find_ours()
+    return ('NOT_FROM_REPO', '') if ours and ours[1].enabled else ('NO_REPO', '')
 
 
 def state():
@@ -155,7 +161,8 @@ def draw_rows(layout, context):
             # Blender's own install, as its extension list draws it - no operator of ours around it: the install
             # disables this add-on while it runs (bl_extension_ops.py:3362-3369)
             op = col.operator("extensions.package_install", text="Update", icon='FILE_REFRESH')
-            op.repo_index = found[0]
+            op.repo_index = -1                      # by its folder: see uninstall_copy
+            op.repo_directory = found[1].directory
             op.pkg_id = PKG_ID
         elif kind == 'NO_REPO':
             col.label(text="This installation gets no updates", icon='INFO')

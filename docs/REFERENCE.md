@@ -32,7 +32,7 @@ At the top of the panel stands, when it applies, one of these rows:
 - **This instal­la­tion gets no updates** with **Add Update Repos­i­tory** – Ren­der­bricker was installed from a zip. The button adds the repos­i­tory (with *Check for Updates on Startup*); install Ren­der­bricker from it once under *Get Exten­sions*. With *Allow Online Access* off, the row says so.
 - **Install Ren­der­bricker from the update repos­i­tory** with **Open Exten­sions** – the repos­i­tory is there, but this copy came from elsewhere.
 
-When an old Ren­der­bricker (1.5.0 or older) is installed, or Ren­der­bricker is installed twice, the panel shows only a notice: **Remove Old Ren­der­bricker** or **Remove Other Ren­der­bricker** takes the other one away; then restart Blender.
+When an old Ren­der­bricker (1.5.0 or older) is installed, the panel shows only a notice with **Remove Old Ren­der­bricker**; then restart Blender. When Ren­der­bricker is installed twice, in two repos­i­to­ries, the copy that started second waits with a notice: from the update repos­i­tory it offers **Remove Other Ren­der­bricker**, oth­er­wise **Open Exten­sions**, where one of the two is removed.
 
 ## Clear Scene
 
