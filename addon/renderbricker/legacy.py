@@ -5,6 +5,9 @@ Renderbricker up to 1.5.0 was a legacy add-on (module `renderbricker`); from 1.6
 the extension finds an old Renderbricker - enabled, or only present in an add-on folder - it registers nothing but a
 notice panel in the Renderbricker tab with Remove Old Renderbricker. After the removal and a restart the whole
 add-on starts.
+
+The same for Renderbricker in two repositories (zip by hand into Blender's local one, and from ours): the copy that
+registers while another one is registered yields to the notice. No copy ever removes itself.
 """
 import os
 import shutil
@@ -36,16 +39,31 @@ def legacy_path():
     mod = _legacy_module()
     if mod is not None and getattr(mod, "__file__", None):
         return os.path.dirname(os.path.abspath(mod.__file__))
-    for p in addon_utils.paths():
-        if os.path.isfile(os.path.join(p, LEGACY, "__init__.py")):
-            return os.path.join(p, LEGACY)
+    for p in addon_utils.paths():          # the extension repositories are among them: a copy with a manifest is no old one
+        folder = os.path.join(p, LEGACY)
+        if os.path.isfile(os.path.join(folder, "__init__.py")) and not os.path.isfile(
+                os.path.join(folder, "blender_manifest.toml")):
+            return folder
+    return None
+
+
+def other_copy():
+    """The name of another, whole registered copy bl_ext.<repo>.renderbricker (not this one), or None."""
+    me = __package__
+    for name, mod in list(sys.modules.items()):
+        parts = name.split(".")
+        if (len(parts) == 3 and parts[0] == "bl_ext" and parts[2] == LEGACY and name != me
+                and getattr(mod, "__name__", "") == name and getattr(mod, "_WHOLE", [False])[0]):
+            return name
     return None
 
 
 def blocked():
-    """'LEGACY' when an old Renderbricker is enabled or present; else None."""
+    """'LEGACY' when an old Renderbricker is enabled or present; 'DUPLICATE' when another copy is registered."""
     if legacy_enabled() or legacy_path():
         return 'LEGACY'
+    if other_copy():
+        return 'DUPLICATE'
     return None
 
 
@@ -76,12 +94,25 @@ class MECSUB_PT_notice(bpy.types.Panel):
     def draw(self, context):
         L = self.layout
         if DONE[0]:
-            _lines(L, "The old Renderbricker is removed. Restart Blender to finish.", context)
+            _lines(L, "Removed. Restart Blender to finish.", context)
             return
         if FAILED[0]:
             _lines(L, "The old Renderbricker is switched off, but its folder could not be deleted. Close Blender and "
                       "delete this folder by hand:", context)
             L.label(text=FAILED[0])
+            return
+        if blocked() == 'DUPLICATE':
+            from . import updates
+            other = other_copy() or ""
+            names = " and ".join(f"\u201c{n.split('.')[1]}\u201d" for n in (__package__, other) if n.count(".") == 2)
+            _lines(L, f"Renderbricker is installed twice, in the repositories {names}. This copy waits until one of "
+                      "them is removed.", context)
+            if updates.installed_from_ours():
+                L.operator(MECSUB_OT_remove_copy.bl_idname, text=MECSUB_OT_remove_copy.bl_label, icon='TRASH')
+            else:
+                _lines(L, "Remove one of them under Get Extensions in the Preferences.", context)
+                L.operator(updates.MECSUB_OT_open_extensions.bl_idname,
+                           text=updates.MECSUB_OT_open_extensions.bl_label, icon='PREFERENCES')
             return
         _lines(L, "An older Renderbricker is installed. It has to go before this version can start.", context)
         L.operator(MECSUB_OT_remove_old.bl_idname, text=MECSUB_OT_remove_old.bl_label, icon='TRASH')
@@ -109,15 +140,32 @@ class MECSUB_OT_remove_old(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-CLASSES = (MECSUB_PT_notice, MECSUB_OT_remove_old)
+class MECSUB_OT_remove_copy(bpy.types.Operator):
+    bl_idname = "mecsub.remove_copy"
+    bl_label = "Remove Other Renderbricker"
+    bl_description = "Uninstalls the other copy of Renderbricker, the one not from the update repository. Then restart Blender"
+
+    def execute(self, context):
+        from . import updates
+        if updates.uninstall_copy(other_copy()):
+            DONE[0] = True
+            self.report({'INFO'}, "Other Renderbricker removed. Restart Blender to finish")
+            return {'FINISHED'}
+        self.report({'WARNING'}, "The other Renderbricker could not be removed - remove it under Get Extensions")
+        return {'CANCELLED'}
+
+
+def _classes():
+    from . import updates
+    return (MECSUB_PT_notice, MECSUB_OT_remove_old, MECSUB_OT_remove_copy, updates.MECSUB_OT_open_extensions)
 
 
 def register():
-    for c in CLASSES:
+    for c in _classes():
         bpy.utils.register_class(c)
 
 
 def unregister():
-    for c in reversed(CLASSES):
+    for c in reversed(_classes()):
         if c.is_registered:
             bpy.utils.unregister_class(c)
