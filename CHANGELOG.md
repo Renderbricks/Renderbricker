@@ -8,6 +8,7 @@ documentation changes are not.
 ## [Unreleased]
 
 - **The website in About.** The first link of the sub-panel *About* opens the Renderbricks website, [renderbricks.virtualrepublic.org](https://renderbricks.virtualrepublic.org/).
+- **Transparency note in About.** The sub-panel *About* says that Renderbricker was developed with AI assistance – directed, tested and approved by the author – and that the training options of the AI services used are switched off.
 
 ## [1.6.0] – 2026-12-07
 

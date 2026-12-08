@@ -107,7 +107,7 @@ Model files, results and the devel­op­ment journal are kept locally beside the
 
 © 2026 Ren­der­bricks® – Prof. Michael Klein.
 
-Trans­parency note on the use of AI: the author is not a pro­gram­mer but has worked in CGI since 1987. The add-on was devel­oped entirely through vibe coding with Anthropic Claude (Claude Code): Claude wrote the code, the tests and this doc­u­men­ta­tion from his descriptions. The concept, the design deci­sions, the rules checked against the real LEGO parts, the tests in Blender and the accep­tance of every version are the author's; he is respon­si­ble for the content.
+Trans­parency note: the author is not a pro­gram­mer but has worked in CGI since 1987. Ren­der­bricker was devel­oped with AI assis­tance – code, tests and doc­u­men­ta­tion – directed, tested and approved by the author, who is respon­si­ble for the content. The train­ing options of the AI ser­vices used are switched off.
 
 [renderbricks.virtualrepublic.org](https://renderbricks.virtualrepublic.org/) · [vr.renderbricks.com](http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/) · [Face­book](https://www.facebook.com/renderbricks) · [Insta­gram](https://www.instagram.com/renderbricks/) · [YouTube](https://www.youtube.com/@renderbricks)
 

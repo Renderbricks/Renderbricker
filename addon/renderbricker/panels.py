@@ -212,10 +212,14 @@ DISCLAIMER = ("Au|thor: Prof. Mi|chael Klein – Me|di|a|de|sign Uni|ver|si|ty o
               "com|pa|nies which does not spon|sor, au|tho|rize or en|dorse this add-on. "
               "Ren|der|brick|er is an in|de|pen|dent add-on, not an of|fi|cial Me|ca|bricks prod|uct, and has no "
               "im|port|er of its own: Im|port from Me|ca|bricks starts the Me|ca|bricks add-on by "
-              "Nico|las 'Scrubs' Jar|raud, which must be in|stalled.")   # | = hyphenation point; the last sentence: #42
+              "Nico|las 'Scrubs' Jar|raud, which must be in|stalled. "
+              "Trans|par|en|cy note: de|vel|oped with AI as|sis|tance – code, tests and doc|u|men|ta|tion – "
+              "di|rect|ed, test|ed and ap|proved by the au|thor, who is re|spon|si|ble for the con|tent. "
+              "The train|ing op|tions of the AI ser|vic|es used are switched off.")
+# | = hyphenation point; the sentence on the importer: #42; the transparency note: maintainer 08.12.2026
 
 
-# The first link is http: the web space has no certificate yet (checked 2026-10-11), https does not answer.
+# vr.renderbricks.com is http: that web space has no certificate yet (checked 2026-10-11), https does not answer.
 LINKS = (("renderbricks.virtualrepublic.org", "https://renderbricks.virtualrepublic.org/", 'WORLD'),   # the website
          ("vr.renderbricks.com", "http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/", 'URL'),
          ("Facebook", "https://www.facebook.com/renderbricks", 'COMMUNITY'),
