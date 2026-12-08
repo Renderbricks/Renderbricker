@@ -216,7 +216,8 @@ DISCLAIMER = ("Au|thor: Prof. Mi|chael Klein – Me|di|a|de|sign Uni|ver|si|ty o
 
 
 # The first link is http: the web space has no certificate yet (checked 2026-10-11), https does not answer.
-LINKS = (("vr.renderbricks.com", "http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/", 'URL'),
+LINKS = (("renderbricks.virtualrepublic.org", "https://renderbricks.virtualrepublic.org/", 'WORLD'),   # the website
+         ("vr.renderbricks.com", "http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/", 'URL'),
          ("Facebook", "https://www.facebook.com/renderbricks", 'COMMUNITY'),
          ("Instagram", "https://www.instagram.com/renderbricks/", 'IMAGE_DATA'),
          ("YouTube", "https://www.youtube.com/@renderbricks", 'PLAY'),

@@ -375,7 +375,8 @@ well), not on parts from the cache file: use Tab there.
 
 ## About
 
-The sub-panel **About** shows the copy­right, the trade­mark notes and links to
+The sub-panel **About** shows the copy­right, the trade­mark notes and links to the website
+[renderbricks.virtualrepublic.org](https://renderbricks.virtualrepublic.org/),
 [vr.renderbricks.com](http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/), Face­book, Insta­gram, YouTube and this repository. Below the panel's buttons, **Tuto­rial** and **Doc­u­men­ta­tion** open the two pages on GitHub.
 
 </div>

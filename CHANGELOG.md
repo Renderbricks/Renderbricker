@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
+## [Unreleased]
+
+- **The website in About.** The first link of the sub-panel *About* opens the Renderbricks website, [renderbricks.virtualrepublic.org](https://renderbricks.virtualrepublic.org/).
+
 ## [1.6.0] – 2026-12-07
 
 - **Updates through Blender.** Renderbricker is now a Blender extension with its own repository. Added once under *Preferences → Get Extensions → Repositories*, Blender finds every new version itself and shows it in its status bar.

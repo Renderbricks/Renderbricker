@@ -109,7 +109,7 @@ Model files, results and the devel­op­ment journal are kept locally beside the
 
 Trans­parency note on the use of AI: the author is not a pro­gram­mer but has worked in CGI since 1987. The add-on was devel­oped entirely through vibe coding with Anthropic Claude (Claude Code): Claude wrote the code, the tests and this doc­u­men­ta­tion from his descriptions. The concept, the design deci­sions, the rules checked against the real LEGO parts, the tests in Blender and the accep­tance of every version are the author's; he is respon­si­ble for the content.
 
-[vr.renderbricks.com](http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/) · [Face­book](https://www.facebook.com/renderbricks) · [Insta­gram](https://www.instagram.com/renderbricks/) · [YouTube](https://www.youtube.com/@renderbricks)
+[renderbricks.virtualrepublic.org](https://renderbricks.virtualrepublic.org/) · [vr.renderbricks.com](http://vr.renderbricks.com/RB0156_Large_Luxury_Yacht/) · [Face­book](https://www.facebook.com/renderbricks) · [Insta­gram](https://www.instagram.com/renderbricks/) · [YouTube](https://www.youtube.com/@renderbricks)
 
 Ren­der­bricks® is a reg­is­tered word mark in Germany.
 
