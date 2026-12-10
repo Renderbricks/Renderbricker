@@ -30,7 +30,7 @@ from bpy.props import (
 
 from . import host, jitter, surface, switch
 from . import scene as scenes
-from .constants import AVAILABLE
+from .constants import AVAILABLE, SUBSURFACE_STEPS
 from .scene import AFTERGLOW
 
 POINTER = 'rb_phys'
@@ -101,8 +101,7 @@ class RbPhysSettings(bpy.types.PropertyGroup):
     physical_subsurface: EnumProperty(
         name="Subsurface",
         description="Subsurface scattering of the physical solid plastic",
-        items=(("BURLEY", "Burley", "Diffusion: clean on Mecabricks parts (open, intersecting shells)"),
-               ("RANDOM_WALK", "Random Walk", "Volume paths (Cycles' Random Walk Skin): sharper detail than Burley")),
+        items=SUBSURFACE_STEPS,
         default="BURLEY",
         update=update_physical_subsurface,
     )
@@ -282,7 +281,7 @@ def _node_values():
     solid = bpy.data.node_groups.get('rb_phys_solid')
     principled = next((n for n in solid.nodes if n.bl_idname == 'ShaderNodeBsdfPrincipled'), None) if solid else None
     if principled is not None:
-        values['physical_subsurface'] = 'BURLEY' if principled.subsurface_method == 'BURLEY' else 'RANDOM_WALK'
+        values['physical_subsurface'] = principled.subsurface_method
     transparent = bpy.data.node_groups.get('rb_phys_transparent')
     glass = next((n for n in transparent.nodes if n.get('rb_phys_dispersion')
                   and 'Transmission Dispersion Scale' in n.inputs), None) if transparent else None

@@ -237,6 +237,8 @@ def set_material_system_steps(mode, surface=None, settings=None):
     set_built_with_surface(with_surface)
     built = skipped = 0
     surfaced = False
+    for function in list(host.BEFORE_SWITCH):         # a host's own work before (host.py)
+        function(mode)
     # an importer's duplicates of PB materials first, in both directions: the way back never meets a holder of the
     # name it restores (names.py)
     merge_duplicates()
@@ -266,7 +268,40 @@ def set_material_system_steps(mode, surface=None, settings=None):
         yellowing_viewport()                           # the Solid view colour at the slider's value (group v38)
     bpy.context.scene['rb_phys_skipped'] = skipped
     apply_cycles_bounces(physical)
+    for function in list(host.AFTER_SWITCH):          # a host's own work after (host.py)
+        function(mode)
     return built, skipped
+
+
+def rebuild_steps(materials):
+    """In a file in Physical: each of `materials` built again (_switch_one with the file's surface state), then the
+    panel's values and the Solid view colour once - for a host whose COLOUR_IDS changed what they read. A generator of
+    (done, total); returns (built, skipped). Mode Mecabricks or no groups: (0, 0) without a yield. No BEFORE_SWITCH /
+    AFTER_SWITCH: the mode stays."""
+    if current_mode() != 'PHYSICAL' or not load_groups():
+        return 0, 0
+    materials = [m for m in materials if m is not None]
+    with_surface = built_with_surface()
+    built = skipped = 0
+    yield 0, len(materials)
+    for done, material in enumerate(materials, 1):
+        state = _switch_one(material, True, with_surface)
+        built += state == 'built'
+        skipped += state == 'skipped'
+        yield done, len(materials)
+    apply_surface(host.settings_of(bpy.context.scene))
+    yellowing_viewport()
+    return built, skipped
+
+
+def rebuild(materials):
+    """rebuild_steps drained: (built, skipped)."""
+    steps = rebuild_steps(materials)
+    while True:
+        try:
+            next(steps)
+        except StopIteration as stop:
+            return stop.value
 
 def _new_material(material):
     """Switchable, without a network and without a stored name: a material an import brought."""

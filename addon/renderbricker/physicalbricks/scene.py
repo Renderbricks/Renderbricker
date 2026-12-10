@@ -15,7 +15,6 @@ from .constants import (
     MIN_CLAMP_INDIRECT,
     RT_BEFORE,
     SOLID_RW,
-    SUBSURFACE_METHODS,
 )
 
 AFTERGLOW = 'mb_afterglow_strength'   # on an afterglow emission node: its record's strength
@@ -47,15 +46,14 @@ def apply_afterglow():
 
 
 def set_subsurface_method(method):
-    """'BURLEY' or 'RANDOM_WALK' for the solid plastic of the whole file (one shared group, so one choice). Random
-    Walk renders as Cycles' Random Walk (Skin), see SUBSURFACE_METHODS. The copy for the records that ask for Random
-    Walk (50, 329 - solid_random_walk_group) follows: Burley with Burley, Cycles' plain Random Walk with Random Walk
-    (user 27.10.2026: „Ohne bleiben wir bei Burley.“)."""
+    """'BURLEY', 'RANDOM_WALK' or 'RANDOM_WALK_SKIN' (SUBSURFACE_STEPS) for the solid plastic of the whole file (one
+    shared group, so one choice). The copy for the records that ask for Random Walk (50, 329 -
+    solid_random_walk_group) follows: Burley with Burley, Cycles' plain Random Walk with either other step (user
+    27.10.2026: „Ohne bleiben wir bei Burley.“)."""
     group = bpy.data.node_groups.get('rb_phys_solid')
     if group is None:
         return False
-    for name, chosen in (('rb_phys_solid', SUBSURFACE_METHODS.get(method, method)),
-                         (SOLID_RW, solid_rw_method(method))):
+    for name, chosen in (('rb_phys_solid', method), (SOLID_RW, solid_rw_method(method))):
         for node in (bpy.data.node_groups[name].nodes if name in bpy.data.node_groups else ()):
             if node.bl_idname == 'ShaderNodeBsdfPrincipled' and node.subsurface_method != chosen:
                 node.subsurface_method = chosen

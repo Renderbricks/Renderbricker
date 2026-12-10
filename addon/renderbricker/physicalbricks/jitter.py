@@ -25,12 +25,13 @@ def parts(scene):
     return host.parts_of(scene)
 
 
-def apply(scene, settings):
-    """Move and turn every part as the settings say (delta transforms); Mute puts them back."""
+def apply(scene, settings, only=None):
+    """Move and turn every part as the settings say (delta transforms); Mute puts them back. only: these parts
+    alone (an edit in the editor)."""
     on = 0.0 if settings.parts_mute else 1.0               # Mute: every part back on its place, settings stay
     shift = on * MAX_SHIFT * settings.parts_translate / 100
     turn = on * MAX_TURN * settings.parts_rotate / 100
-    for ob in parts(scene):
+    for ob in parts(scene) if only is None else only:
         own = zlib.crc32(ob.name.encode())
         move = random.Random(own ^ (settings.parts_translate_seed * 7919))          # each with its own seed
         spin = random.Random(own ^ (settings.parts_rotate_seed * 104729 + 0x5bd1e995))
@@ -43,7 +44,9 @@ def apply(scene, settings):
 
 
 def after_import(scene, state):
-    """Hook (after an import): the new parts off their place as the panel says."""
+    """Hook (after an import): the new parts off their place as the panel says - after an edit in the editor
+    (state["edited"]) its parts alone."""
     settings = host.settings_of(scene)
+    edited = state.get("edited") if isinstance(state, dict) else None
     if settings is not None:
-        apply(scene, settings)
+        apply(scene, settings, None if edited is None else [ob for ob in edited if ob.type == 'MESH'])

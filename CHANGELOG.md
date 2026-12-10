@@ -7,6 +7,10 @@ documentation changes are not.
 
 ## [Unreleased]
 
+- **Color Shelf.** In mode *Physicalbricks*, a switch below the material buttons opens the sub-panel *Color Shelf*: all 202 colours of the Physicalbricks library as tiles with a preview, the LEGO number and the name – also colours Mecabricks does not have. Tabs (*All*, *In Model*, *Recent*, *Opaque Plastics*, *Transparent Plastics*, *Metallic Surfaces*) and a search by name or number find a colour.
+- **Apply to: Selection** gives the selected parts the colour; every other part with the same material keeps its own. **Apply to: All of This Color** gives it to every part in the file that has the selected part's colour, including models imported later. Ctrl + click on a tile, or a click with no part selected, lets you click the part in the 3D view. **Reset Color** brings back the part's own colour, or the file's colour for *All of This Color*. Each click is one undo step.
+- A transparent colour needs a part of one colour: a printed or two-coloured part keeps its look and the panel says so.
+- The colours stay through Apply with the cache, Subdivision off and on, *Convert Headless*, *Save Render Scene* and reopening the file. *Mecabricks* and *MMUA* show the imported colours; back in *Physicalbricks* the chosen colours return.
 - **The website in About.** The first link of the sub-panel *About* opens the Renderbricks website, [renderbricks.virtualrepublic.org](https://renderbricks.virtualrepublic.org/).
 - **Transparency note in About.** The sub-panel *About* says that Renderbricker was developed with AI assistance – directed, tested and approved by the author – and that the training options of the AI services used are switched off.
 

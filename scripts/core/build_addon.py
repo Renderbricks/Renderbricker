@@ -35,7 +35,25 @@ def _blender(blender, *args):
     return p.returncode == 0
 
 
+def shelf_files():
+    """The Color Shelf's files the zip must hold (UPDATES #82): colors.json, one preview per colour; None: missing."""
+    import json
+    path = f"{PKG}/color_shelf/colors.json"
+    if not os.path.isfile(path):
+        return None
+    ids = [c["id"] for c in json.load(open(path, encoding="utf-8"))["colors"]]
+    folder = f"{PKG}/color_shelf/previews"
+    stems = {os.path.splitext(f)[0]: f for f in (os.listdir(folder) if os.path.isdir(folder) else [])}
+    if any(str(i) not in stems for i in ids):
+        return None
+    return ["color_shelf/colors.json"] + [f"color_shelf/previews/{stems[str(i)]}" for i in ids]
+
+
 def main():
+    wanted = shelf_files()
+    if wanted is None:
+        print("Color Shelf data missing - run scripts/core/build_color_shelf.py", file=sys.stderr)
+        return 1
     sys.path.insert(0, HERE)
     from run_suite import _default_blender
     blender = _default_blender()
@@ -46,6 +64,11 @@ def main():
     if not (_blender(blender, "build", "--source-dir", PKG, "--output-filepath", out)
             and _blender(blender, "validate", out)):
         print("extension build or validate failed", file=sys.stderr)
+        return 1
+    import zipfile
+    held = set(zipfile.ZipFile(out).namelist())
+    if not set(wanted) <= held:
+        print(f"the zip lacks Color Shelf files: {sorted(set(wanted) - held)[:5]}", file=sys.stderr)
         return 1
     print("BUILT", out)
     stage = f"{DIST}/_index"                # only this zip: the index lists the newest release only
