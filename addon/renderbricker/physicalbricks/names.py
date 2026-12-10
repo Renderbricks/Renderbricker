@@ -25,8 +25,8 @@ import re
 import bpy
 
 from . import records
-from .constants import MB_NAME
-from .readers import DEV_NAME, NICOLAS_NAME, SUFFIX, mb_name
+from .constants import COLOUR_COPY, MB_NAME
+from .readers import DEV_NAME, NICOLAS_NAME, SUFFIX, mb_name, overridden
 
 PREFIX = 'PB_'
 DIGITS = 4          # colour number first, 4 digits: every Mecabricks colour sorts in order also where names sort
@@ -51,11 +51,13 @@ def _colour_names(segment, ids, name_of):
     return all(clean(t) and clean(t) == clean(name_of(int(i)) or '') for t, i in zip(tokens, numbers, strict=False))
 
 
-def physical_name_of(mb, name_of):
+def physical_name_of(mb, name_of, ids=None):
     """The PB name of the Mecabricks name `mb`: Nicolas' mb:<scope>:<part>:<ids> (part token: the part, with its scope
     when the scope is not 'o') or Dev's mb:<ids>[:<rest>] (part token: the rest); colour tokens name_of(id) or the
     number alone, in base order, each number with DIGITS digits before its name. None for any other name (mb:nodes, a
-    material of the user's)."""
+    material of the user's). ids: the colour ids to name in place of those in `mb` (the same count, else ignored); the
+    part token is still found with the name's own ids."""
+    ids_given = ids
     mb = SUFFIX.sub('', mb)
     nicolas = NICOLAS_NAME.match(mb)
     if nicolas:
@@ -71,18 +73,51 @@ def physical_name_of(mb, name_of):
         # Dev since 2.1.17.38 writes the colour names after the ids (part_loader.get_material_name); they are the
         # colour tokens already - only what follows them is the part
         part_token = after if _colour_names(first, ids, name_of) else rest
-    colours = [f'{int(i):0{DIGITS}d}_{name_of(int(i))}' if name_of(int(i)) else f'{int(i):0{DIGITS}d}'
-               for i in ids.split(',')]
+    numbers = [int(i) for i in ids.split(',')]
+    if ids_given is not None and len(ids_given) == len(numbers) and all(isinstance(i, int) for i in ids_given):
+        numbers = list(ids_given)
+    colours = [f'{i:0{DIGITS}d}_{name_of(i)}' if name_of(i) else f'{i:0{DIGITS}d}' for i in numbers]
     tokens = [t for t in map(clean, colours + [part_token]) if t]
     return PREFIX + '_'.join(tokens)
 
 
+def _name_ids(mb):
+    """The colour ids in a Mecabricks name, in base order ([] for any other name)."""
+    mb = SUFFIX.sub('', mb)
+    match = NICOLAS_NAME.match(mb)
+    ids = match.group(3) if match else (DEV_NAME.match(mb).group(1) if DEV_NAME.match(mb) else '')
+    return [int(i) for i in ids.split(',') if i.strip().isdigit()]
+
+
 def physical_name(material):
-    """physical_name_of(mb_name(material)) with the colour names of records.of(material, id)."""
+    """physical_name_of(mb_name(material)) with the colour names of records.of(material, id); the ids through the
+    host's COLOUR_IDS (readers.overridden)."""
     def name_of(colour_id):
         record = records.of(material, colour_id)
         return record.get('name') if record else None
-    return physical_name_of(mb_name(material), name_of)
+    mb = mb_name(material)
+    return physical_name_of(mb, name_of, overridden(material, _name_ids(mb)))
+
+
+def rename(material):
+    """The material's PB name now (physical_name, a name another material holds gets _2 ...); None when it has none."""
+    name = physical_name(material)
+    if name is None:
+        return None
+    material.name = _free(name, material)
+    return material.name
+
+
+def follow(material, before):
+    """The material still carries the automatic name `before` (or before_2, before_3 ...): rename(); True. A name of
+    the user's stays: False."""
+    if not before:
+        return False
+    name = material.name
+    if name != before and not re.fullmatch(re.escape(before) + r'_\d+', name):
+        return False
+    rename(material)
+    return True
 
 
 def _free(name, material):
@@ -125,7 +160,7 @@ def _stored():
     out = {}
     for material in bpy.data.materials:
         stored = material.get(MB_NAME)
-        if stored and stored not in out:
+        if stored and stored not in out and COLOUR_COPY not in material:   # a host's recoloured copy: never a target
             out[stored] = material
     return out
 

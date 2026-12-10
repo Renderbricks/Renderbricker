@@ -183,6 +183,8 @@ REFRACTION = 'rb_phys_refraction'   # on a glass material in Physical: its raytr
 RT_BEFORE = 'rb_phys_raytracing_before'   # on the scene until 2.1.17.64: its Eevee raytracing before; dropped on load
 
 MB_NAME = 'rb_phys_mb_name'       # on a material in Physical: its Mecabricks name (file format; readers.mb_name)
+COLOUR_COPY = 'rb_phys_colour_copy'   # on a material: a host's recoloured copy (its colour id) of the material whose
+                                      # Mecabricks name it stores in MB_NAME; names.py never merges into it
 VIEWPORT = 'rb_phys_viewport'      # on a material in Physical: its viewport (Solid) colour before (restored)
 
 BOUNCES_BEFORE = 'rb_phys_bounces_before'   # on the scene in Physical: its Cycles bounce limits before (restored)
@@ -235,12 +237,19 @@ PART_BUMP = 'rb_phys_part_bump'   # on a normal tree copied for the network: its
 
 SOLID_RW = 'rb_phys_solid_rw'
 
-# the panel's subsurface choice -> Cycles' method (run 108): plain Random Walk refracts its entry around the shading
-# normal with the material's roughness and drops every path that then points out of the geometric surface
-# (intern/cycles/kernel/integrator/subsurface.h); the custom normals of Mecabricks parts lean 20-25 degrees off
-# their small chamfers - dark rings at the knob foot, and the part 5-7 % darker than Burley. Skin enters half
-# diffusely, with roughness 1 (closure/bssrdf.h): no rings, the brightness of Burley, the detail of Random Walk.
-SUBSURFACE_METHODS = {'BURLEY': 'BURLEY', 'RANDOM_WALK': 'RANDOM_WALK_SKIN'}
+# the panel's subsurface choice, each step Cycles' method of that name (user 03.12.2026: „Genau. Burley | Random Walk |
+# Skin“): identifier, label, what it does, the number a file stores. Until then there were two steps and the second,
+# number 1 „Random Walk“, rendered as Skin: 1 stays Skin, so an older file keeps its picture (user: „2. Ja“).
+# Why Skin (run 108): plain Random Walk refracts its entry around the shading normal with the material's roughness and
+# drops every path that then points out of the geometric surface (intern/cycles/kernel/integrator/subsurface.h); the
+# custom normals of Mecabricks parts lean 20-25 degrees off their small chamfers - dark rings at the knob foot, and the
+# part 5-7 % darker than Burley. Skin enters half diffusely, with roughness 1 (closure/bssrdf.h). On a cut 3001
+# Renderbricker's update69_arnold_rw measured the opposite (ring +1.2 % plain, -28 % Skin) - open.
+SUBSURFACE_STEPS = (
+    ('BURLEY', "Burley", "Diffusion: clean on Mecabricks parts (open, intersecting shells)", 0),
+    ('RANDOM_WALK', "Random Walk", "Volume paths (Cycles' Random Walk): sharper detail than Burley", 2),
+    ('RANDOM_WALK_SKIN', "Skin", "Volume paths that enter more diffusely (Cycles' Random Walk Skin)", 1),
+)
 
 OWN_RECORD = 'mb_record'     # on a material: the record of its colour as JSON, for a colour the table does not have
 

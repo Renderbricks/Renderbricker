@@ -200,12 +200,32 @@ def read_lite(material):
 READERS = (read_dev, read_advanced, read_lite)
 
 
-def read(material):
-    """The Reading of the first reader that knows the material's tree, or None."""
+def overridden(material, ids):
+    """ids through the host's COLOUR_IDS functions (host.py), each getting the result of the one before. A function
+    that raises is reported and skipped, a result of another length is ignored: the material keeps the ids it had."""
+    from . import host                     # host imports this module
+    ids = list(ids)
+    for function in list(host.COLOUR_IDS):
+        try:
+            result = list(function(material, ids))
+        except Exception as exc:  # noqa: BLE001 a host's hook must not stop a switch
+            print(f"Physicalbricks: colour hook {getattr(function, '__name__', function)} failed on "
+                  f"{getattr(material, 'name', material)} - {type(exc).__name__}: {exc}")
+            continue
+        if len(result) == len(ids):
+            ids = result
+    return ids
+
+
+def read(material, overrides=True):
+    """The Reading of the first reader that knows the material's tree, or None. overrides: its colour_ids through the
+    host's COLOUR_IDS (overridden); False: the ids its tree and name give."""
     if material is None or material.node_tree is None:
         return None
     for reader in READERS:
         reading = reader(material)
         if reading is not None:
+            if overrides:
+                reading.colour_ids = overridden(material, reading.colour_ids)
             return reading
     return None

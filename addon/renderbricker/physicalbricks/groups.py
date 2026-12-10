@@ -225,9 +225,9 @@ def solid_random_walk_group():
     (50 Phosphorescent White - the hollow ghost shroud is lit from inside only with Random Walk). A copy of
     rb_phys_solid, made once per file. It follows the panel's subsurface switch (scene.set_subsurface_method): Burley
     with Burley (user 27.10.2026: Random Walk only with the import option Studs for Random Walk), else Cycles' plain
-    Random Walk, the method its colours were matched with (run 83, dE 0): Skin, which the panel's Random Walk uses
-    for the other solids (SUBSURFACE_METHODS), made the shroud darker and opaque - dE 5.3, black eyes (run 108) - and
-    kept the knob-foot rings as plain Random Walk does (run 115: only the import's stud cut removes them)."""
+    Random Walk, the method its colours were matched with (run 83, dE 0), with the panel's Skin too: Skin made the
+    shroud darker and opaque - dE 5.3, black eyes (run 108) - and kept the knob-foot rings as plain Random Walk does
+    (run 115: only the import's stud cut removes them)."""
     group = bpy.data.node_groups.get(SOLID_RW)
     base = bpy.data.node_groups.get(CLASS_GROUPS['solid'])
     if group is None or group.get('rb_phys_version', 0) < (base.get('rb_phys_version', 0) if base else 0):

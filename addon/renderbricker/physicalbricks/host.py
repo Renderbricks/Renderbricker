@@ -20,6 +20,13 @@ nothing of the add-on itself.
     node_height(node)     the drawn height of a node, for stacking the network's nodes
     eevee_glass()         None, or (thin: bool, caustics: bool, strength: float 0-1) - the add-on's Eevee glass
                           settings, which the library's Eevee shader follows (rb_phys_surface_settings)
+    COLOUR_IDS            functions(material, ids) -> list: the colour ids a material is built, named and looked up
+                          with, in place of those its tree and name give (readers.overridden); each gets the result of
+                          the one before. A host recolours parts with it (Renderbricker's Color Shelf, UPDATES #82)
+    BEFORE_SWITCH         functions(mode): switch.set_material_system_steps calls them before it merges duplicates
+    AFTER_SWITCH          functions(mode): ... and before it returns (built, skipped)
+                          The three lists are a host's own: it appends to the acting copy's lists and takes its
+                          functions out again; snapshot() and apply() leave them alone, so an election keeps them
 
     DEFAULTS              the library's own value of the six single hooks above
     snapshot()            what the add-on set: {hook: value} of every single hook that is not its default (identity),
@@ -45,6 +52,9 @@ def _parts_of(scene):
 settings_of = _settings_of
 parts_of = _parts_of
 AFTER_NETWORK = []
+COLOUR_IDS = []
+BEFORE_SWITCH = []
+AFTER_SWITCH = []
 SURFACE_BRANCH = None
 SETTINGS_VALUES = {}
 
