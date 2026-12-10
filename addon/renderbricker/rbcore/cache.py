@@ -1,6 +1,6 @@
 """The cache file next to the scene: write, link (library overrides), move, copy, embed, remove."""
 import bpy, json, os, queue, shutil, subprocess, tempfile, threading, time, types
-from . import config, copies, workscene
+from . import colors, config, copies, workscene
 
 
 # ---------------------------------------------------------------- cache file (run 62)
@@ -157,10 +157,20 @@ def _users_of(orig):
             and (o.data == orig or o.data.get("rb_original") == orig.name)]
 
 
+def cached(orig):
+    """The original holds cache copies (CACHE_KEEP)."""
+    return orig is not None and any(k.startswith(CACHE_KEEP) for k in orig.keys())
+
+
 def object_materials(ob, orig, on=True):
-    """Materials of the original on the object's slots (on) or back on the mesh (off)."""
+    """Materials of the original on the object's slots (on) or back on the mesh (off). A slot with a Color Shelf
+    copy (colors.slot_copies) keeps the copy on the object in both states (UPDATES #82)."""
+    keep = colors.slot_copies(ob, orig)
     for i, slot in enumerate(ob.material_slots):
-        if on:
+        if i in keep:
+            slot.link = 'OBJECT'
+            slot.material = keep[i]
+        elif on:
             mt = orig.materials[i] if i < len(orig.materials) else None
             slot.link = 'OBJECT'
             slot.material = mt

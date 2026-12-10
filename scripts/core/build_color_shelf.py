@@ -1,7 +1,7 @@
 """Build the Color Shelf's data (UPDATES #82): addon/renderbricker/color_shelf/colors.json and one preview per colour.
 
 Usage:
-  python build_color_shelf.py [--index <colour_index.json>] [--previews <folder of <LDraw code>.png>] [--format webp|jpg]
+  python build_color_shelf.py [--index <colour_index.json>] [--previews <folder of <code>.png>] [--format webp|jpg]
 The colours are those of the Editor's colour index (Renderbricks repository, _CLAUDE_/ldraw/colours/) whose Mecabricks
 id has a record in the vendored Physicalbricks library and whose status is official or legacy; each preview is the
 index's 128 x 128 PNG of a round 1 x 1 brick, saved as <record id>.webp (quality 90, alpha kept) or .jpg (on grey).
@@ -65,7 +65,8 @@ def main(argv=None):
         return 1
     from PIL import Image
     index = json.load(open(index_path, encoding="utf-8"))
-    records = json.load(open(os.path.join(PKG, "physicalbricks", "data", "materials.json"), encoding="utf-8"))["records"]
+    records_path = os.path.join(PKG, "physicalbricks", "data", "materials.json")
+    records = json.load(open(records_path, encoding="utf-8"))["records"]
     groups = [[g, list(ks)] for g, ks in index.get("groups") or json.load(
         open(os.path.join(repo, "materials", "colours.json"), encoding="utf-8"))["groups"]]
     shelf = colours(index["colours"], records, groups)
