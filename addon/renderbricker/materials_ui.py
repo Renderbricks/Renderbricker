@@ -691,6 +691,8 @@ def draw_materials(L, context):
     if available and s.material_system != 'PHYSICAL' and model_present():
         # the maintainer, 04.12.2026: „Ein Schalter für den Switch der Physicalbrickswerte auf Mecabricks und MMUA.“
         col.row().prop(context.scene.mecsub, "pb_colors_ui")      # starts MECSUB_OT_pb_colors (colors_from_panel)
+    from . import color_shelf           # the Color Shelf's switch (UPDATES #82); color_shelf imports this module
+    color_shelf.draw_row(col, context)
     if mmua.mode(context.scene):
         col.row().prop(context.scene.mecsub, "mmua_sss_depth")
         left = context.scene.get(mmua.SKIPPED_KEY, 0)

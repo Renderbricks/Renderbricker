@@ -24,11 +24,12 @@ if "props" in locals():
     # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
     for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",
                "widgets", "convert", "operators", "guide", "mmua", "mb_colors", "materials_ui", "panels", "edit",
-               "load_bar", "scale_ui", "legacy", "updates"):
+               "load_bar", "scale_ui", "legacy", "updates", "color_overrides", "color_shelf"):
         if _n in globals():
             importlib.reload(globals()[_n])
 from . import (collection_list, common, hyphens, import_watch, importer, props, render, camera_ui, logfile, widgets, convert,
                operators, guide, mmua, mb_colors, materials_ui, panels, edit, load_bar, scale_ui, legacy, updates)  # noqa: F401 mb_colors: only for the reload list above
+from . import color_overrides, color_shelf       # the Color Shelf (UPDATES #82)
 from . import physicalbricks        # the vendored library (UPDATES #59): not in the reload list, not in OWNER
 
 # the package reads and writes like one module: renderbricker.NAME finds NAME in the module that holds it,
@@ -82,7 +83,7 @@ classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Setti
            materials_ui.MECSUB_OT_material_system, materials_ui.MECSUB_OT_materials_reconcile,
            materials_ui.MECSUB_OT_mmua_reconcile, materials_ui.MECSUB_OT_pb_colors,
            scale_ui.MECSUB_OT_real_dimensions,
-           *updates.CLASSES, panels.MECSUB_OT_support, panels.MECSUB_PT_panel, materials_ui.MECSUB_PT_print,
+           *updates.CLASSES, panels.MECSUB_OT_support, panels.MECSUB_PT_panel, *color_shelf.CLASSES, materials_ui.MECSUB_PT_print,
            materials_ui.MECSUB_PT_parts_jitter, operators.MECSUB_OT_move_cache, operators.MECSUB_OT_copy_cache, operators.MECSUB_OT_cache_after_save,
            operators.MECSUB_OT_cache_switch, operators.MECSUB_OT_render_scene, render.MECSUB_OT_render, panels.MECSUB_PT_about,
            guide.MECSUB_OT_guide_start, guide.MECSUB_OT_guide_nav, guide.MECSUB_OT_guide_exit, props.MECSUB_OT_level_confirm,
@@ -202,6 +203,7 @@ def register():
     for c in classes:
         bpy.utils.register_class(c)
     bpy.types.Scene.mecsub = PointerProperty(type=props.MECSUB_Settings)
+    color_shelf.register_properties()        # window manager: the switch, target, tab, search, Recent
     for lst, fn in HANDLERS:
         if fn not in lst:
             lst.append(fn)
@@ -222,6 +224,7 @@ def register():
     edit.register_keymap()                   # Tab on a converted part edits its import (UPDATES #18)
     # last: the library's load_post handler after import_watch.on_load; one acting copy among all loaded ones
     physicalbricks.registry.register('Renderbricker')
+    color_overrides.hook()                   # the Color Shelf's colour hooks in the acting copy (UPDATES #82)
     _WHOLE[0] = True
 
 
@@ -232,6 +235,7 @@ def unregister():
         _NOTICE_ONLY[0] = False
         return
     materials_ui.end_run()                   # a switch in progress: its guards go, its generator closes
+    color_overrides.unhook()                 # out of every copy's lists, before the copies elect again
     physicalbricks.registry.unregister()     # first: the other copies elect again
     import bpy.utils.previews                # (binds bpy locally for the whole function - nothing above uses bpy)
     if bpy.app.timers.is_registered(_wrap_loaders):
@@ -258,5 +262,6 @@ def unregister():
     mmua.forget()
     scale_ui.forget()
     del bpy.types.Scene.mecsub
+    color_shelf.unregister_properties()      # and its previews
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
