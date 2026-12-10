@@ -51,12 +51,35 @@ def _hooks():
 
 
 def hook():
-    """Our three functions in the acting copy's lists, each once; a copy without the lists: nothing."""
-    host = getattr(acting(), "host", None)
-    for name, function in _hooks():
-        lst = getattr(host, name, None)
-        if isinstance(lst, list) and function not in lst:
-            lst.append(function)
+    """Our three functions in the lists of every loaded copy that has them, each once - so a later change of the
+    acting copy (Renderbricks Dev of a higher revision enabled after us) keeps them; a copy without the lists:
+    nothing. _keep_hooked repeats it for a copy that registers after us. Returns None (also as the timer's body)."""
+    for package in _packages():
+        host = getattr(package, "host", None)
+        for name, function in _hooks():
+            lst = getattr(host, name, None)
+            if isinstance(lst, list) and function not in lst:
+                lst.append(function)
+
+
+HOOK_SECONDS = 2.0
+
+
+def _keep_hooked():
+    """Timer: hook() again every HOOK_SECONDS (a few list look-ups), for a copy enabled after Renderbricker."""
+    try:
+        hook()
+    except Exception as error:  # noqa: BLE001 a timer that raises is dropped by Blender - keep it alive
+        print("Renderbricker: Color Shelf hooks:", error)
+    return HOOK_SECONDS
+
+
+def keep_hooked(on=True):
+    """The timer on (register, persistent across file loads) or off (unregister)."""
+    if bpy.app.timers.is_registered(_keep_hooked):
+        bpy.app.timers.unregister(_keep_hooked)
+    if on:
+        bpy.app.timers.register(_keep_hooked, first_interval=HOOK_SECONDS, persistent=True)
 
 
 def _packages():
@@ -70,7 +93,8 @@ def _packages():
 
 def unhook():
     """Our functions out of every loaded copy's lists - also those of an earlier load of this module (Reload
-    Scripts): matched by module and name."""
+    Scripts): matched by module and name. The timer goes too."""
+    keep_hooked(False)
     for package in _packages():
         host = getattr(package, "host", None)
         for name, function in _hooks():

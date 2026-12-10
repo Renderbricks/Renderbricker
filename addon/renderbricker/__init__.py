@@ -224,7 +224,8 @@ def register():
     edit.register_keymap()                   # Tab on a converted part edits its import (UPDATES #18)
     # last: the library's load_post handler after import_watch.on_load; one acting copy among all loaded ones
     physicalbricks.registry.register('Renderbricker')
-    color_overrides.hook()                   # the Color Shelf's colour hooks in the acting copy (UPDATES #82)
+    color_overrides.hook()                   # the Color Shelf's colour hooks in every copy (UPDATES #82)
+    color_overrides.keep_hooked()            # ... and for a copy enabled later
     _WHOLE[0] = True
 
 
