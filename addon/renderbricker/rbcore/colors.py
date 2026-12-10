@@ -98,8 +98,9 @@ def slot_copies(ob, orig):
 
 def apply_slots(ob, orig, on, keep=True):
     """A slot of slot_copies gets link 'OBJECT' and its copy. Any other slot that carries a copy (every one with
-    keep=False): on (the cache's object materials) -> the original's material on the object; off -> link 'DATA'.
-    Other slots stay as they are. Returns the number of slots that carry a copy afterwards."""
+    keep=False) goes back to link 'DATA': the mesh's material - the cache keeps the materials on its copies' meshes
+    too (cache.py, _link_steps / override_materials), so `on` changes nothing (kept for the callers). Other slots
+    stay as they are. Returns the number of slots that carry a copy afterwards."""
     wanted = slot_copies(ob, orig) if keep else {}
     n = 0
     for i, slot in enumerate(ob.material_slots):
@@ -110,9 +111,6 @@ def apply_slots(ob, orig, on, keep=True):
                 slot.material = wanted[i]
             n += 1
         elif slot.link == 'OBJECT' and is_copy(slot.material):
-            if on and orig is not None:
-                slot.material = orig.materials[i] if i < len(orig.materials) else None
-            else:
-                slot.material = None
-                slot.link = 'DATA'
+            slot.material = None
+            slot.link = 'DATA'
     return n

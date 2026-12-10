@@ -279,6 +279,7 @@ def recolour(objects, colour):
         if ob is None or ob.library is not None:
             continue
         _orig, sources = _sources(ob)
+        sources = sources[:1]                  # the part's main colour: its first slot (design, as All of This Color)
         if not sources:
             why = f"{ob.name} is not a Mecabricks part – nothing changed"
             continue
@@ -427,7 +428,11 @@ def before_switch(mode):
         if ob.library is None and any(s.link == 'OBJECT' and colors.is_copy(s.material) for s in ob.material_slots):
             orig = colors.original_mesh(ob)
             colors.apply_slots(ob, orig, cache.cached(orig), keep=False)
+    sources = {colors.mb_name(m): m for m in bpy.data.materials if not colors.is_copy(m) and m.get(colors.MB_NAME)}
     for m in [m for m in bpy.data.materials if colors.is_copy(m)]:
+        source = sources.get(colors.mb_name(m))
+        if source is not None and m.users:
+            m.user_remap(source)       # a copy the user put on another slot by hand: that slot shows the source
         bpy.data.materials.remove(m)
     colors.find_copy("", 0)
     _bump()
