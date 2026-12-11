@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "groups": [
   [
    "Opaque Plastics",
@@ -27,6 +27,11 @@
    ]
   ]
  ],
+ "catalogs": {
+  "Opaque Plastics": "2cddc8b2-3306-52e4-88c1-0a20db39c1a2",
+  "Transparent Plastics": "b6079eed-e6a0-52ac-9e79-a704f1f3b885",
+  "Metallic Surfaces": "c16bd59e-2062-5718-97b5-20b3cd96b834"
+ },
  "colors": [
   {
    "id": 1,
@@ -34,7 +39,8 @@
    "lego": "1",
    "class": "solid",
    "status": "official",
-   "ldraw": 15
+   "ldraw": 15,
+   "asset": "1 White"
   },
   {
    "id": 2,
@@ -42,7 +48,8 @@
    "lego": "2",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 7
+   "ldraw": 7,
+   "asset": "2 Grey"
   },
   {
    "id": 3,
@@ -50,7 +57,8 @@
    "lego": "3",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 18
+   "ldraw": 18,
+   "asset": "3 Light Yellow"
   },
   {
    "id": 5,
@@ -58,7 +66,8 @@
    "lego": "5",
    "class": "solid",
    "status": "official",
-   "ldraw": 19
+   "ldraw": 19,
+   "asset": "5 Brick Yellow"
   },
   {
    "id": 6,
@@ -66,7 +75,8 @@
    "lego": "6",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 17
+   "ldraw": 17,
+   "asset": "6 Light Green"
   },
   {
    "id": 9,
@@ -74,7 +84,8 @@
    "lego": "9",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 13
+   "ldraw": 13,
+   "asset": "9 Light Reddish Violet"
   },
   {
    "id": 11,
@@ -82,7 +93,8 @@
    "lego": "11",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 313
+   "ldraw": 313,
+   "asset": "11 Pastel Blue"
   },
   {
    "id": 12,
@@ -90,7 +102,8 @@
    "lego": "12",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 366
+   "ldraw": 366,
+   "asset": "12 Light Orange Brown"
   },
   {
    "id": 13,
@@ -98,7 +111,8 @@
    "lego": "13",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 508
+   "ldraw": 508,
+   "asset": "13 Fabuland Red"
   },
   {
    "id": 14,
@@ -106,7 +120,8 @@
    "lego": "14",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 510
+   "ldraw": 510,
+   "asset": "14 Fabuland Lime"
   },
   {
    "id": 15,
@@ -114,7 +129,8 @@
    "lego": "15",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 10015
+   "ldraw": 10015,
+   "asset": "15 Lemon"
   },
   {
    "id": 16,
@@ -122,7 +138,8 @@
    "lego": "16",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 351
+   "ldraw": 351,
+   "asset": "16 Medium Dark Pink"
   },
   {
    "id": 17,
@@ -130,7 +147,8 @@
    "lego": "17",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 10017
+   "ldraw": 10017,
+   "asset": "17 Rose Pink"
   },
   {
    "id": 18,
@@ -138,7 +156,8 @@
    "lego": "18",
    "class": "solid",
    "status": "official",
-   "ldraw": 92
+   "ldraw": 92,
+   "asset": "18 Nougat"
   },
   {
    "id": 19,
@@ -146,7 +165,8 @@
    "lego": "4",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 450
+   "ldraw": 450,
+   "asset": "4 Light Brown"
   },
   {
    "id": 21,
@@ -154,7 +174,8 @@
    "lego": "21",
    "class": "solid",
    "status": "official",
-   "ldraw": 4
+   "ldraw": 4,
+   "asset": "21 Bright Red"
   },
   {
    "id": 22,
@@ -162,7 +183,8 @@
    "lego": "22",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 10022
+   "ldraw": 10022,
+   "asset": "22 Medium Reddish Violet"
   },
   {
    "id": 23,
@@ -170,7 +192,8 @@
    "lego": "23",
    "class": "solid",
    "status": "official",
-   "ldraw": 1
+   "ldraw": 1,
+   "asset": "23 Bright Blue"
   },
   {
    "id": 24,
@@ -178,7 +201,8 @@
    "lego": "24",
    "class": "solid",
    "status": "official",
-   "ldraw": 14
+   "ldraw": 14,
+   "asset": "24 Bright Yellow"
   },
   {
    "id": 25,
@@ -186,7 +210,8 @@
    "lego": "25",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 6
+   "ldraw": 6,
+   "asset": "25 Earth Orange"
   },
   {
    "id": 26,
@@ -194,7 +219,8 @@
    "lego": "26",
    "class": "solid",
    "status": "official",
-   "ldraw": 0
+   "ldraw": 0,
+   "asset": "26 Black"
   },
   {
    "id": 27,
@@ -202,7 +228,8 @@
    "lego": "27",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 8
+   "ldraw": 8,
+   "asset": "27 Dark Grey"
   },
   {
    "id": 28,
@@ -210,7 +237,8 @@
    "lego": "28",
    "class": "solid",
    "status": "official",
-   "ldraw": 2
+   "ldraw": 2,
+   "asset": "28 Dark Green"
   },
   {
    "id": 29,
@@ -218,7 +246,8 @@
    "lego": "29",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 74
+   "ldraw": 74,
+   "asset": "29 Medium Green"
   },
   {
    "id": 36,
@@ -226,7 +255,8 @@
    "lego": "36",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 68
+   "ldraw": 68,
+   "asset": "36 Very Light Orange"
   },
   {
    "id": 37,
@@ -234,7 +264,8 @@
    "lego": "37",
    "class": "solid",
    "status": "official",
-   "ldraw": 10
+   "ldraw": 10,
+   "asset": "37 Bright Green"
   },
   {
    "id": 38,
@@ -242,7 +273,8 @@
    "lego": "38",
    "class": "solid",
    "status": "official",
-   "ldraw": 484
+   "ldraw": 484,
+   "asset": "38 Dark Orange"
   },
   {
    "id": 39,
@@ -250,7 +282,8 @@
    "lego": "39",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 20
+   "ldraw": 20,
+   "asset": "39 Light Bluish Violet"
   },
   {
    "id": 45,
@@ -258,7 +291,8 @@
    "lego": "45",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 9
+   "ldraw": 9,
+   "asset": "45 Light Blue"
   },
   {
    "id": 50,
@@ -266,7 +300,8 @@
    "lego": "50",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 21
+   "ldraw": 21,
+   "asset": "50 Phosphorescent White"
   },
   {
    "id": 100,
@@ -274,7 +309,8 @@
    "lego": "100",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 100
+   "ldraw": 100,
+   "asset": "100 Light Red"
   },
   {
    "id": 101,
@@ -282,7 +318,8 @@
    "lego": "101",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 12
+   "ldraw": 12,
+   "asset": "101 Medium Red"
   },
   {
    "id": 102,
@@ -290,7 +327,8 @@
    "lego": "102",
    "class": "solid",
    "status": "official",
-   "ldraw": 73
+   "ldraw": 73,
+   "asset": "102 Medium Blue"
   },
   {
    "id": 103,
@@ -298,7 +336,8 @@
    "lego": "103",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 503
+   "ldraw": 503,
+   "asset": "103 Light Grey"
   },
   {
    "id": 104,
@@ -306,7 +345,8 @@
    "lego": "104",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 22
+   "ldraw": 22,
+   "asset": "104 Bright Violet"
   },
   {
    "id": 105,
@@ -314,7 +354,8 @@
    "lego": "105",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 462
+   "ldraw": 462,
+   "asset": "105 Bright Yellowish Orange"
   },
   {
    "id": 106,
@@ -322,7 +363,8 @@
    "lego": "106",
    "class": "solid",
    "status": "official",
-   "ldraw": 25
+   "ldraw": 25,
+   "asset": "106 Bright Orange"
   },
   {
    "id": 107,
@@ -330,7 +372,8 @@
    "lego": "107",
    "class": "solid",
    "status": "official",
-   "ldraw": 3
+   "ldraw": 3,
+   "asset": "107 Bright Bluish Green"
   },
   {
    "id": 110,
@@ -338,7 +381,8 @@
    "lego": "110",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 110
+   "ldraw": 110,
+   "asset": "110 Bright Bluish Violet"
   },
   {
    "id": 112,
@@ -346,7 +390,8 @@
    "lego": "112",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 112
+   "ldraw": 112,
+   "asset": "112 Medium Bluish Violet"
   },
   {
    "id": 115,
@@ -354,7 +399,8 @@
    "lego": "115",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 115
+   "ldraw": 115,
+   "asset": "115 Medium Yellowish Green"
   },
   {
    "id": 116,
@@ -362,7 +408,8 @@
    "lego": "116",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 11
+   "ldraw": 11,
+   "asset": "116 Medium Bluish Green"
   },
   {
    "id": 118,
@@ -370,7 +417,8 @@
    "lego": "118",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 118
+   "ldraw": 118,
+   "asset": "118 Light Bluish Green"
   },
   {
    "id": 119,
@@ -378,7 +426,8 @@
    "lego": "119",
    "class": "solid",
    "status": "official",
-   "ldraw": 27
+   "ldraw": 27,
+   "asset": "119 Bright Yellowish Green"
   },
   {
    "id": 120,
@@ -386,7 +435,8 @@
    "lego": "120",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 120
+   "ldraw": 120,
+   "asset": "120 Light Yellowish Green"
   },
   {
    "id": 121,
@@ -394,7 +444,8 @@
    "lego": "121",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 121
+   "ldraw": 121,
+   "asset": "121 Light Orange"
   },
   {
    "id": 123,
@@ -402,7 +453,8 @@
    "lego": "123",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 123
+   "ldraw": 123,
+   "asset": "123 Bright Reddish Orange"
   },
   {
    "id": 124,
@@ -410,7 +462,8 @@
    "lego": "124",
    "class": "solid",
    "status": "official",
-   "ldraw": 26
+   "ldraw": 26,
+   "asset": "124 Bright Reddish Violet"
   },
   {
    "id": 125,
@@ -418,7 +471,8 @@
    "lego": "125",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 125
+   "ldraw": 125,
+   "asset": "125 Light Orange"
   },
   {
    "id": 128,
@@ -426,7 +480,8 @@
    "lego": "128",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 128
+   "ldraw": 128,
+   "asset": "128 Dark Nougat"
   },
   {
    "id": 135,
@@ -434,7 +489,8 @@
    "lego": "135",
    "class": "solid",
    "status": "official",
-   "ldraw": 379
+   "ldraw": 379,
+   "asset": "135 Sand Blue"
   },
   {
    "id": 136,
@@ -442,7 +498,8 @@
    "lego": "136",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 373
+   "ldraw": 373,
+   "asset": "136 Sand Violet"
   },
   {
    "id": 138,
@@ -450,7 +507,8 @@
    "lego": "138",
    "class": "solid",
    "status": "official",
-   "ldraw": 28
+   "ldraw": 28,
+   "asset": "138 Sand Yellow"
   },
   {
    "id": 140,
@@ -458,7 +516,8 @@
    "lego": "140",
    "class": "solid",
    "status": "official",
-   "ldraw": 272
+   "ldraw": 272,
+   "asset": "140 Earth Blue"
   },
   {
    "id": 141,
@@ -466,7 +525,8 @@
    "lego": "141",
    "class": "solid",
    "status": "official",
-   "ldraw": 288
+   "ldraw": 288,
+   "asset": "141 Earth Green"
   },
   {
    "id": 151,
@@ -474,7 +534,8 @@
    "lego": "151",
    "class": "solid",
    "status": "official",
-   "ldraw": 378
+   "ldraw": 378,
+   "asset": "151 Sand Green"
   },
   {
    "id": 153,
@@ -482,7 +543,8 @@
    "lego": "153",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 335
+   "ldraw": 335,
+   "asset": "153 Sand Red"
   },
   {
    "id": 154,
@@ -490,7 +552,8 @@
    "lego": "154",
    "class": "solid",
    "status": "official",
-   "ldraw": 320
+   "ldraw": 320,
+   "asset": "154 New Dark Red"
   },
   {
    "id": 180,
@@ -498,7 +561,8 @@
    "lego": "180",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 180
+   "ldraw": 180,
+   "asset": "180 Curry"
   },
   {
    "id": 191,
@@ -506,7 +570,8 @@
    "lego": "191",
    "class": "solid",
    "status": "official",
-   "ldraw": 191
+   "ldraw": 191,
+   "asset": "191 Flame Yellowish Orange"
   },
   {
    "id": 192,
@@ -514,7 +579,8 @@
    "lego": "192",
    "class": "solid",
    "status": "official",
-   "ldraw": 70
+   "ldraw": 70,
+   "asset": "192 Reddish Brown"
   },
   {
    "id": 194,
@@ -522,7 +588,8 @@
    "lego": "194",
    "class": "solid",
    "status": "official",
-   "ldraw": 71
+   "ldraw": 71,
+   "asset": "194 Medium Stone Grey"
   },
   {
    "id": 195,
@@ -530,7 +597,8 @@
    "lego": "195",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 89
+   "ldraw": 89,
+   "asset": "195 Medium Royal Blue"
   },
   {
    "id": 196,
@@ -538,7 +606,8 @@
    "lego": "196",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 23
+   "ldraw": 23,
+   "asset": "196 Dark Royal Blue"
   },
   {
    "id": 198,
@@ -546,7 +615,8 @@
    "lego": "198",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 69
+   "ldraw": 69,
+   "asset": "198 Bright Reddish Lilac"
   },
   {
    "id": 199,
@@ -554,7 +624,8 @@
    "lego": "199",
    "class": "solid",
    "status": "official",
-   "ldraw": 72
+   "ldraw": 72,
+   "asset": "199 Dark Stone Grey"
   },
   {
    "id": 208,
@@ -562,7 +633,8 @@
    "lego": "208",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 151
+   "ldraw": 151,
+   "asset": "208 Light Stone Grey"
   },
   {
    "id": 212,
@@ -570,7 +642,8 @@
    "lego": "212",
    "class": "solid",
    "status": "official",
-   "ldraw": 212
+   "ldraw": 212,
+   "asset": "212 Light Royal Blue"
   },
   {
    "id": 213,
@@ -578,7 +651,8 @@
    "lego": "213",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 213
+   "ldraw": 213,
+   "asset": "213 Medium Royal Blue"
   },
   {
    "id": 216,
@@ -586,7 +660,8 @@
    "lego": "216",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 216
+   "ldraw": 216,
+   "asset": "216 Rust"
   },
   {
    "id": 217,
@@ -594,7 +669,8 @@
    "lego": "217",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 86
+   "ldraw": 86,
+   "asset": "217 Brown"
   },
   {
    "id": 218,
@@ -602,7 +678,8 @@
    "lego": "218",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 218
+   "ldraw": 218,
+   "asset": "218 Reddish Lilac"
   },
   {
    "id": 219,
@@ -610,7 +687,8 @@
    "lego": "219",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 219
+   "ldraw": 219,
+   "asset": "219 Lilac"
   },
   {
    "id": 220,
@@ -618,7 +696,8 @@
    "lego": "220",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 220
+   "ldraw": 220,
+   "asset": "220 Light Lilac"
   },
   {
    "id": 221,
@@ -626,7 +705,8 @@
    "lego": "221",
    "class": "solid",
    "status": "official",
-   "ldraw": 5
+   "ldraw": 5,
+   "asset": "221 Bright Purple"
   },
   {
    "id": 222,
@@ -634,7 +714,8 @@
    "lego": "222",
    "class": "solid",
    "status": "official",
-   "ldraw": 29
+   "ldraw": 29,
+   "asset": "222 Light Purple"
   },
   {
    "id": 225,
@@ -642,7 +723,8 @@
    "lego": "225",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 225
+   "ldraw": 225,
+   "asset": "225 Warm Yellowish Orange"
   },
   {
    "id": 226,
@@ -650,7 +732,8 @@
    "lego": "226",
    "class": "solid",
    "status": "official",
-   "ldraw": 226
+   "ldraw": 226,
+   "asset": "226 Cool Yellow"
   },
   {
    "id": 232,
@@ -658,7 +741,8 @@
    "lego": "232",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 232
+   "ldraw": 232,
+   "asset": "232 Dove Blue"
   },
   {
    "id": 268,
@@ -666,7 +750,8 @@
    "lego": "268",
    "class": "solid",
    "status": "official",
-   "ldraw": 85
+   "ldraw": 85,
+   "asset": "268 Medium Lilac"
   },
   {
    "id": 283,
@@ -674,7 +759,8 @@
    "lego": "283",
    "class": "solid",
    "status": "official",
-   "ldraw": 78
+   "ldraw": 78,
+   "asset": "283 Light Nougat"
   },
   {
    "id": 295,
@@ -682,7 +768,8 @@
    "lego": "295",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 295
+   "ldraw": 295,
+   "asset": "295 Flamingo Pink"
   },
   {
    "id": 308,
@@ -690,7 +777,8 @@
    "lego": "308",
    "class": "solid",
    "status": "official",
-   "ldraw": 308
+   "ldraw": 308,
+   "asset": "308 Dark Brown"
   },
   {
    "id": 312,
@@ -698,7 +786,8 @@
    "lego": "312",
    "class": "solid",
    "status": "official",
-   "ldraw": 84
+   "ldraw": 84,
+   "asset": "312 Medium Nougat"
   },
   {
    "id": 321,
@@ -706,7 +795,8 @@
    "lego": "321",
    "class": "solid",
    "status": "official",
-   "ldraw": 321
+   "ldraw": 321,
+   "asset": "321 Dark Azur"
   },
   {
    "id": 322,
@@ -714,7 +804,8 @@
    "lego": "322",
    "class": "solid",
    "status": "official",
-   "ldraw": 322
+   "ldraw": 322,
+   "asset": "322 Medium Azur"
   },
   {
    "id": 323,
@@ -722,7 +813,8 @@
    "lego": "323",
    "class": "solid",
    "status": "official",
-   "ldraw": 323
+   "ldraw": 323,
+   "asset": "323 Aqua"
   },
   {
    "id": 324,
@@ -730,7 +822,8 @@
    "lego": "324",
    "class": "solid",
    "status": "official",
-   "ldraw": 30
+   "ldraw": 30,
+   "asset": "324 Medium Lavender"
   },
   {
    "id": 325,
@@ -738,7 +831,8 @@
    "lego": "325",
    "class": "solid",
    "status": "official",
-   "ldraw": 31
+   "ldraw": 31,
+   "asset": "325 Lavender"
   },
   {
    "id": 326,
@@ -746,7 +840,8 @@
    "lego": "326",
    "class": "solid",
    "status": "official",
-   "ldraw": 326
+   "ldraw": 326,
+   "asset": "326 Spring Yellowish Green"
   },
   {
    "id": 329,
@@ -754,7 +849,8 @@
    "lego": "329",
    "class": "solid",
    "status": "official",
-   "ldraw": 329
+   "ldraw": 329,
+   "asset": "329 White Glow"
   },
   {
    "id": 330,
@@ -762,7 +858,8 @@
    "lego": "330",
    "class": "solid",
    "status": "official",
-   "ldraw": 330
+   "ldraw": 330,
+   "asset": "330 Olive Green"
   },
   {
    "id": 332,
@@ -770,7 +867,8 @@
    "lego": "332",
    "class": "solid",
    "status": "official",
-   "ldraw": 332
+   "ldraw": 332,
+   "asset": "332 Fluorescent Red Ink"
   },
   {
    "id": 333,
@@ -778,7 +876,8 @@
    "lego": "333",
    "class": "solid",
    "status": "official",
-   "ldraw": 333
+   "ldraw": 333,
+   "asset": "333 Fluorescent Green Ink"
   },
   {
    "id": 342,
@@ -786,7 +885,8 @@
    "lego": "342",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 342
+   "ldraw": 342,
+   "asset": "342 Conductive Black"
   },
   {
    "id": 353,
@@ -794,7 +894,8 @@
    "lego": "353",
    "class": "solid",
    "status": "official",
-   "ldraw": 353
+   "ldraw": 353,
+   "asset": "353 Vibrant Coral"
   },
   {
    "id": 368,
@@ -802,7 +903,8 @@
    "lego": "368",
    "class": "solid",
    "status": "official",
-   "ldraw": 368
+   "ldraw": 368,
+   "asset": "368 Vibrant Yellow"
   },
   {
    "id": 370,
@@ -810,7 +912,8 @@
    "lego": "370",
    "class": "solid",
    "status": "official",
-   "ldraw": 370
+   "ldraw": 370,
+   "asset": "370 Medium Brown"
   },
   {
    "id": 371,
@@ -818,7 +921,8 @@
    "lego": "371",
    "class": "solid",
    "status": "official",
-   "ldraw": 371
+   "ldraw": 371,
+   "asset": "371 Warm Tan"
   },
   {
    "id": 402,
@@ -826,7 +930,8 @@
    "lego": "402",
    "class": "solid",
    "status": "official",
-   "ldraw": 402
+   "ldraw": 402,
+   "asset": "402 Reddish Orange"
   },
   {
    "id": 422,
@@ -834,7 +939,8 @@
    "lego": "422",
    "class": "solid",
    "status": "official",
-   "ldraw": 422
+   "ldraw": 422,
+   "asset": "422 Sienna Brown"
   },
   {
    "id": 423,
@@ -842,7 +948,8 @@
    "lego": "423",
    "class": "solid",
    "status": "official",
-   "ldraw": 423
+   "ldraw": 423,
+   "asset": "423 Umber Brown"
   },
   {
    "id": 424,
@@ -850,7 +957,8 @@
    "lego": "424",
    "class": "solid",
    "status": "official",
-   "ldraw": 424
+   "ldraw": 424,
+   "asset": "424 Ochre Yellow"
   },
   {
    "id": 430,
@@ -858,7 +966,8 @@
    "lego": "430",
    "class": "solid",
    "status": "official",
-   "ldraw": 430
+   "ldraw": 430,
+   "asset": "430 Warm Pink"
   },
   {
    "id": 431,
@@ -866,7 +975,8 @@
    "lego": "431",
    "class": "solid",
    "status": "official",
-   "ldraw": 431
+   "ldraw": 431,
+   "asset": "431 Blue Violet"
   },
   {
    "id": 10019,
@@ -874,7 +984,8 @@
    "lego": "19",
    "class": "solid",
    "status": "legacy",
-   "ldraw": 509
+   "ldraw": 509,
+   "asset": "19 Fabuland Orange"
   },
   {
    "id": 1001,
@@ -882,7 +993,8 @@
    "lego": "1",
    "class": "rubber",
    "status": "official",
-   "ldraw": 511
+   "ldraw": 511,
+   "asset": "1 Rubber White"
   },
   {
    "id": 1002,
@@ -890,7 +1002,8 @@
    "lego": "2",
    "class": "rubber",
    "status": "legacy",
-   "ldraw": 375
+   "ldraw": 375,
+   "asset": "2 Rubber Grey"
   },
   {
    "id": 1021,
@@ -898,7 +1011,8 @@
    "lego": "21",
    "class": "rubber",
    "status": "official",
-   "ldraw": 324
+   "ldraw": 324,
+   "asset": "21 Rubber Bright Red"
   },
   {
    "id": 1023,
@@ -906,7 +1020,8 @@
    "lego": "23",
    "class": "rubber",
    "status": "official",
-   "ldraw": 273
+   "ldraw": 273,
+   "asset": "23 Rubber Bright Blue"
   },
   {
    "id": 1024,
@@ -914,7 +1029,8 @@
    "lego": "24",
    "class": "rubber",
    "status": "official",
-   "ldraw": 65
+   "ldraw": 65,
+   "asset": "24 Rubber Bright Yellow"
   },
   {
    "id": 1026,
@@ -922,7 +1038,8 @@
    "lego": "26",
    "class": "rubber",
    "status": "official",
-   "ldraw": 256
+   "ldraw": 256,
+   "asset": "26 Rubber Black"
   },
   {
    "id": 1028,
@@ -930,7 +1047,8 @@
    "lego": "28",
    "class": "rubber",
    "status": "legacy",
-   "ldraw": 10002
+   "ldraw": 10002,
+   "asset": "28 Rubber Dark Green"
   },
   {
    "id": 1106,
@@ -938,7 +1056,8 @@
    "lego": "106",
    "class": "rubber",
    "status": "official",
-   "ldraw": 350
+   "ldraw": 350,
+   "asset": "106 Rubber Bright Orange"
   },
   {
    "id": 1194,
@@ -946,7 +1065,8 @@
    "lego": "194",
    "class": "rubber",
    "status": "official",
-   "ldraw": 496
+   "ldraw": 496,
+   "asset": "194 Rubber Medium Stone Grey"
   },
   {
    "id": 1199,
@@ -954,7 +1074,8 @@
    "lego": "199",
    "class": "rubber",
    "status": "official",
-   "ldraw": 10072
+   "ldraw": 10072,
+   "asset": "199 Rubber Dark Stone Grey"
   },
   {
    "id": 1321,
@@ -962,7 +1083,8 @@
    "lego": "321",
    "class": "rubber",
    "status": "official",
-   "ldraw": 10321
+   "ldraw": 10321,
+   "asset": "321 Rubber Dark Azur"
   },
   {
    "id": 1322,
@@ -970,7 +1092,8 @@
    "lego": "322",
    "class": "rubber",
    "status": "official",
-   "ldraw": 10322
+   "ldraw": 10322,
+   "asset": "322 Rubber Medium Azur"
   },
   {
    "id": 304,
@@ -978,7 +1101,8 @@
    "lego": "304",
    "class": "speckle",
    "status": "legacy",
-   "ldraw": 132
+   "ldraw": 132,
+   "asset": "304 Cool Silver Diffuse"
   },
   {
    "id": 306,
@@ -986,7 +1110,8 @@
    "lego": "306",
    "class": "speckle",
    "status": "legacy",
-   "ldraw": 75
+   "ldraw": 75,
+   "asset": "306 Copper Diffuse"
   },
   {
    "id": 920,
@@ -994,7 +1119,8 @@
    "lego": "305",
    "class": "speckle",
    "status": "legacy",
-   "ldraw": 133
+   "ldraw": 133,
+   "asset": "305 Speckle Black Gold"
   },
   {
    "id": 2006,
@@ -1002,7 +1128,8 @@
    "lego": "304",
    "class": "speckle",
    "status": "legacy",
-   "ldraw": 76
+   "ldraw": 76,
+   "asset": "304 Speckle Dark Stone Grey Silver"
   },
   {
    "id": 40,
@@ -1010,7 +1137,8 @@
    "lego": "40",
    "class": "transparent",
    "status": "official",
-   "ldraw": 47
+   "ldraw": 47,
+   "asset": "40 Transparent"
   },
   {
    "id": 41,
@@ -1018,7 +1146,8 @@
    "lego": "41",
    "class": "transparent",
    "status": "official",
-   "ldraw": 36
+   "ldraw": 36,
+   "asset": "41 Transparent Red"
   },
   {
    "id": 42,
@@ -1026,7 +1155,8 @@
    "lego": "42",
    "class": "transparent",
    "status": "official",
-   "ldraw": 43
+   "ldraw": 43,
+   "asset": "42 Transparent Light Blue"
   },
   {
    "id": 43,
@@ -1034,7 +1164,8 @@
    "lego": "43",
    "class": "transparent",
    "status": "official",
-   "ldraw": 33
+   "ldraw": 33,
+   "asset": "43 Transparent Blue"
   },
   {
    "id": 44,
@@ -1042,7 +1173,8 @@
    "lego": "44",
    "class": "transparent",
    "status": "official",
-   "ldraw": 46
+   "ldraw": 46,
+   "asset": "44 Transparent Yellow"
   },
   {
    "id": 47,
@@ -1050,7 +1182,8 @@
    "lego": "47",
    "class": "transparent",
    "status": "official",
-   "ldraw": 38
+   "ldraw": 38,
+   "asset": "47 Transparent Fluorescent Reddish Orange"
   },
   {
    "id": 48,
@@ -1058,7 +1191,8 @@
    "lego": "48",
    "class": "transparent",
    "status": "official",
-   "ldraw": 34
+   "ldraw": 34,
+   "asset": "48 Transparent Green"
   },
   {
    "id": 49,
@@ -1066,7 +1200,8 @@
    "lego": "49",
    "class": "transparent",
    "status": "official",
-   "ldraw": 42
+   "ldraw": 42,
+   "asset": "49 Transparent Fluorescent Green"
   },
   {
    "id": 111,
@@ -1074,7 +1209,8 @@
    "lego": "111",
    "class": "transparent",
    "status": "official",
-   "ldraw": 40
+   "ldraw": 40,
+   "asset": "111 Transparent Brown"
   },
   {
    "id": 113,
@@ -1082,7 +1218,8 @@
    "lego": "113",
    "class": "transparent",
    "status": "official",
-   "ldraw": 37
+   "ldraw": 37,
+   "asset": "113 Transparent Medium Reddish Violet"
   },
   {
    "id": 126,
@@ -1090,7 +1227,8 @@
    "lego": "126",
    "class": "transparent",
    "status": "official",
-   "ldraw": 52
+   "ldraw": 52,
+   "asset": "126 Transparent Bright Bluish Violet"
   },
   {
    "id": 143,
@@ -1098,7 +1236,8 @@
    "lego": "143",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 41
+   "ldraw": 41,
+   "asset": "143 Transparent Fluorescent Blue"
   },
   {
    "id": 157,
@@ -1106,7 +1245,8 @@
    "lego": "157",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 54
+   "ldraw": 54,
+   "asset": "157 Transparent Fluorescent Yellow"
   },
   {
    "id": 158,
@@ -1114,7 +1254,8 @@
    "lego": "158",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 158
+   "ldraw": 158,
+   "asset": "158 Transparent Fluorescent Red"
   },
   {
    "id": 182,
@@ -1122,7 +1263,8 @@
    "lego": "182",
    "class": "transparent",
    "status": "official",
-   "ldraw": 57
+   "ldraw": 57,
+   "asset": "182 Trans Bright Orange"
   },
   {
    "id": 227,
@@ -1130,7 +1272,8 @@
    "lego": "227",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 227
+   "ldraw": 227,
+   "asset": "227 Transparent Bright Yellowish Green"
   },
   {
    "id": 229,
@@ -1138,7 +1281,8 @@
    "lego": "229",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 39
+   "ldraw": 39,
+   "asset": "229 Transparent Light Bluish Green"
   },
   {
    "id": 230,
@@ -1146,7 +1290,8 @@
    "lego": "230",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 45
+   "ldraw": 45,
+   "asset": "230 Transparent Bright Purple"
   },
   {
    "id": 231,
@@ -1154,7 +1299,8 @@
    "lego": "231",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 231
+   "ldraw": 231,
+   "asset": "231 Transparent Flame Yellowish Orange"
   },
   {
    "id": 234,
@@ -1162,7 +1308,8 @@
    "lego": "234",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 234
+   "ldraw": 234,
+   "asset": "234 Transparent Fire Yellow"
   },
   {
    "id": 236,
@@ -1170,7 +1317,8 @@
    "lego": "236",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 44
+   "ldraw": 44,
+   "asset": "236 Transparent Bright Reddish Lilac"
   },
   {
    "id": 284,
@@ -1178,7 +1326,8 @@
    "lego": "284",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 284
+   "ldraw": 284,
+   "asset": "284 Transparent Reddish Lilac"
   },
   {
    "id": 285,
@@ -1186,7 +1335,8 @@
    "lego": "285",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 285
+   "ldraw": 285,
+   "asset": "285 Transparent Light Green"
   },
   {
    "id": 293,
@@ -1194,7 +1344,8 @@
    "lego": "293",
    "class": "transparent",
    "status": "legacy",
-   "ldraw": 293
+   "ldraw": 293,
+   "asset": "293 Transparent Light Royal Blue"
   },
   {
    "id": 311,
@@ -1202,7 +1353,8 @@
    "lego": "311",
    "class": "transparent",
    "status": "official",
-   "ldraw": 35
+   "ldraw": 35,
+   "asset": "311 Transparent Bright Green"
   },
   {
    "id": 355,
@@ -1210,7 +1362,8 @@
    "lego": "355",
    "class": "transparent",
    "status": "official",
-   "ldraw": 32
+   "ldraw": 32,
+   "asset": "355 Trans Black IR"
   },
   {
    "id": 375,
@@ -1218,7 +1371,8 @@
    "lego": "375",
    "class": "transparent",
    "status": "official",
-   "ldraw": 10375
+   "ldraw": 10375,
+   "asset": "375 Transparent Black"
   },
   {
    "id": 20,
@@ -1226,7 +1380,8 @@
    "lego": "20",
    "class": "milky",
    "status": "legacy",
-   "ldraw": 79
+   "ldraw": 79,
+   "asset": "20 Nature"
   },
   {
    "id": 294,
@@ -1234,7 +1389,8 @@
    "lego": "294",
    "class": "milky",
    "status": "legacy",
-   "ldraw": 294
+   "ldraw": 294,
+   "asset": "294 Phosphorescent Green"
   },
   {
    "id": 360,
@@ -1242,7 +1398,8 @@
    "lego": "360",
    "class": "opal",
    "status": "official",
-   "ldraw": 360
+   "ldraw": 360,
+   "asset": "360 Transparent Clear Opal"
   },
   {
    "id": 362,
@@ -1250,7 +1407,8 @@
    "lego": "362",
    "class": "opal",
    "status": "official",
-   "ldraw": 362
+   "ldraw": 362,
+   "asset": "362 Transparent Blue Opal"
   },
   {
    "id": 363,
@@ -1258,7 +1416,8 @@
    "lego": "363",
    "class": "opal",
    "status": "official",
-   "ldraw": 363
+   "ldraw": 363,
+   "asset": "363 Transparent Brown Opal"
   },
   {
    "id": 364,
@@ -1266,7 +1425,8 @@
    "lego": "364",
    "class": "opal",
    "status": "official",
-   "ldraw": 364
+   "ldraw": 364,
+   "asset": "364 Transparent Medium Reddish Violet Opal"
   },
   {
    "id": 365,
@@ -1274,7 +1434,8 @@
    "lego": "365",
    "class": "opal",
    "status": "official",
-   "ldraw": 365
+   "ldraw": 365,
+   "asset": "365 Transparent Violet Opal"
   },
   {
    "id": 366,
@@ -1282,7 +1443,8 @@
    "lego": "366",
    "class": "opal",
    "status": "official",
-   "ldraw": 10366
+   "ldraw": 10366,
+   "asset": "366 Transparent Blue Opal"
   },
   {
    "id": 367,
@@ -1290,7 +1452,8 @@
    "lego": "367",
    "class": "opal",
    "status": "official",
-   "ldraw": 367
+   "ldraw": 367,
+   "asset": "367 Transparent Green Opal"
   },
   {
    "id": 376,
@@ -1298,7 +1461,8 @@
    "lego": "376",
    "class": "opal",
    "status": "official",
-   "ldraw": 376
+   "ldraw": 376,
+   "asset": "376 Transparent Yellow Opalescence"
   },
   {
    "id": 114,
@@ -1306,7 +1470,8 @@
    "lego": "114",
    "class": "glitter",
    "status": "official",
-   "ldraw": 114
+   "ldraw": 114,
+   "asset": "114 Transparent Medium Reddish Violet w Glitter 2"
   },
   {
    "id": 117,
@@ -1314,7 +1479,8 @@
    "lego": "117",
    "class": "glitter",
    "status": "official",
-   "ldraw": 117
+   "ldraw": 117,
+   "asset": "117 Transparent Glitter"
   },
   {
    "id": 129,
@@ -1322,7 +1488,8 @@
    "lego": "129",
    "class": "glitter",
    "status": "official",
-   "ldraw": 129
+   "ldraw": 129,
+   "asset": "129 Transparent Bright Bluish Violet w Glitter 2"
   },
   {
    "id": 302,
@@ -1330,7 +1497,8 @@
    "lego": "302",
    "class": "glitter",
    "status": "official",
-   "ldraw": 302
+   "ldraw": 302,
+   "asset": "302 Transparent Light Blue with Glitter 2"
   },
   {
    "id": 339,
@@ -1338,7 +1506,8 @@
    "lego": "339",
    "class": "glitter",
    "status": "legacy",
-   "ldraw": 339
+   "ldraw": 339,
+   "asset": "339 Transparent Fluorescent Green with Glitter 2"
   },
   {
    "id": 341,
@@ -1346,7 +1515,8 @@
    "lego": "341",
    "class": "glitter",
    "status": "legacy",
-   "ldraw": 341
+   "ldraw": 341,
+   "asset": "341 Transparent Bright Orange with Glitter 2"
   },
   {
    "id": 351,
@@ -1354,7 +1524,8 @@
    "lego": "351",
    "class": "glitter",
    "status": "legacy",
-   "ldraw": 10351
+   "ldraw": 10351,
+   "asset": "351 Transparent Bright Green with Glitter 2"
   },
   {
    "id": 127,
@@ -1362,7 +1533,8 @@
    "lego": "127",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 142
+   "ldraw": 142,
+   "asset": "127 Gold"
   },
   {
    "id": 131,
@@ -1370,7 +1542,8 @@
    "lego": "131",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 135
+   "ldraw": 135,
+   "asset": "131 Silver"
   },
   {
    "id": 139,
@@ -1378,7 +1551,8 @@
    "lego": "139",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 134
+   "ldraw": 134,
+   "asset": "139 Copper"
   },
   {
    "id": 145,
@@ -1386,7 +1560,8 @@
    "lego": "145",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 137
+   "ldraw": 137,
+   "asset": "145 Sand Blue Metallic"
   },
   {
    "id": 147,
@@ -1394,7 +1569,8 @@
    "lego": "147",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 147
+   "ldraw": 147,
+   "asset": "147 Metallic Sand Yellow"
   },
   {
    "id": 148,
@@ -1402,7 +1578,8 @@
    "lego": "148",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 148
+   "ldraw": 148,
+   "asset": "148 Metallic Dark Grey"
   },
   {
    "id": 149,
@@ -1410,7 +1587,8 @@
    "lego": "149",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 83
+   "ldraw": 83,
+   "asset": "149 Metallic Black"
   },
   {
    "id": 150,
@@ -1418,7 +1596,8 @@
    "lego": "150",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 150
+   "ldraw": 150,
+   "asset": "150 Metallic Light Grey"
   },
   {
    "id": 176,
@@ -1426,7 +1605,8 @@
    "lego": "176",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 176
+   "ldraw": 176,
+   "asset": "176 Red Flip Flop"
   },
   {
    "id": 178,
@@ -1434,7 +1614,8 @@
    "lego": "178",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 178
+   "ldraw": 178,
+   "asset": "178 Yellow Flip Flop"
   },
   {
    "id": 179,
@@ -1442,7 +1623,8 @@
    "lego": "179",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 179
+   "ldraw": 179,
+   "asset": "179 Silver Flip Flop"
   },
   {
    "id": 183,
@@ -1450,7 +1632,8 @@
    "lego": "183",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 183
+   "ldraw": 183,
+   "asset": "183 Metallic White"
   },
   {
    "id": 184,
@@ -1458,7 +1641,8 @@
    "lego": "184",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 184
+   "ldraw": 184,
+   "asset": "184 Metallic Bright Red"
   },
   {
    "id": 185,
@@ -1466,7 +1650,8 @@
    "lego": "185",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 185
+   "ldraw": 185,
+   "asset": "185 Metallic Bright Blue"
   },
   {
    "id": 186,
@@ -1474,7 +1659,8 @@
    "lego": "186",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 186
+   "ldraw": 186,
+   "asset": "186 Metallic Dark Green"
   },
   {
    "id": 187,
@@ -1482,7 +1668,8 @@
    "lego": "187",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 187
+   "ldraw": 187,
+   "asset": "187 Metallic Earth Orange"
   },
   {
    "id": 189,
@@ -1490,7 +1677,8 @@
    "lego": "189",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 189
+   "ldraw": 189,
+   "asset": "189 Reddish Gold"
   },
   {
    "id": 296,
@@ -1498,7 +1686,8 @@
    "lego": "296",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 296
+   "ldraw": 296,
+   "asset": "296 Cool Silver"
   },
   {
    "id": 297,
@@ -1506,7 +1695,8 @@
    "lego": "297",
    "class": "pearlescent",
    "status": "official",
-   "ldraw": 297
+   "ldraw": 297,
+   "asset": "297 Warm Gold"
   },
   {
    "id": 315,
@@ -1514,7 +1704,8 @@
    "lego": "315",
    "class": "pearlescent",
    "status": "official",
-   "ldraw": 315
+   "ldraw": 315,
+   "asset": "315 Silver Metallic"
   },
   {
    "id": 316,
@@ -1522,7 +1713,8 @@
    "lego": "316",
    "class": "pearlescent",
    "status": "official",
-   "ldraw": 316
+   "ldraw": 316,
+   "asset": "316 Titanium Metallic"
   },
   {
    "id": 346,
@@ -1530,7 +1722,8 @@
    "lego": "346",
    "class": "pearlescent",
    "status": "legacy",
-   "ldraw": 346
+   "ldraw": 346,
+   "asset": "346 Copper Metallic"
   },
   {
    "id": 200,
@@ -1538,7 +1731,8 @@
    "lego": "200",
    "class": "metal",
    "status": "legacy",
-   "ldraw": 81
+   "ldraw": 81,
+   "asset": "200 Lemon Metallic"
   },
   {
    "id": 299,
@@ -1546,7 +1740,8 @@
    "lego": "299",
    "class": "metal",
    "status": "legacy",
-   "ldraw": 82
+   "ldraw": 82,
+   "asset": "299 Warm Gold Drum Lacq"
   },
   {
    "id": 334,
@@ -1554,7 +1749,8 @@
    "lego": "334",
    "class": "metal",
    "status": "official",
-   "ldraw": 300
+   "ldraw": 300,
+   "asset": "334 Copper Ink"
   },
   {
    "id": 337,
@@ -1562,7 +1758,8 @@
    "lego": "337",
    "class": "metal",
    "status": "official",
-   "ldraw": 87
+   "ldraw": 87,
+   "asset": "337 Titanium Ink"
   },
   {
    "id": 344,
@@ -1570,7 +1767,8 @@
    "lego": "344",
    "class": "metal",
    "status": "official",
-   "ldraw": 10045
+   "ldraw": 10045,
+   "asset": "344 Cyan Metallic Ink"
   },
   {
    "id": 345,
@@ -1578,7 +1776,8 @@
    "lego": "345",
    "class": "metal",
    "status": "official",
-   "ldraw": 10049
+   "ldraw": 10049,
+   "asset": "345 Magenta Metallic Ink"
   },
   {
    "id": 2004,
@@ -1586,7 +1785,8 @@
    "lego": "336",
    "class": "metal",
    "status": "official",
-   "ldraw": 80
+   "ldraw": 80,
+   "asset": "336 Chrome Silver"
   },
   {
    "id": 309,
@@ -1594,7 +1794,8 @@
    "lego": "309",
    "class": "chrome",
    "status": "official",
-   "ldraw": 383
+   "ldraw": 383,
+   "asset": "309 Metalized Silver"
   },
   {
    "id": 310,
@@ -1602,7 +1803,8 @@
    "lego": "310",
    "class": "chrome",
    "status": "official",
-   "ldraw": 334
+   "ldraw": 334,
+   "asset": "310 Metalized Gold"
   },
   {
    "id": 2000,
@@ -1610,7 +1812,8 @@
    "lego": "",
    "class": "chrome",
    "status": "legacy",
-   "ldraw": 60
+   "ldraw": 60,
+   "asset": "Chrome Gold"
   },
   {
    "id": 2001,
@@ -1618,7 +1821,8 @@
    "lego": "",
    "class": "chrome",
    "status": "legacy",
-   "ldraw": 64
+   "ldraw": 64,
+   "asset": "Chrome Black"
   },
   {
    "id": 2002,
@@ -1626,7 +1830,8 @@
    "lego": "",
    "class": "chrome",
    "status": "legacy",
-   "ldraw": 61
+   "ldraw": 61,
+   "asset": "Chrome Blue"
   },
   {
    "id": 2003,
@@ -1634,7 +1839,8 @@
    "lego": "",
    "class": "chrome",
    "status": "legacy",
-   "ldraw": 62
+   "ldraw": 62,
+   "asset": "Chrome Green"
   },
   {
    "id": 2005,
@@ -1642,7 +1848,8 @@
    "lego": "",
    "class": "chrome",
    "status": "legacy",
-   "ldraw": 63
+   "ldraw": 63,
+   "asset": "Chrome Pink"
   }
  ]
 }

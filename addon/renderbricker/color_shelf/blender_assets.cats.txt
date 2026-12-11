@@ -1,0 +1,4 @@
+VERSION 1
+2cddc8b2-3306-52e4-88c1-0a20db39c1a2:Opaque Plastics:Opaque Plastics
+b6079eed-e6a0-52ac-9e79-a704f1f3b885:Transparent Plastics:Transparent Plastics
+c16bd59e-2062-5718-97b5-20b3cd96b834:Metallic Surfaces:Metallic Surfaces
