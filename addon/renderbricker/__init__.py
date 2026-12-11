@@ -203,7 +203,8 @@ def register():
     for c in classes:
         bpy.utils.register_class(c)
     bpy.types.Scene.mecsub = PointerProperty(type=props.MECSUB_Settings)
-    color_shelf.register_properties()        # window manager: the switch, target, tab, search, Recent
+    color_shelf.register_properties()        # window manager: the switch, target, Show, Group, Recent
+    color_shelf.ensure_library()             # the asset library "Renderbricker Colors" (5.0+; written only if not right)
     for lst, fn in HANDLERS:
         if fn not in lst:
             lst.append(fn)
@@ -236,6 +237,7 @@ def unregister():
         _NOTICE_ONLY[0] = False
         return
     materials_ui.end_run()                   # a switch in progress: its guards go, its generator closes
+    color_shelf.remove_library()             # early: nothing of Renderbricker stays in the Preferences
     color_overrides.unhook()                 # out of every copy's lists, before the copies elect again
     physicalbricks.registry.unregister()     # first: the other copies elect again
     import bpy.utils.previews                # (binds bpy locally for the whole function - nothing above uses bpy)
@@ -263,6 +265,6 @@ def unregister():
     mmua.forget()
     scale_ui.forget()
     del bpy.types.Scene.mecsub
-    color_shelf.unregister_properties()      # and its previews
+    color_shelf.unregister_properties()
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

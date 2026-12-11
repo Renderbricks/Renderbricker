@@ -183,16 +183,19 @@ The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of
 
 ### Color Shelf
 
-**Color Shelf** (off) below the buttons, in *Phys­i­cal­bricks*: opens the sub-panel *Color Shelf* with every colour of the Phys­i­cal­bricks library – 202 colours, also those Mecabricks does not have – as tiles with a preview, the LEGO number and the name. The ✕ in its header closes it again. In *Mecabricks* and *MMUA* the switch is greyed out.
+**Color Shelf** (off) below the buttons, in *Phys­i­cal­bricks*: opens the Color Shelf. Every colour of the Phys­i­cal­bricks library – 202 colours, also those Mecabricks does not have – lies as a tile with its preview in a shelf below the 3D view; the sub-panel *Color Shelf* in the sidebar holds its settings. The ✕ in the sub-panel's header closes both again. In *Mecabricks* and *MMUA* the switch is greyed out. The tooltip of a tile names the colour and its LEGO number; the shelf's own search field finds a colour by its name or LEGO number, and its menu sets the size of the tiles and shows the names.
 
 - **Apply to: Selec­tion** – a click on a tile gives the selected parts that colour. Only these parts change: every other part with the same mate­rial keeps its own. A part gets a copy of its mate­rial in the new colour; parts with the same mate­rial and colour share one copy.
 - **Apply to: All of This Color** – a click on a tile gives the colour to every part in the file that has the selected part's colour, and to models imported later. No copy is made: the mate­ri­als them­selves are built again. A colour chosen with *Selec­tion* stays on its part.
 - **Ctrl + click** on a tile, or a click with no part selected: then click the part in the 3D view that takes the colour (right click or Esc goes back). The view can be turned meanwhile.
+- **Drag** a tile onto a part: that part takes the colour – or the whole selec­tion, when the part is selected. With *All of This Color*, every part of that part's colour.
+- **Right click** on a tile: *Apply to All of This Color* and *Reset Color*.
 - **Reset Color** – the selected parts get their own colour back; with *All of This Color*, the file's colour of the selected part comes back everywhere.
-- **Tabs and search** – *All*, *In Model* (the colours of the file), *Recent* (this session), *Opaque Plas­tics*, *Trans­par­ent Plas­tics*, *Metal­lic Sur­faces*; the search finds a name or a number.
+- **Show** – *All*, *In Model* (the colours of the file), *Recent* (this session). **Group** – *All*, *Opaque Plas­tics*, *Trans­par­ent Plas­tics*, *Metal­lic Sur­faces*. Both limit the tiles in the shelf.
 - A trans­par­ent colour needs a part of one colour. A printed or two-coloured part keeps its look, and the panel says so.
 - The colours stay through *Apply* with the cache, Sub­di­vi­sion off and on, *Convert Head­less*, *Save Render Scene* and reopen­ing the file. *Mecabricks* and *MMUA* show the colours as imported; back in *Phys­i­cal­bricks* the chosen colours return.
-- Each click is one undo step. Needs Blender 5.0 or newer, like Physicalbricks.
+- Each click and each drag is one undo step. Needs Blender 5.0 or newer, like Physicalbricks.
+- While Ren­der­bricker is enabled, *Pref­er­ences › File Paths › Asset Libraries* lists the library *Ren­der­bricker Colors*, the shelf's colours; it goes again when the add-on is dis­abled or uninstalled. Nothing of it is added to your file.
 
 ## Start Guide
 
