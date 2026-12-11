@@ -36,7 +36,8 @@ def _blender(blender, *args):
 
 
 def shelf_files():
-    """The Color Shelf's files the zip must hold (UPDATES #82): colors.json, one preview per colour; None: missing."""
+    """The Color Shelf's files the zip must hold (UPDATES #82): colors.json, the asset library colors.blend with its
+    catalogs, one preview per colour; None: missing."""
     import json
     path = f"{PKG}/color_shelf/colors.json"
     if not os.path.isfile(path):
@@ -46,7 +47,10 @@ def shelf_files():
     stems = {os.path.splitext(f)[0]: f for f in (os.listdir(folder) if os.path.isdir(folder) else [])}
     if any(str(i) not in stems for i in ids):
         return None
-    return ["color_shelf/colors.json"] + [f"color_shelf/previews/{stems[str(i)]}" for i in ids]
+    library = ["color_shelf/colors.blend", "color_shelf/blender_assets.cats.txt"]
+    if not all(os.path.isfile(f"{PKG}/{f}") for f in library):
+        return None
+    return ["color_shelf/colors.json", *library] + [f"color_shelf/previews/{stems[str(i)]}" for i in ids]
 
 
 def main():

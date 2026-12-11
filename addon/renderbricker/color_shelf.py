@@ -1,15 +1,21 @@
 """The Color Shelf (UPDATES #82; maintainer 09./10.12.2026: „A+B ... aber die Leiste ist einschaltbar.“ – „Nur im
-Modus PB“ – „B“: a sub-panel in the sidebar): a switch below the material buttons, and a panel of tiles - every
-Physicalbricks colour of the library with its preview, its LEGO number and its name.
+Modus PB“; 11.12.2026: „Wir müssen das Material Shelf unten im Viewport öffnen und die Vorschaubilder müssen halb so
+klein sein.“ – „Und Click auf die Vorschau.“ – „A“): a switch below the material buttons; the colours as tiles in an
+asset shelf below the 3D view (Blender 5.0 or newer), the controls in a sub-panel of the sidebar.
 
-A click on a tile gives the colour to the selected parts (Apply to: Selection) or to every part of the selected
-part's Mecabricks colour (Apply to: All of This Color); Ctrl + click, or a click with no part selected, picks: then a
-click on a part in the 3D view (an asset shelf would allow dragging, but shows asset data-blocks only - plan
-2026-12-09-color-shelf, decision 1). The work is color_overrides.py's; this module is the UI.
+The tiles are the material assets of color_shelf/colors.json's library colors.blend, which the add-on lists in the
+Preferences as the asset library "Renderbricker Colors" while it is enabled (ensure_library / remove_library). A click
+on a tile gives the colour to the selected parts (Apply to: Selection) or to every part of the selected part's
+Mecabricks colour (Apply to: All of This Color); Ctrl + click, or a click with no part selected, picks: then a click on
+a part. A drag onto a part paints that part, or the selection when it is selected. Right click: Apply to All of This
+Color, Reset Color. The asset is never appended: the operators read the colour from the asset's name, the work is
+color_overrides.py's. The groups stay a row of the sidebar (Group, beside Show): a shelf shows only the catalog All
+until the user ticks others, and Python cannot tick them (editors/asset/intern/asset_shelf.cc:983).
 
-The switch, the target, the tab, the search and Recent are window-manager properties: not saved, off by default."""
+The switch, the target, Show, Group and Recent are window-manager properties: not saved, off by default."""
 import json
 import os
+import time
 
 import bpy
 from bpy_extras import view3d_utils
@@ -17,55 +23,111 @@ from bpy_extras import view3d_utils
 from . import color_overrides as co
 from . import materials_ui
 
-SHELF, TARGET, TAB, SEARCH, RECENT = ("mecsub_color_shelf", "mecsub_color_target", "mecsub_color_tab",
-                                      "mecsub_color_search", "mecsub_color_recent")
+SHELF, TARGET, TAB, SHOW, RECENT = ("mecsub_color_shelf", "mecsub_color_target", "mecsub_color_tab",
+                                    "mecsub_color_show", "mecsub_color_recent")
 TABS = [('ALL', "All"), ('OPAQUE', "Opaque Plastics"), ('TRANSPARENT', "Transparent Plastics"),
-        ('METALLIC', "Metallic Surfaces"), ('MODEL', "In Model"), ('RECENT', "Recent")]
+        ('METALLIC', "Metallic Surfaces")]
+SHOWS = [('ALL', "All"), ('MODEL', "In Model"), ('RECENT', "Recent")]
 TARGETS = [('SELECTION', "Selection", "The selected parts take the color"),
            ('ALL', "All of This Color", "Every part in the file with the selected part's color takes it")]
 RECENT_KEPT = 24
-TILE_SCALE = 4.0
+LIBRARY_NAME = "Renderbricker Colors"
+BLEND = "colors.blend"
+SHELF_FROM = (5, 0, 0)          # the asset shelf's drag operator: 5.0 (4.5 has none - probe 11.12.2026)
+MODEL_GAP = 1.0                 # seconds the model's colours are kept for the shelf's filter
 HERE = os.path.dirname(os.path.abspath(__file__))
-_DATA = {}          # 'index', 'groups': colors.json read once
-_PREVIEWS = [None]  # the bpy.utils.previews collection
-_SHOWN = [None, []]  # (key, tiles)
+_DATA = {}          # colors.json read once: 'index', 'groups', 'by_name', 'group_of', 'blend'
+_MODEL = [0.0, None]  # (time, set of colour ids) for Show: In Model
+_RECENT = [None, []]  # (the property's text, its colour ids): read once per change, asset_poll asks per tile
+
+
+def _changed(_self, context):
+    redraw(context)
+
+
+def _shelf_changed(_self, context):
+    if getattr(context.window_manager, SHELF, False):
+        ensure_library()
+    redraw(context)
 
 
 def properties():
     return {
-        SHELF: bpy.props.BoolProperty(name="Color Shelf", default=False, options={'SKIP_SAVE'},
+        SHELF: bpy.props.BoolProperty(name="Color Shelf", default=False, options={'SKIP_SAVE'}, update=_shelf_changed,
                                       description="Show the Color Shelf: any Physicalbricks color for the parts"),
         TARGET: bpy.props.EnumProperty(name="Apply to", items=TARGETS, default='SELECTION', options={'SKIP_SAVE'}),
-        TAB: bpy.props.EnumProperty(name="Colors", items=[(k, n, "") for k, n in TABS], default='ALL',
-                                    options={'SKIP_SAVE'}),
-        SEARCH: bpy.props.StringProperty(name="Search", default="", options={'SKIP_SAVE', 'TEXTEDIT_UPDATE'},
-                                         description="Part of a color's name or its number"),
+        TAB: bpy.props.EnumProperty(name="Group", items=[(k, n, "") for k, n in TABS], default='ALL',
+                                    options={'SKIP_SAVE'}, update=_changed),
+        SHOW: bpy.props.EnumProperty(name="Show", default='ALL', options={'SKIP_SAVE'}, update=_changed,
+                                     items=[(k, n, t) for (k, n), t in zip(SHOWS, (
+                                         "Every color", "The colors of the model's parts",
+                                         "The colors used last, in this session"), strict=True)]),
         RECENT: bpy.props.StringProperty(name="Recent", default="[]", options={'SKIP_SAVE', 'HIDDEN'}),
     }
+
+
+@bpy.app.handlers.persistent
+def on_change(_arg=None, _arg2=None):
+    """Undo, Redo, a file loaded: In Model is read again, and the library entry is made sure of while the shelf is
+    on (Revert to Saved Preferences re-registers no add-on - addon_utils.reset_all; the switch does it too)."""
+    forget_model()
+    if getattr(getattr(bpy.context, "window_manager", None), SHELF, False):   # writes only what differs
+        ensure_library()
+
+
+HANDLERS = (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post, bpy.app.handlers.load_post)
 
 
 def register_properties():
     for name, prop in properties().items():
         setattr(bpy.types.WindowManager, name, prop)
+    for handlers in HANDLERS:
+        if on_change not in handlers:
+            handlers.append(on_change)
 
 
 def unregister_properties():
+    for handlers in HANDLERS:
+        if on_change in handlers:
+            handlers.remove(on_change)
     for name in properties():
         if hasattr(bpy.types.WindowManager, name):
             delattr(bpy.types.WindowManager, name)
-    if _PREVIEWS[0] is not None:
-        from bpy.utils import previews as bpv
-        bpv.remove(_PREVIEWS[0])
-        _PREVIEWS[0] = None
+
+
+def redraw(context=None):
+    """Redraw the 3D views of every window: the shelf is a region of its own (the Editor's colour_shelf.redraw)."""
+    wm = getattr(context or bpy.context, "window_manager", None)
+    for window in getattr(wm, "windows", ()):
+        for area in window.screen.areas if window.screen else ():
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
 
 
 # ---------------------------------------------------------------- data
+def library_folder():
+    return os.path.join(HERE, "color_shelf")
+
+
+def blend_path():
+    return os.path.join(library_folder(), BLEND)
+
+
+def _norm(path):
+    return os.path.normcase(os.path.normpath(os.path.abspath(path))) if path else ""
+
+
 def _load():
     if "index" not in _DATA:
-        with open(os.path.join(HERE, "color_shelf", "colors.json"), encoding="utf-8") as f:
+        with open(os.path.join(library_folder(), "colors.json"), encoding="utf-8") as f:
             data = json.load(f)
+        key_of = {name: key for key, name in TABS}
         _DATA["index"] = data["colors"]
         _DATA["groups"] = {name: set(classes) for name, classes in data["groups"]}
+        _DATA["by_name"] = {asset_name(c): c["id"] for c in data["colors"]}
+        _DATA["group_of"] = {c["id"]: key_of.get(g) for c in data["colors"]
+                             for g, classes in data["groups"] if c["class"] in classes}
+        _DATA["blend"] = _norm(blend_path())
     return _DATA
 
 
@@ -74,69 +136,71 @@ def index():
     return _load()["index"]
 
 
-def preview_path(colour):
-    folder = os.path.join(HERE, "color_shelf", "previews")
-    for ext in (".webp", ".jpg"):
-        path = os.path.join(folder, f"{int(colour)}{ext}")
-        if os.path.isfile(path):
-            return path
-    return os.path.join(folder, f"{int(colour)}.webp")
+def asset_name(colour):
+    """The colour's asset in colors.blend (made once, by build_color_shelf.asset_name)."""
+    return colour["asset"]
 
 
-class _Previews:
-    """The previews collection, each colour loaded on first use."""
-
-    def __getitem__(self, key):
-        pc = _PREVIEWS[0]
-        if pc is None:
-            from bpy.utils import previews as bpv
-            pc = _PREVIEWS[0] = bpv.new()
-        if key not in pc:
-            pc.load(key, preview_path(int(key)), 'IMAGE')
-        return pc[key]
+def colour_of_asset(identifier):
+    """The colour id an asset identifier '.../colors.blend/Material/<asset name>' names (either slash); else None."""
+    text = (identifier or "").replace("\\", "/")
+    marker = f"{BLEND}/Material/"
+    at = text.rfind(marker)
+    if at < 0 or (at and text[at - 1] != "/"):
+        return None
+    return _load()["by_name"].get(text[at + len(marker):])
 
 
-def previews():
-    return _Previews()
+def colour_of(asset):
+    """The colour of a shelf asset - a material of our colors.blend - else None (the shelf lists all libraries)."""
+    if getattr(asset, "id_type", None) != 'MATERIAL':
+        return None
+    data = _load()
+    cid = data["by_name"].get(asset.name)
+    if cid is None or _norm(getattr(asset, "full_library_path", "")) != data["blend"]:
+        return None
+    return cid
 
 
-def shown(tab, search, recent, model):
-    """The tiles of a tab in order; search: part of the name or the number, case ignored; Recent newest first."""
-    key = (tab, search.strip().lower(), tuple(recent), frozenset(model))
-    if _SHOWN[0] == key:
-        return _SHOWN[1]
-    colours = index()
-    by_id = {c["id"]: c for c in colours}
-    names = dict(TABS)
-    if tab == 'RECENT':
-        tiles = [by_id[i] for i in recent if i in by_id]
-    elif tab == 'MODEL':
-        tiles = [c for c in colours if c["id"] in model]
-    elif tab in ('OPAQUE', 'TRANSPARENT', 'METALLIC'):
-        classes = _load()["groups"].get(names[tab], set())
-        tiles = [c for c in colours if c["class"] in classes]
-    else:
-        tiles = list(colours)
-    text = key[1]
-    if text:
-        tiles = [c for c in tiles if text in c["name"].lower().replace("_", " ") or text in c["name"].lower()
-                 or text == str(c["id"]) or text == str(c.get("lego", ""))]
-    _SHOWN[0], _SHOWN[1] = key, tiles
-    return tiles
+def shows(colour, show, recent, model, tab='ALL'):
+    """Whether the shelf shows the colour: Group (tab) and Show (All, In Model, Recent)."""
+    if tab != 'ALL' and _load()["group_of"].get(colour) != tab:
+        return False
+    if show == 'MODEL':
+        return colour in model
+    if show == 'RECENT':
+        return colour in recent
+    return True
+
+
+def model_colours():
+    """The colours of the model's parts (co.in_model), kept MODEL_GAP seconds: the shelf asks once per tile."""
+    now = time.monotonic()
+    if _MODEL[1] is None or now - _MODEL[0] > MODEL_GAP:
+        _MODEL[0], _MODEL[1] = now, set(co.in_model())
+    return _MODEL[1]
+
+
+def forget_model():
+    _MODEL[1] = None
 
 
 def _recent(wm):
-    try:
-        values = json.loads(getattr(wm, RECENT, "[]"))
-    except ValueError:
-        return []
-    return [int(v) for v in values if isinstance(v, (int, float))]
+    text = getattr(wm, RECENT, "[]")
+    if _RECENT[0] != text:
+        try:
+            values = json.loads(text)
+        except ValueError:
+            values = []
+        _RECENT[0], _RECENT[1] = text, [int(v) for v in values if isinstance(v, (int, float))]
+    return _RECENT[1]
 
 
 def remember_recent(context, colour):
     wm = context.window_manager
     values = [int(colour)] + [v for v in _recent(wm) if v != int(colour)]
     setattr(wm, RECENT, json.dumps(values[:RECENT_KEPT]))
+    redraw(context)
 
 
 def _colour(colour):
@@ -146,6 +210,57 @@ def _colour(colour):
 def _name(colour):
     c = _colour(colour)
     return c["name"].replace("_", " ") if c else co.colour_name(colour)
+
+
+# ---------------------------------------------------------------- the library entry in the Preferences
+def shelf_supported():
+    return bpy.app.version >= SHELF_FROM
+
+
+def _ours(entry):
+    return entry.name == LIBRARY_NAME or _norm(entry.path) == _norm(library_folder())
+
+
+def ensure_library(prefs=None):
+    """One entry "Renderbricker Colors" on the add-on's color_shelf folder: made, corrected where it differs, never
+    twice (the first by name is kept). Nothing below 5.0 or without colors.blend. Whether anything was written - a
+    write tags the Preferences dirty (rna_userdef.cc USERDEF_TAG_DIRTY), so an entry that is right is left alone."""
+    if not shelf_supported() or not os.path.isfile(blend_path()):
+        return False
+    libs = (prefs or bpy.context.preferences).filepaths.asset_libraries
+    ours = [entry for entry in libs if _ours(entry)]
+    folder = library_folder()
+    if not ours:
+        libs.new(name=LIBRARY_NAME, directory=folder)
+        return True
+    keep = next((entry for entry in ours if entry.name == LIBRARY_NAME), ours[0])
+    wrote = False
+    for entry in ours:
+        if entry != keep:
+            libs.remove(entry)
+            wrote = True
+    if keep.name != LIBRARY_NAME:
+        keep.name = LIBRARY_NAME
+        wrote = True
+    if _norm(keep.path) != _norm(folder):
+        keep.path = folder
+        wrote = True
+    if not getattr(keep, "enabled", True):         # unchecked, the shelf would stay empty without a word
+        keep.enabled = True
+        wrote = True
+    return wrote
+
+
+def remove_library(prefs=None):
+    """Every entry of ours out of the Preferences (disable, uninstall); the number removed."""
+    try:
+        libs = (prefs or bpy.context.preferences).filepaths.asset_libraries
+    except AttributeError:
+        return 0
+    ours = [entry for entry in libs if _ours(entry)]
+    for entry in ours:
+        libs.remove(entry)
+    return len(ours)
 
 
 # ---------------------------------------------------------------- the row below the material buttons
@@ -249,27 +364,47 @@ def _part(context):
     return next(iter(context.selected_objects), None)
 
 
+def drag_event(context, kind, value, x, y):
+    """What an event means while a tile is dragged: ('DROP', object or None) on the release, ('CANCEL', None) on a
+    right click or Esc, ('LOST', None) on a new press - the release went elsewhere (Alt+Tab): the press is the user's
+    next click, not a drop -, else ('HOLD', None)."""
+    if kind == 'LEFTMOUSE' and value == 'RELEASE':
+        return 'DROP', hit_of(context, x, y)
+    if kind == 'LEFTMOUSE' and value == 'PRESS':
+        return 'LOST', None
+    if value == 'PRESS' and kind in ('RIGHTMOUSE', 'ESC'):
+        return 'CANCEL', None
+    return 'HOLD', None
+
+
 # ---------------------------------------------------------------- operators
-class MECSUB_OT_color_apply(materials_ui._Stepwise, bpy.types.Operator):
-    """Give the parts a Physicalbricks color"""
-    bl_idname = "mecsub.color_apply"
-    bl_label = "Apply Color"
-    bl_options = {'REGISTER', 'UNDO'}
+class AssetName:
+    """The three operator properties Blender's shelf sets to the asset clicked or dragged
+    (editors/asset/intern/asset_menu_utils.cc, operator_asset_reference_props_set; the Editor's colour_shelf.py)."""
+    asset_library_type: bpy.props.EnumProperty(
+        name="Asset Library Type", options={'HIDDEN', 'SKIP_SAVE'}, default='LOCAL',
+        items=[('LOCAL', "Current File", "", 1), ('ALL', "All Libraries", "", 2), ('ESSENTIALS', "Essentials", "", 3),
+               ('CUSTOM', "Custom", "", 100)])
+    asset_library_identifier: bpy.props.StringProperty(name="Asset Library Identifier", options={'HIDDEN', 'SKIP_SAVE'})
+    relative_asset_identifier: bpy.props.StringProperty(
+        name="Relative Asset Identifier", options={'HIDDEN', 'SKIP_SAVE'})
 
-    colour: bpy.props.IntProperty(name="Color", default=1)
-    target: bpy.props.EnumProperty(name="Apply to", items=TARGETS, default='SELECTION')
+    def _from_asset(self, context):
+        """Called from the shelf: the asset names the colour, Apply to comes from the sidebar. None: not from the
+        shelf; False: an asset that is not a shelf colour."""
+        if not self.relative_asset_identifier:
+            return None
+        cid = colour_of_asset(self.relative_asset_identifier)
+        if cid is None:
+            return False
+        self.colour = cid
+        self.target = getattr(context.window_manager, TARGET, 'SELECTION')
+        self.relative_asset_identifier = ""       # read once: Adjust Last Operation keeps colour and target
+        return True
 
-    @classmethod
-    def poll(cls, context):
-        return _usable(context)
 
-    @classmethod
-    def description(cls, context, properties):
-        c = _colour(properties.colour)
-        if c is None:
-            return "Give the parts a Physicalbricks color"
-        return (f"{c['name'].replace('_', ' ')} (LEGO {c['lego']}). Click: the selected parts take it. "
-                "Ctrl + click: then click the part that takes it")
+class _Applies:
+    """The recolouring of a click, a pick and a drop (color_overrides does the work)."""
 
     def _apply(self, context, objects):
         name = _name(self.colour)
@@ -287,22 +422,54 @@ class MECSUB_OT_color_apply(materials_ui._Stepwise, bpy.types.Operator):
             if not mats:
                 self.report({'WARNING'}, f"{why} – {ob.name} left as it is" if why else f"{ob.name} is {name} already")
                 return {'CANCELLED'}
-            remember_recent(context, self.colour)
+            self._done(context)
             self.report({'INFO'}, co.map_text(x, self.colour, parts, mats))
             return {'FINISHED'}
         parts, why = co.recolour(objects, self.colour)
         if not parts:
             self.report({'WARNING'}, why or "Select a part first")
             return {'CANCELLED'}
-        remember_recent(context, self.colour)
+        self._done(context)
         self.report({'INFO'}, f"{name}: {len(parts)} part(s)")
         return {'FINISHED'}
 
+    def _done(self, context):
+        forget_model()
+        remember_recent(context, self.colour)
+
+
+class MECSUB_OT_color_apply(AssetName, _Applies, materials_ui._Stepwise, bpy.types.Operator):
+    """Give the parts a Physicalbricks color"""
+    bl_idname = "mecsub.color_apply"
+    bl_label = "Apply Color"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    colour: bpy.props.IntProperty(name="Color", default=1)
+    target: bpy.props.EnumProperty(name="Apply to", items=TARGETS, default='SELECTION')
+
+    @classmethod
+    def poll(cls, context):
+        return _usable(context)
+
+    @classmethod
+    def description(cls, context, properties):
+        cid = colour_of_asset(properties.relative_asset_identifier) if properties.relative_asset_identifier \
+            else properties.colour
+        c = _colour(cid) if cid is not None else None
+        if c is None:
+            return "Give the parts a Physicalbricks color"
+        return (f"{c['name'].replace('_', ' ')} (LEGO {c['lego']}). Click: the selected parts take it. "
+                "Ctrl + click: then click the part that takes it. Drag: onto a part")
+
     def execute(self, context):
+        if self._from_asset(context) is False:
+            return {'CANCELLED'}
         objects = [_part(context)] if self.target == 'ALL' else list(context.selected_objects)
         return self._apply(context, [o for o in objects if o is not None])
 
     def invoke(self, context, event):
+        if self._from_asset(context) is False:
+            return {'CANCELLED'}
         if bpy.app.background or context.window is None:
             return self.execute(context)
         if event.ctrl or not context.selected_objects:
@@ -353,8 +520,48 @@ class MECSUB_OT_color_apply(materials_ui._Stepwise, bpy.types.Operator):
         if x is None or not mats:
             self.report({'WARNING'}, f"{getattr(self, '_ob', None) and self._ob.name} is {_name(self.colour)} already")
             return
-        remember_recent(bpy.context, self.colour)
+        self._done(bpy.context)
         self.report({'INFO'}, co.map_text(x, self.colour, parts, mats))
+
+
+class MECSUB_OT_color_drag(AssetName, _Applies, bpy.types.Operator):
+    """Drag the color onto a part: a selected part colors the selection, another part only itself"""
+    bl_idname = "mecsub.color_drag"
+    bl_label = "Drag Color"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    colour: bpy.props.IntProperty(name="Color", default=1, options={'HIDDEN', 'SKIP_SAVE'})
+    target: bpy.props.EnumProperty(name="Apply to", items=TARGETS, default='SELECTION', options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _usable(context)
+
+    def invoke(self, context, event):
+        if not self._from_asset(context) or context.window is None:
+            return {'CANCELLED'}
+        context.window.cursor_modal_set('PAINT_BRUSH')
+        context.workspace.status_text_set(f"{_name(self.colour)}: release over a part   right click / Esc: back")
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def modal(self, context, event):
+        what, ob = drag_event(context, event.type, event.value, event.mouse_x, event.mouse_y)
+        if what == 'HOLD':
+            return {'RUNNING_MODAL'}
+        self._end(context)
+        if what == 'LOST':
+            return {'CANCELLED', 'PASS_THROUGH'}
+        if what == 'CANCEL' or ob is None:
+            return {'CANCELLED'}
+        return self._apply(context, [ob] if self.target == 'ALL' else targets(context, ob))
+
+    def _end(self, context):
+        context.window.cursor_modal_restore()
+        context.workspace.status_text_set(None)
+
+    def cancel(self, context):
+        self._end(context)
 
 
 class MECSUB_OT_color_reset(bpy.types.Operator):
@@ -382,17 +589,21 @@ class MECSUB_OT_color_reset(bpy.types.Operator):
             if not mats:
                 self.report({'WARNING'}, f"{name} is not replaced in this file")
                 return {'CANCELLED'}
+            forget_model()
+            redraw(context)
             self.report({'INFO'}, f"Reset {name}: {parts} parts in {mats} materials")
             return {'FINISHED'}
         n = co.reset(list(context.selected_objects))
         if not n:
             self.report({'WARNING'}, "No changed color on the selected parts")
             return {'CANCELLED'}
+        forget_model()
+        redraw(context)
         self.report({'INFO'}, f"Reset Color: {n} part(s)")
         return {'FINISHED'}
 
 
-# ---------------------------------------------------------------- the panel
+# ---------------------------------------------------------------- the panel and the shelf
 def _cells(row, labels):
     """One cell per label, as wide as the label needs (materials_ui._button_cells)."""
     weights = [len(text) + 3 for text in labels]
@@ -405,7 +616,8 @@ def _cells(row, labels):
 
 
 class MECSUB_PT_color_shelf(materials_ui._Sub, bpy.types.Panel):
-    """Every Physicalbricks color as a tile (mode Physicalbricks, the switch below the material buttons on)."""
+    """The Color Shelf's controls (mode Physicalbricks, the switch below the material buttons on); the tiles are the
+    asset shelf below the 3D view."""
     bl_label = "Color Shelf"
     bl_order = 0
     bl_options = set()
@@ -420,32 +632,62 @@ class MECSUB_PT_color_shelf(materials_ui._Sub, bpy.types.Panel):
 
     def draw(self, context):
         wm = context.window_manager
-        layout = self.layout
-        col = layout.column()
+        col = self.layout.column()
         row = col.row(align=True)
         row.label(text="Apply to")
         row.prop(wm, TARGET, expand=True)
-        target = getattr(wm, TARGET)
-        col.operator(MECSUB_OT_color_reset.bl_idname, icon='LOOP_BACK').target = target
-        col.prop(wm, SEARCH, text="", icon='VIEWZOOM')
+        col.operator(MECSUB_OT_color_reset.bl_idname, icon='LOOP_BACK').target = getattr(wm, TARGET)
+        row = col.row(align=True)
+        row.label(text="Show")
+        row.prop(wm, SHOW, expand=True)
         names = dict(TABS)
-        for keys in (('ALL', 'MODEL', 'RECENT'), ('OPAQUE', 'TRANSPARENT', 'METALLIC')):
+        for keys in (('ALL', 'OPAQUE'), ('TRANSPARENT', 'METALLIC')):
             for key, cell in zip(keys, _cells(col.row(align=True), [names[k] for k in keys]), strict=True):
                 cell.prop_enum(wm, TAB, key)
-        tab = getattr(wm, TAB)
-        tiles = shown(tab, getattr(wm, SEARCH), _recent(wm), co.in_model() if tab == 'MODEL' else set())
-        if not tiles:
-            empty = {"RECENT": "No color used in this session yet", "MODEL": "No colors in the model"}
-            col.label(text="No color matches" if getattr(wm, SEARCH).strip() else empty.get(tab, "No color matches"))
+        show = getattr(wm, SHOW)
+        if show == 'RECENT' and not _recent(wm):
+            col.label(text="No color used in this session yet")
+        elif show == 'MODEL' and not model_colours():
+            col.label(text="No colors in the model")
+
+
+class MECSUB_AST_color_shelf(bpy.types.AssetShelf):
+    """The Physicalbricks colours below the 3D view: a click colors (Apply to), Ctrl + click picks, a drag colors the
+    part it is dropped on"""
+    bl_space_type = 'VIEW_3D'
+    bl_idname = "MECSUB_AST_color_shelf"
+    bl_activate_operator = "MECSUB_OT_color_apply"
+    bl_drag_operator = "MECSUB_OT_color_drag"
+    bl_default_preview_size = 40            # half of the sidebar's 80 px tiles (maintainer 11.12.2026)
+    bl_options = {'DEFAULT_VISIBLE'}
+    filter_material = True                  # Blender leaves out other id types before asset_poll (rna_ui.cc 2468-2476)
+
+    @classmethod
+    def poll(cls, context):
+        return (bool(getattr(context.window_manager, SHELF, False)) and context.mode == 'OBJECT'
+                and row_state(context.scene)[0] == 'ON')
+
+    @classmethod
+    def asset_poll(cls, asset):
+        cid = colour_of(asset)
+        if cid is None:
+            return False
+        wm = bpy.context.window_manager
+        show = getattr(wm, SHOW, 'ALL')
+        return shows(cid, show, _recent(wm) if show == 'RECENT' else (),
+                     model_colours() if show == 'MODEL' else (), getattr(wm, TAB, 'ALL'))
+
+    @classmethod
+    def draw_context_menu(cls, context, asset, layout):
+        cid = colour_of(asset)
+        if cid is None:
             return
-        grid = col.grid_flow(row_major=True, columns=0, even_columns=True)
-        pv = previews()
-        for c in tiles:
-            cell = grid.column(align=True)
-            cell.template_icon(icon_value=pv[str(c["id"])].icon_id, scale=TILE_SCALE)
-            op = cell.operator(MECSUB_OT_color_apply.bl_idname, text=f"{c['lego']} {c['name'].replace('_', ' ')}")
-            op.colour = c["id"]
-            op.target = target
+        op = layout.operator(MECSUB_OT_color_apply.bl_idname, text="Apply to All of This Color")
+        op.colour = cid
+        op.target = 'ALL'
+        layout.operator(MECSUB_OT_color_reset.bl_idname, text="Reset Color").target = \
+            getattr(context.window_manager, TARGET, 'SELECTION')
 
 
-CLASSES = (MECSUB_OT_color_apply, MECSUB_OT_color_reset, MECSUB_PT_color_shelf)
+CLASSES = (MECSUB_OT_color_apply, MECSUB_OT_color_drag, MECSUB_OT_color_reset, MECSUB_PT_color_shelf) + (
+    (MECSUB_AST_color_shelf,) if bpy.app.version >= SHELF_FROM else ())
