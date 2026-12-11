@@ -195,7 +195,7 @@ The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of
 - A trans­par­ent colour needs a part of one colour. A printed or two-coloured part keeps its look, and the panel says so.
 - The colours stay through *Apply* with the cache, Sub­di­vi­sion off and on, *Convert Head­less*, *Save Render Scene* and reopen­ing the file. *Mecabricks* and *MMUA* show the colours as imported; back in *Phys­i­cal­bricks* the chosen colours return.
 - Each click and each drag is one undo step. Needs Blender 5.0 or newer, like Physicalbricks.
-- While Ren­der­bricker is enabled, *Pref­er­ences › File Paths › Asset Libraries* lists the library *Ren­der­bricker Colors*, the shelf's colours; it goes again when the add-on is dis­abled or uninstalled. Nothing of it is added to your file.
+- While Ren­der­bricker is enabled, *Pref­er­ences › File Paths › Asset Libraries* lists the library *Ren­der­bricker Colors*, the shelf's colours; it goes again when the add-on is dis­abled or uninstalled. Blender may write the entry into its saved pref­er­ences; the add-on then uses it again and adds no second one. Nothing of it is added to your file.
 
 ## Start Guide
 
