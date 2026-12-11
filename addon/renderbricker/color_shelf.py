@@ -38,6 +38,7 @@ MODEL_GAP = 1.0                 # seconds the model's colours are kept for the s
 HERE = os.path.dirname(os.path.abspath(__file__))
 _DATA = {}          # colors.json read once: 'index', 'groups', 'by_name', 'group_of', 'blend'
 _MODEL = [0.0, None]  # (time, set of colour ids) for Show: In Model
+_RECENT = [None, []]  # (the property's text, its colour ids): read once per change, asset_poll asks per tile
 
 
 def _changed(_self, context):
@@ -65,12 +66,30 @@ def properties():
     }
 
 
+@bpy.app.handlers.persistent
+def on_change(_arg=None, _arg2=None):
+    """Undo, Redo, a file loaded: In Model is read again, and the library entry is made sure of while the shelf is
+    on (Revert to Saved Preferences re-registers no add-on - addon_utils.reset_all; the switch does it too)."""
+    forget_model()
+    if getattr(getattr(bpy.context, "window_manager", None), SHELF, False):   # writes only what differs
+        ensure_library()
+
+
+HANDLERS = (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post, bpy.app.handlers.load_post)
+
+
 def register_properties():
     for name, prop in properties().items():
         setattr(bpy.types.WindowManager, name, prop)
+    for handlers in HANDLERS:
+        if on_change not in handlers:
+            handlers.append(on_change)
 
 
 def unregister_properties():
+    for handlers in HANDLERS:
+        if on_change in handlers:
+            handlers.remove(on_change)
     for name in properties():
         if hasattr(bpy.types.WindowManager, name):
             delattr(bpy.types.WindowManager, name)
@@ -167,11 +186,14 @@ def forget_model():
 
 
 def _recent(wm):
-    try:
-        values = json.loads(getattr(wm, RECENT, "[]"))
-    except ValueError:
-        return []
-    return [int(v) for v in values if isinstance(v, (int, float))]
+    text = getattr(wm, RECENT, "[]")
+    if _RECENT[0] != text:
+        try:
+            values = json.loads(text)
+        except ValueError:
+            values = []
+        _RECENT[0], _RECENT[1] = text, [int(v) for v in values if isinstance(v, (int, float))]
+    return _RECENT[1]
 
 
 def remember_recent(context, colour):
@@ -222,6 +244,9 @@ def ensure_library(prefs=None):
         wrote = True
     if _norm(keep.path) != _norm(folder):
         keep.path = folder
+        wrote = True
+    if not getattr(keep, "enabled", True):         # unchecked, the shelf would stay empty without a word
+        keep.enabled = True
         wrote = True
     return wrote
 
@@ -341,9 +366,12 @@ def _part(context):
 
 def drag_event(context, kind, value, x, y):
     """What an event means while a tile is dragged: ('DROP', object or None) on the release, ('CANCEL', None) on a
-    right click or Esc, else ('HOLD', None)."""
+    right click or Esc, ('LOST', None) on a new press - the release went elsewhere (Alt+Tab): the press is the user's
+    next click, not a drop -, else ('HOLD', None)."""
     if kind == 'LEFTMOUSE' and value == 'RELEASE':
         return 'DROP', hit_of(context, x, y)
+    if kind == 'LEFTMOUSE' and value == 'PRESS':
+        return 'LOST', None
     if value == 'PRESS' and kind in ('RIGHTMOUSE', 'ESC'):
         return 'CANCEL', None
     return 'HOLD', None
@@ -371,6 +399,7 @@ class AssetName:
             return False
         self.colour = cid
         self.target = getattr(context.window_manager, TARGET, 'SELECTION')
+        self.relative_asset_identifier = ""       # read once: Adjust Last Operation keeps colour and target
         return True
 
 
@@ -521,6 +550,8 @@ class MECSUB_OT_color_drag(AssetName, _Applies, bpy.types.Operator):
         if what == 'HOLD':
             return {'RUNNING_MODAL'}
         self._end(context)
+        if what == 'LOST':
+            return {'CANCELLED', 'PASS_THROUGH'}
         if what == 'CANCEL' or ob is None:
             return {'CANCELLED'}
         return self._apply(context, [ob] if self.target == 'ALL' else targets(context, ob))
