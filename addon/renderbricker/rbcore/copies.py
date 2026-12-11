@@ -273,7 +273,9 @@ def render_targets(obs):
         rc = copy_of(orig, "render")
         if rc is None or ob.data == rc:
             continue
-        if ob.data == copy_of(orig, "view") or (ob.data == orig and (ob.get("rb_on") or is_stand_in(orig) or orig not in marked)):
+        # a stand-in is converted by itself: an override object loses rb_on when the file is opened again
+        if ob.data == copy_of(orig, "view") or (ob.data == orig and (ob.get("rb_on") or is_stand_in(orig)
+                                                                     or orig not in marked)):
             out.append((ob, rc))
     return out
 
