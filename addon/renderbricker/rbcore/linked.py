@@ -11,9 +11,28 @@ import bpy
 from . import copies
 
 LINKED_LIB, LINKED_SRC = "rb_linked_lib", "rb_src"   # library.filepath as stored; source_hash of the linked mesh
-LINKED_KEYS = (copies.STAND_IN, LINKED_LIB, LINKED_SRC)      # Remove leaves these on a stand-in that stays
+# the library's file as an absolute path: Save As remaps Library.filepath, not a string of ours - after a move the
+# stored relative path would name another file of the same name (review 2026-12-11, finding 1)
+LINKED_ABS = "rb_linked_abs"
+LINKED_KEYS = (copies.STAND_IN, LINKED_LIB, LINKED_SRC, LINKED_ABS)  # Remove leaves these on a stand-in that stays
 LINKED_CHANGED = [False]   # stand-ins were made, refreshed or assigned that the file on disk does not have yet
 LINKED_REPORT = {"parts": 0, "skipped": 0, "copies": 0}      # of the last stand_ins call
+
+
+def _abs(path, lib=None):
+    """A library path as a comparable absolute file path."""
+    return os.path.normcase(os.path.normpath(bpy.path.abspath(path, library=lib)))
+
+
+def _file_of(stand_in):
+    """The asset file a stand-in stands for (absolute)."""
+    return stand_in.get(LINKED_ABS) or _abs(stand_in.get(LINKED_LIB, ""))
+
+
+def _mark(s, me):
+    """The linked mesh's name, library and fingerprint on its stand-in."""
+    s[copies.STAND_IN], s[LINKED_LIB], s[LINKED_SRC] = me.name, me.library.filepath, copies.source_hash(me)
+    s[LINKED_ABS] = _abs(me.library.filepath)
 
 
 def _strip(me):
@@ -25,7 +44,7 @@ def stand_ins(users):
     """{original: objects} -> the same with every linked original replaced by its local stand-in. A scene without
     a linked mesh in scope and without a stand-in gets its argument back unchanged."""
     LINKED_REPORT.update(parts=0, skipped=0, copies=0)
-    have = {(m[copies.STAND_IN], m.get(LINKED_LIB)): m for m in bpy.data.meshes if copies.is_stand_in(m)}
+    have = {(m[copies.STAND_IN], _file_of(m)): m for m in bpy.data.meshes if copies.is_stand_in(m)}
     if not have and not any(ob.data.library is not None for obs in users.values() for ob in obs):
         return users
     refs = {o.override_library.reference for o in bpy.data.objects
@@ -41,12 +60,14 @@ def stand_ins(users):
             elif me.get("rb_original"):                # a copy inside a converted asset (approach 2, rejected)
                 LINKED_REPORT["copies"] += 1
             else:
-                key = (me.name, me.library.filepath)
+                key = (me.name, _abs(me.library.filepath))
                 s = have.get(key)
                 if s is None:
                     s = have[key] = me.copy()          # local, Blender's unique local name, materials kept
                     _strip(s)
-                    s[copies.STAND_IN], s[LINKED_LIB], s[LINKED_SRC] = me.name, key[1], copies.source_hash(me)
+                    _mark(s, me)
+                elif s.get(LINKED_LIB) != me.library.filepath:     # the scene was saved elsewhere
+                    s[LINKED_LIB] = me.library.filepath
                 ov = ob.override_library
                 if ov is not None and ov.is_system_override:
                     ov.is_system_override = False      # what Shift-click in the Outliner does (rna_ID.cc:2238)
@@ -68,31 +89,35 @@ def _usable(me):
 
 
 def linked_mesh_of(stand_in, obs=()):
-    """The linked mesh a stand-in stands for: by its marks, else through an override's reference (heals a library
-    path gone stale when the scene was saved elsewhere), else linked again from the file (a local object on a
-    linked mesh was its last user). None when it cannot be found - the stand-in then stays like a local import."""
-    name, path = stand_in[copies.STAND_IN], stand_in.get(LINKED_LIB, "")
-    try:
-        me = bpy.data.meshes.get((name, path))
-    except (KeyError, TypeError):
-        me = None
-    if _usable(me):
-        return me
+    """The linked mesh a stand-in stands for: a linked mesh of its name from its asset file (compared as absolute
+    files: Save As remaps Library.filepath, not our marks), else through an override's reference (heals a stale
+    file), else linked again from the asset file (a local object on a linked mesh was its last user). Never from a
+    relative path resolved anew - after a move it names another file of the same name. None when it cannot be
+    found - the stand-in then stays like a local import."""
+    name, path, where = stand_in[copies.STAND_IN], stand_in.get(LINKED_LIB, ""), _file_of(stand_in)
+    for me in bpy.data.meshes:
+        if me.name == name and _usable(me) and _abs(me.library.filepath) == where:
+            stand_in[LINKED_LIB] = me.library.filepath
+            return me
     for ob in obs:
         ov = ob.override_library
         ref = ov.reference if ov is not None else None
         me = getattr(ref, "data", None)
         if _usable(me) and me.name == name:
-            stand_in[LINKED_LIB] = me.library.filepath
+            _mark_place(stand_in, me)
             return me
-    if path and os.path.isfile(bpy.path.abspath(path)):
-        with bpy.data.libraries.load(bpy.path.abspath(path), link=True, relative=path.startswith("//")) as (src, dst):
+    if where and os.path.isfile(where):
+        with bpy.data.libraries.load(where, link=True, relative=path.startswith("//")) as (src, dst):
             dst.meshes = [name] if name in src.meshes else []
         me = dst.meshes[0] if dst.meshes else None
         if _usable(me):
-            stand_in[LINKED_LIB] = me.library.filepath
+            _mark_place(stand_in, me)
             return me
     return None
+
+
+def _mark_place(stand_in, me):
+    stand_in[LINKED_LIB], stand_in[LINKED_ABS] = me.library.filepath, _abs(me.library.filepath)
 
 
 def refresh_stand_in(stand_in, linked):
@@ -104,7 +129,7 @@ def refresh_stand_in(stand_in, linked):
     _strip(new)
     for k, v in marks.items():
         new[k] = v
-    new[LINKED_LIB], new[LINKED_SRC] = linked.library.filepath, copies.source_hash(linked)
+    _mark(new, linked)
     new.use_fake_user = fake
     stand_in.user_remap(new)                           # objects on the stand-in, a master object
     bpy.data.meshes.remove(stand_in)
