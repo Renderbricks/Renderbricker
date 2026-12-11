@@ -487,7 +487,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             return False
         self.items, fresh = self.collect(context)
         if not self.items and not fresh and core.LINKED_REPORT["skipped"] + core.LINKED_REPORT["copies"]:
-            s.summary = "Nothing to convert: " + core.linked_text() + " - make a library override of the linked model first"
+            s.summary = ("Nothing to convert: " + core.linked_text()
+                         + " - make a library override of the linked model first")
             self.report({'WARNING'}, s.summary)
             return False
         self.mem_short = []                    # (mesh, message): parts skipped for memory, named in the summary

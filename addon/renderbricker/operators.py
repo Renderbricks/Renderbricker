@@ -98,6 +98,11 @@ def remove_steps(context, whole):
             n += 1
             if n % 100 == 0:
                 yield 0.15 * n / len(obs), f"objects back to their import {n} / {len(obs)}"
+    back = kept = 0                     # linked parts: from the stand-in back to the linked mesh (rbcore/linked.py)
+    for me, gobs in groups.items():
+        if core.is_stand_in(me):
+            b, k = core.restore_linked(me, gobs)
+            back, kept = back + b, kept + k
     originals = set(groups)
     if whole:
         for m in bpy.data.meshes:
@@ -137,15 +142,22 @@ def remove_steps(context, whole):
             if k % 50 == 0:
                 yield 0.15 + 0.25 * k / len(todo), f"parts back to their import {k} / {len(todo)}"
         core.restore_shader_radius_of([me for me, _c in todo])     # the importer's own Bevel value (UPDATES #43)
+        gone = []                           # stand-ins no object uses any more
         for me, _c in todo:
+            stand = core.is_stand_in(me)
             for key in [key for key in me.keys() if key.startswith("rb_")]:
-                me.pop(key, None)
+                if not (stand and key in core.LINKED_KEYS):     # a stand-in that stays keeps what it stands for
+                    me.pop(key, None)
             me.use_fake_user = False
+            if stand and me.users == 0:
+                gone.append(me)
         removed = 0
         for i in range(0, len(doomed), BATCH):
             yield 0.4 + 0.55 * i / len(doomed), f"deleting the copies {i} / {len(doomed)}"
             bpy.data.batch_remove(doomed[i:i + BATCH])
             removed += len(doomed[i:i + BATCH])
+        if gone:
+            bpy.data.batch_remove(gone)
     finally:
         if began:
             core.copy_index_end()
@@ -164,7 +176,10 @@ def remove_steps(context, whole):
     core.cleanup_libraries()
     left = sum(1 for m in bpy.data.meshes if m.get("rb_original"))
     return (f"Removed from {len(obs)} objects" + (" in the whole file" if whole else "")
-            + f", {removed} copies deleted" + (f"; {left} copies stay (used outside the scope)" if left else ""))
+            + f", {removed} copies deleted" + (f"; {left} copies stay (used outside the scope)" if left else "")
+            + (f"; {back} linked part{'' if back == 1 else 's'} back on their linked mesh" if back else "")
+            + (f"; {kept} linked part{'' if kept == 1 else 's'} keep{'s' if kept == 1 else ''} their local mesh"
+               " (the linked mesh was not found)" if kept else ""))
 
 
 class MECSUB_OT_remove(convert._Phased, bpy.types.Operator):
