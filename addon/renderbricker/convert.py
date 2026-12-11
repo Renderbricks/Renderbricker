@@ -451,7 +451,9 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         core.SHADING = "mecabricks" if s.variant == 'A' else "geometric"
         core.SMOOTH_MAPS = maps_on(s)
         common.edge_settings(s)
-        items = list(common.by_mesh(common.targets(context)).items())
+        # parts on linked meshes (a linked rig with a library override) go through local stand-ins (rbcore/linked.py);
+        # a second call for the same click finds them in place
+        items = list(core.stand_ins(common.by_mesh(common.targets(context))).items())
         if s.edges == 'SHADER' or core.SHADER_TOO:     # the Radius reaches the importer's Bevel value at once: no new copies
             core.set_shader_radius_of([core.original_of(me) for me, _obs in items], core.shader_radius())
         common.shader_too(context)              # copies made before take the test switch Bevel shader too (#52)
@@ -484,6 +486,10 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             self.report({'WARNING'}, s.summary)
             return False
         self.items, fresh = self.collect(context)
+        if not self.items and not fresh and core.LINKED_REPORT["skipped"] + core.LINKED_REPORT["copies"]:
+            s.summary = "Nothing to convert: " + core.linked_text() + " - make a library override of the linked model first"
+            self.report({'WARNING'}, s.summary)
+            return False
         self.mem_short = []                    # (mesh, message): parts skipped for memory, named in the summary
         for me, obs in fresh:                  # up to date: only new or switched-off links join the copy
             for ob in obs:
@@ -595,8 +601,9 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         for _me, obs in self.items:
             for ob in obs:
                 ob.pop("rb_off", None)
-        if bpy.data.is_dirty:
+        if bpy.data.is_dirty or core.LINKED_CHANGED[0]:   # the workers read the stand-ins from the file
             bpy.ops.wm.save_mainfile()
+            core.LINKED_CHANGED[0] = False
         opts = ["--view-level", str(s.view_level), "--render-level", str(s.render_level),
                 "--shading", "mecabricks" if s.variant == 'A' else "geometric",
                 "--smooth-maps", "1" if maps_on(s) else "0",
@@ -748,7 +755,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                      + (f", T points pinned {getattr(self, 'tpoints', 0)}" if core.METHOD == "weld"
                         else f", T fans creased {self.fans}")
                      + (f", unresolved {self.unresolved}" if self.unresolved else "")
-                     + (f", folds left {self.folds}" if self.folds else ""))
+                     + (f", folds left {self.folds}" if self.folds else "")
+                     + (", " + core.linked_text() if core.linked_text() else ""))
         if getattr(self, "cache_part", None) is None and maps_on(s) and not self.cancelled:   # scripts (execute)
             try:
                 self.maps_rep = core.fit_maps(self.map_pairs(context))
