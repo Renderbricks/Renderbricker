@@ -18,6 +18,7 @@
     welding   the conversion of one part: weld, creases, repair, bake (process), further levels
     memory    memory estimates and the number of Blender processes
     cache     the cache file next to the scene
+    linked    linked originals (library overrides): a local stand-in per linked mesh, and the way back
     renderfile  the render scene: a second file, complete without the add-on and the cache
     workers   several Blender processes (shares, segments, merge)
     camera    the render camera
@@ -35,9 +36,9 @@ Without a window: blender -b scene.blend --python rbcore/run.py -- result.blend 
 """
 import importlib, sys, types as _types
 
-from . import config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, welding, batches, memory, cache, workers, camera, engine, studio, scale, renderfile, headless, colors
+from . import config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors
 
-MODULES = (config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, welding, batches, memory, cache, workers, camera, engine, studio, scale, renderfile, headless, colors,)
+MODULES = (config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors,)
 
 def _owners(modules):
     """name -> module that defines it: everything a module binds itself (functions and classes defined

@@ -20,6 +20,16 @@ def render_scene_path(blend):
     return os.path.splitext(blend)[0] + "_render.blend"
 
 
+def _partial_size(path):
+    """Size of the file Blender is writing (<file>@), 0 when there is none. One look only: Blender renames it when
+    done, also between an exists() and a getsize() (11.12.2026, WinError 2 although the scene was written)."""
+    import os
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
 def render_scene_steps():
     """Generator (as write_cache_steps): yields (fraction, text[, waiting]) and returns
     {"path", "size", "objects", "copies"}. Writes a copy of the open scene as it is now (unsaved
@@ -74,7 +84,7 @@ def render_scene_steps():
 
         while proc.poll() is None:
             drain()
-            size = os.path.getsize(out + "@") if os.path.exists(out + "@") else 0     # Blender writes <file>@ first
+            size = _partial_size(out + "@")                 # Blender writes <file>@ first
             if size:
                 yield (0.7 + 0.3 * min(0.98, size / est), f"writing the render scene {size / 1e9:.2f} GB", True)
             else:

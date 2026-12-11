@@ -7,7 +7,7 @@ One entry, four roles - main() picks the role from the options:
   none of these                   the parent (_parent): converts alone or starts workers, writes the cache file,
                                   saves the result"""
 import bpy, datetime, json, os, tempfile, time
-from . import bevel, cache as cache_mod, camera, config, copies, maps, memory, renderfile, workers
+from . import bevel, cache as cache_mod, camera, config, copies, linked, maps, memory, renderfile, workers
 
 
 def _copies_outside(users):
@@ -51,7 +51,9 @@ def _users_in_scope():
         keep = set(json.load(open(config.opt("--objects", ""), encoding="utf-8")))
         users = {me: [o for o in obs if o.name in keep] for me, obs in users.items()}
         users = {me: obs for me, obs in users.items() if obs}
-    return users
+    # parts on linked meshes (a linked rig with a library override) go through local stand-ins (linked.py); in a
+    # worker it changes nothing: the parent's scene already holds them
+    return linked.stand_ins(users)
 
 
 def _worker(users, weight, total_w):
@@ -125,6 +127,8 @@ def _parent(users, weight, total_w):
          f"scene: {bpy.data.filepath}\nresult: {config.TARGET}\n"
          f"settings: viewport {config.VIEW_LEVEL}, render {config.RENDER_LEVEL}, variant "
          f"{'A' if config.SHADING == 'mecabricks' else 'B'}\n")
+    if linked.linked_text():
+        workers.say("LINKED " + linked.linked_text())
     skipped, failed = _convert(users, weight, total_w)
     if skipped:
         workers.say(f"SKIPPED for memory: {len(skipped)} meshes ({', '.join(skipped[:5])}) - close other programs and run again")
@@ -163,7 +167,9 @@ def _convert(users, weight, total_w):
         workers.say(f"MEMORY {memory.LAST_MEMORY_PLAN[0]}")
     if jobs > 1:
         scene_path = None
-        if clean:                   # the workers open the cleaned scene, not the file on disk
+        # the workers open the cleaned scene, or the scene with the stand-ins of linked meshes (linked.py) - not the
+        # file on disk; a file stores linked meshes as placeholders the workers never load (writefile.cc:1371)
+        if clean or linked.LINKED_CHANGED[0]:
             scene_path = os.path.join(tempfile.gettempdir(), f"rb_clean_{os.getpid()}.blend")
             bpy.ops.wm.save_as_mainfile(filepath=scene_path, copy=True, relative_remap=True, compress=False)
         try:

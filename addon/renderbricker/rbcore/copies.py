@@ -10,6 +10,14 @@ def original_of(me):
     return bpy.data.meshes.get((name, None), me) if name else me     # the local one (run 65)
 
 
+STAND_IN = "rb_linked"                 # on a local mesh: the name of the linked mesh it stands in for (linked.py)
+
+
+def is_stand_in(me):
+    """A local stand-in of a linked original (library overrides, linked.py) - never a copy."""
+    return me is not None and bool(me.get(STAND_IN)) and not me.get("rb_original")
+
+
 def source_hash(me):
     """Fingerprint of an import's geometry (UPDATES #18): positions, corners and UVs. Stored on every copy as
     rb_src when it is baked; Apply converts a mesh again when its import no longer matches - an edit in Edit Mode
@@ -265,7 +273,9 @@ def render_targets(obs):
         rc = copy_of(orig, "render")
         if rc is None or ob.data == rc:
             continue
-        if ob.data == copy_of(orig, "view") or (ob.data == orig and (ob.get("rb_on") or orig not in marked)):
+        # a stand-in is converted by itself: an override object loses rb_on when the file is opened again
+        if ob.data == copy_of(orig, "view") or (ob.data == orig and (ob.get("rb_on") or is_stand_in(orig)
+                                                                     or orig not in marked)):
             out.append((ob, rc))
     return out
 
