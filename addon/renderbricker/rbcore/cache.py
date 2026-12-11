@@ -32,7 +32,7 @@ def cache_path_for(blend, tag=None):
 def cache_library():
     """The library the copies are linked from (None without a cache)."""
     for m in bpy.data.meshes:
-        if m.library is not None and (m.get("rb_original") or m.name.rsplit(" L", 1)[-1].isdigit()):
+        if m.library is not None and (m.get("rb_original") or (" L" in m.name and m.name.rsplit(" L", 1)[-1].isdigit())):
             return m.library
     return None
 
