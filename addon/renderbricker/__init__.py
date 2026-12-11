@@ -204,7 +204,7 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.Scene.mecsub = PointerProperty(type=props.MECSUB_Settings)
     color_shelf.register_properties()        # window manager: the switch, target, Show, Group, Recent
-    color_shelf.ensure_library()             # the asset library "Renderbricker Colors" (5.0+; written only if not right)
+    color_shelf.ensure_library()             # library "Renderbricker Colors" (5.0+; written only if not right)
     for lst, fn in HANDLERS:
         if fn not in lst:
             lst.append(fn)
