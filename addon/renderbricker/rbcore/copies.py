@@ -18,6 +18,47 @@ def is_stand_in(me):
     return me is not None and bool(me.get(STAND_IN)) and not me.get("rb_original")
 
 
+NOLOGO = "rb_nologo"        # on a copy: the version of its level without stud logos; on an object: it shows that
+#                             version; on a collection: its switch is off (logos.py, UPDATES #84)
+NOLOGO_TAIL = " NL"         # the version's name: "<original> L<level> NL"
+LOGO_COUNT = "rb_logo_n"    # on a bevelled copy: logo faces marked before the bevel (logos.mark_children, 0: none);
+#                             a copy bevelled by an older version has none - its logos cannot be told
+
+
+def is_nologo(me):
+    return me is not None and bool(me.get(NOLOGO))
+
+
+def wants_nologo(ob):
+    """The object is to show no stud logos: its mark, or what it shows (an override object loses the mark when the
+    file is opened again)."""
+    return bool(ob.get(NOLOGO)) or is_nologo(ob.data)
+
+
+def copy_name(orig_name, level, nologo=False):
+    return f"{orig_name} L{level}" + (NOLOGO_TAIL if nologo else "")
+
+
+def version_of(orig, which="view", nologo=False):
+    """The viewport or render copy in the wanted version; the other version when that one is not in the file (a part
+    without logos has one copy; a copy with logos that nobody showed is gone); None at level 0."""
+    name = orig.get(f"rb_{which}", "")
+    if not name:
+        return None
+    full = bpy.data.meshes.get((name, None))
+    if full is not None and not nologo:
+        return full                                 # the way of every scene without the switch
+    return bpy.data.meshes.get((name + NOLOGO_TAIL, None)) or full
+
+
+def copy_versions(orig):
+    """({level: copy with logos}, {level: version without})."""
+    full, without = {}, {}
+    for m in all_copies(orig):
+        (without if m.get(NOLOGO) else full)[int(m.get("rb_level", 0))] = m
+    return full, without
+
+
 def source_hash(me):
     """Fingerprint of an import's geometry (UPDATES #18): positions, corners and UVs. Stored on every copy as
     rb_src when it is baked; Apply converts a mesh again when its import no longer matches - an edit in Edit Mode
@@ -251,11 +292,13 @@ def point_links(obs, orig, which="view"):
     """Let the objects use the viewport (or render) copy of their original. They are marked as converted (rb_on): at
     viewport level 0 they show the original like an object of the same mesh outside the scope, and only the marked
     ones go to the render copy for F12 (UPDATES #24)."""
-    target = copy_of(orig, which) or orig
-    converted = target is not orig or copy_of(orig, "render") is not None
+    target = version_of(orig, which) or orig
+    without = version_of(orig, which, True) or orig if any(ob.get(NOLOGO) for ob in obs) else target
+    converted = target is not orig or version_of(orig, "render") is not None
     for ob in obs:
-        if ob.data != target:
-            ob.data = target
+        target_ob = without if ob.get(NOLOGO) else target
+        if ob.data != target_ob:
+            ob.data = target_ob
         if converted and not ob.get("rb_on"):
             ob["rb_on"] = 1
 
@@ -270,12 +313,14 @@ def render_targets(obs):
     out = []
     for ob in obs:
         orig = original_of(ob.data)
-        rc = copy_of(orig, "render")
+        nologo = wants_nologo(ob)
+        rc = version_of(orig, "render", nologo)
         if rc is None or ob.data == rc:
             continue
         # a stand-in is converted by itself: an override object loses rb_on when the file is opened again
-        if ob.data == copy_of(orig, "view") or (ob.data == orig and (ob.get("rb_on") or is_stand_in(orig)
-                                                                     or orig not in marked)):
+        # on the view copy - in either version: a click on Stud Logos stopped in between left this one behind
+        if ob.data in (version_of(orig, "view", nologo), version_of(orig, "view", not nologo)) or (ob.data == orig and (
+                ob.get("rb_on") or is_stand_in(orig) or orig not in marked)):
             out.append((ob, rc))
     return out
 
@@ -296,28 +341,50 @@ def bake_quality(me):
     return config.BAKE_QUALITY if len(me.polygons) <= config.QUALITY_FACE_LIMIT else config.BAKE_QUALITY_LARGE
 
 
-def copies_by_level(orig):
-    return {int(m.get("rb_level", 0)): m for m in all_copies(orig)}
+def copies_by_level(orig, nologo=False):
+    """{level: copy} - the copies with stud logos, or the versions without."""
+    return copy_versions(orig)[1 if nologo else 0]
 
 
-def missing_levels(orig, view, render):
-    have = copies_by_level(orig)
-    return sorted(lv for lv in {view, render} - {0} if lv not in have)
+def missing_levels(orig, view, render, obs=()):
+    """The levels that must be baked. A level whose version without logos is there needs no copy with logos as long
+    as none of the objects `obs` shows logos."""
+    full, without = copy_versions(orig)
+    with_logos = bool(full) or not without or any(not ob.get(NOLOGO) for ob in obs)
+    return sorted(lv for lv in {view, render} - {0} if lv not in full and (with_logos or lv not in without))
 
 
-def up_to_date(orig, view, render):
+def up_to_date(orig, view, render, obs=()):
     """The copies of this mesh for the viewport and render level exist and come from the current rules,
     variant and method and the import was not edited since (rb_src) - Apply can skip the mesh (user, 2026-09-28).
-    Copies made before 1.0.0 carry no rules version, before 1.2.6 no source fingerprint: converted again."""
-    have = copies_by_level(orig)
+    Copies made before 1.0.0 carry no rules version, before 1.2.6 no source fingerprint: converted again.
+    A level counts in either version, with or without stud logos; where both are there, both must be current. With
+    `obs` also what these objects ask for: logos whose copy has left the file, or none on a bevelled copy of an older
+    version that does not say which faces are a logo (LOGO_COUNT)."""
+    full, without = copy_versions(orig)
     need = {lv for lv in (view, render) if lv}
-    if not need or any(lv not in have for lv in need):
+    if not need or any(lv not in full and lv not in without for lv in need):
+        return False
+    if any(lv not in full for lv in need) and any(not ob.get(NOLOGO) for ob in obs):
+        return False
+    if any(lv not in without and bevel.is_bevelled(full[lv]) and LOGO_COUNT not in full[lv] for lv in need) \
+            and any(ob.get(NOLOGO) for ob in obs):
         return False
     src = source_hash(orig)
-    return all(have[lv].get("rb_rules") == config.RULES_VERSION and have[lv].get("rb_variant") == config.SHADING
-               and (have[lv].get("rb_method") == "weld") == (config.METHOD == "weld")
-               and have[lv].get("rb_src") == src
-               and bevel.is_current(have[lv]) for lv in need)   # Edges (UPDATES #43)
+    return all(is_current(have[lv], src) for have in (full, without) for lv in need if lv in have)
+
+
+def is_current(cp, src):
+    """The copy comes from the current rules, variant, method and edges and from the import of the hash `src`."""
+    return (cp.get("rb_rules") == config.RULES_VERSION and cp.get("rb_variant") == config.SHADING
+            and (cp.get("rb_method") == "weld") == (config.METHOD == "weld")
+            and cp.get("rb_src") == src and bevel.is_current(cp))   # Edges (UPDATES #43)
+
+
+def same_bake(a, b):
+    """Two copies of a part were made with the same rules and settings from the same import."""
+    return all(a.get(k) == b.get(k) for k in ("rb_rules", "rb_variant", "rb_method", "rb_src", bevel.EDGE_MARK,
+                                              "rb_edges_v"))
 
 
 MASTER_COLL = "Renderbricks Masters"

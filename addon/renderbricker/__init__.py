@@ -78,6 +78,7 @@ _sys.modules[__name__].__class__ = _Package
 classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Settings, props.MECSUB_UL_collections,
            props.MECSUB_OT_collection_add, props.MECSUB_OT_collection_remove, props.MECSUB_OT_collection_clear,
            props.MECSUB_MT_collection_add, props.MECSUB_MT_collection_remove, logfile.MECSUB_OT_open_log, convert.MECSUB_OT_apply, convert.MECSUB_OT_check, convert.MECSUB_OT_levels, operators.MECSUB_OT_toggle,
+           operators.MECSUB_OT_logos,
            operators.MECSUB_OT_remove, operators.MECSUB_OT_clear_scene, operators.MECSUB_OT_select,
            operators.MECSUB_OT_headless,
            materials_ui.MECSUB_OT_material_system, materials_ui.MECSUB_OT_materials_reconcile,
@@ -138,6 +139,10 @@ def _unlock(*args):
         n = 0
     try:
         core.override_materials()               # cache copies: materials of the original on the mesh
+    except Exception:
+        pass
+    try:
+        core.marks_on_load()                    # Stud Logos on library overrides (logos.py)
     except Exception:
         pass
     try:

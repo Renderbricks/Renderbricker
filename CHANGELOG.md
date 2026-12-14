@@ -15,6 +15,7 @@ documentation changes are not.
 - **Save Render Scene no longer fails at the end now and then.** The render scene was written, but the button could still report "Render scene failed" with a missing file.
 - **The website in About.** The first link of the sub-panel *About* opens the Renderbricks website, [renderbricks.virtualrepublic.org](https://renderbricks.virtualrepublic.org/).
 - **Transparency note in About.** The sub-panel *About* says that Renderbricker was developed with AI assistance – directed, tested and approved by the author – and that the training options of the AI services used are switched off.
+- **Stud logos per collection.** Each row of the collection list has a button that shows and renders the parts of that collection and its child collections without the logos on their studs – and with them again, at any time, without a new import. In a large scene the logos are close to half of all faces: a background without them needs less memory and the viewport gets faster; the render time stays the same. A part that also lies in a collection with logos keeps them. The switch is saved with the scene; Apply, the levels, the cache file, *Convert Headless* and *Save Render Scene* follow it.
 
 ## [1.6.0] – 2026-12-07
 

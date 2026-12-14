@@ -90,6 +90,7 @@ the Radius / MATCH[1], the value that looks that size (shader_radius). The impor
 
 A live modifier on the objects is not used: thousands of bricks share one baked copy, and the cache file holds it.
 """
+import contextlib
 import math
 import bpy
 import bmesh
@@ -132,6 +133,21 @@ def signature():
     if EDGES != "bevel":
         return ""
     return f"{edge_radius():.3f}/{max(1, min(int(BEVEL_SEGMENTS), SEGMENTS_MAX))}"
+
+
+@contextlib.contextmanager
+def edges_of(cp):
+    """While it runs, the settings of the edges are those the copy `cp` was made with, not those of the panel."""
+    global EDGES, EDGE_RADIUS, BEVEL_SEGMENTS
+    was = EDGES, EDGE_RADIUS, BEVEL_SEGMENTS
+    radius, _, segments = cp.get(EDGE_MARK, "").partition("/")
+    EDGES = "bevel" if radius else "shader"
+    if radius:
+        EDGE_RADIUS, BEVEL_SEGMENTS = float(radius), int(segments)
+    try:
+        yield
+    finally:
+        EDGES, EDGE_RADIUS, BEVEL_SEGMENTS = was
 
 
 def edge_radius():

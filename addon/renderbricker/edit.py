@@ -69,9 +69,10 @@ def finish_one(context, name):
         return ""
     # the links switched by Tab; none when the import was edited with Subdivision OFF - they stay OFF
     obs = [bpy.data.objects[n] for n in names if n in bpy.data.objects and bpy.data.objects[n].data == me]
+    core.sync_logo_state(obs)
     s = context.scene.mecsub
     _settings(context)          # before the check: a new session's core holds its defaults (UPDATES #64)
-    if core.up_to_date(me, s.view_level, s.render_level):     # not changed: back on its copies
+    if core.up_to_date(me, s.view_level, s.render_level, obs):     # not changed: back on its copies
         if obs:
             core.point_links(obs, me, "view")
         return f"{me.name}: not changed" if obs else ""
@@ -91,6 +92,12 @@ def uncached(context=None):
         if m.library is None and m.override_library is None and m.users and m.get("rb_original"):
             out.add(m["rb_original"])
     return sorted(out)
+
+
+def uncached_word():
+    """What the parts of uncached() are called: edited - or changed, when a switch of Stud Logos is among them."""
+    return "changed" if any(m.get(core.NOLOGO) and m.users and m.library is None and m.override_library is None
+                            for m in bpy.data.meshes) else "edited"
 
 
 class MECSUB_OT_edit_mode(bpy.types.Operator):
@@ -213,6 +220,8 @@ def _run_cache_update():
     would forget the button)."""
     if _CACHING[0] or not uncached():
         return None
+    if bpy.context.scene.mecsub.running:    # Apply saves before its Blenders start, and takes these copies along itself
+        return 1.0
     _CACHING[0] = True
     try:
         with bpy.context.temp_override(**_context_override()):
