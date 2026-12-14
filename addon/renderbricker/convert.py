@@ -84,8 +84,10 @@ def write_cache(context):
     s = context.scene.mecsub
     if not s.use_cache:
         n = core.uncache()                  # a scene converted with the cache before (1.9.0/1.9.1)
+        core.release_versions()             # stud logos: without a cache file nothing unused stays (logos.py)
         return f", materials back on the meshes of {n} objects" if n else ""
     if not bpy.data.filepath:
+        core.release_versions()
         return ", copies kept in the scene (save the scene to use the cache file)"
     path = core.cache_path_for(bpy.data.filepath)
     t = time.time()
@@ -456,6 +458,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         items = list(core.stand_ins(common.by_mesh(common.targets(context))).items())
         if s.edges == 'SHADER' or core.SHADER_TOO:     # the Radius reaches the importer's Bevel value at once: no new copies
             core.set_shader_radius_of([core.original_of(me) for me, _obs in items], core.shader_radius())
+        core.sync_logo_state([o for _me, obs in items for o in obs])   # the collections' Stud Logos (UPDATES #84)
         common.shader_too(context)              # copies made before take the test switch Bevel shader too (#52)
         self.scope_items = items
         if self.force:
@@ -464,7 +467,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         try:
             todo, fresh = [], []
             for me, obs in items:
-                ok = core.up_to_date(me, s.view_level, s.render_level)
+                ok = core.up_to_date(me, s.view_level, s.render_level, obs)
                 if ok and maps_on(s):       # converted before the option was on: marked now, or converted again (#40)
                     ok = core.mark_existing(me, core.all_copies(me))
                 (fresh if ok else todo).append((me, obs))
@@ -495,7 +498,11 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         for me, obs in fresh:                  # up to date: only new or switched-off links join the copy
             for ob in obs:
                 ob.pop("rb_off", None)
+            if any(ob.get(core.NOLOGO) for ob in obs):
+                core.make_versions(core.original_of(me))
             core.point_links(obs, me, "view")
+        if not (s.use_cache and bpy.data.filepath):
+            core.release_versions()         # (with nothing to convert, write_cache below is never reached)
         self.skipped = len(fresh)
         self.maps_rep = None
         only_maps = not self.items and maps_on(s) and core.maps_pending(self.map_pairs(context))
@@ -679,7 +686,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                 _reps, rest, n = st
                 self.merge_gen = None
                 self.cache_part = f", {n} copies in {os.path.basename(path)}"
-                if not rest:                 # all copies are in the cache file already
+                if not rest and not core.pending_copies():      # all copies are in the cache file already
                     self.tail = [t for t in self.tail if t[1] != self._cache_phase]
                 phase("cache file written and linked", self.merge_t0)
             else:
@@ -815,7 +822,7 @@ class MECSUB_OT_check(_Stepped, bpy.types.Operator):
     def step(self, context, i):
         s = context.scene.mecsub
         me, obs = self.items[i]
-        cp = core.copy_of(me, "render") or core.copy_of(me, "view")
+        cp = core.version_of(me, "render") or core.version_of(me, "view")
         if cp is None:                  # not converted (skipped for memory, or new): listed, select it with the arrow
             self.bad += 1               # (maintainer 2026-11-30: „Check zeigt dann, welche Teile nicht konvertiert
             common.add_problem(s, obs[0], me, "not converted")      # wurden?“)
@@ -851,11 +858,12 @@ class MECSUB_OT_levels(_Stepped, bpy.types.Operator):
         common.object_mode(context)
         s = context.scene.mecsub
         self.items = props._processed_groups(context)         # builds the copy index (run 72)
+        core.sync_logo_state([o for _me, obs in self.items for o in obs])
         self.view, self.render = s.view_level, s.render_level
         self.baked = 0
         self.t0 = time.time()
         self.cache_part, self.tail_pending = None, None
-        need = any(core.missing_levels(core.original_of(me), self.view, self.render) for me, _ in self.items)
+        need = any(core.missing_levels(core.original_of(me), self.view, self.render, obs) for me, obs in self.items)
         self.tail = [("writing the cache file", self._cache_phase)] if need else []   # a pure switch writes nothing
         if not self.items:
             core.copy_index_end()
@@ -874,7 +882,7 @@ class MECSUB_OT_levels(_Stepped, bpy.types.Operator):
 
     def step(self, context, i):
         me, obs = self.items[i]
-        if core.missing_levels(core.original_of(me), self.view, self.render):
+        if core.missing_levels(core.original_of(me), self.view, self.render, obs):
             core.batches.check_or_cells(me, max(self.view, self.render))
         self.baked += core.set_levels(me, self.view, self.render, obs)
         if i == len(self.items) - 1:

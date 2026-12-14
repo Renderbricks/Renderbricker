@@ -7,7 +7,7 @@ One entry, four roles - main() picks the role from the options:
   none of these                   the parent (_parent): converts alone or starts workers, writes the cache file,
                                   saves the result"""
 import bpy, datetime, json, os, tempfile, time
-from . import bevel, cache as cache_mod, camera, config, copies, linked, maps, memory, renderfile, workers
+from . import bevel, cache as cache_mod, camera, config, copies, linked, logos, maps, memory, renderfile, workers
 
 
 def _copies_outside(users):
@@ -53,7 +53,9 @@ def _users_in_scope():
         users = {me: obs for me, obs in users.items() if obs}
     # parts on linked meshes (a linked rig with a library override) go through local stand-ins (linked.py); in a
     # worker it changes nothing: the parent's scene already holds them
-    return linked.stand_ins(users)
+    users = linked.stand_ins(users)
+    logos.sync_logo_state([o for obs in users.values() for o in obs])      # the collections' Stud Logos (UPDATES #84)
+    return users
 
 
 def _worker(users, weight, total_w):
@@ -192,8 +194,9 @@ def _write_result():
     if "--setup" in config.args:            # headless, scene never set up: the result gets the render camera
         workers.say("CAMERA " + camera.render_camera_on(bpy.context.scene, config.opt("--setup", "")))
     cache = config.opt("--cache", "")
-    pending = any(m.get("rb_original") and m.library is None and m.override_library is None for m in bpy.data.meshes)
-    if cache and (cache_mod.CACHE_WRITTEN[0] is None or pending):   # not yet (all) by the workers' merge
+    if not cache:
+        logos.release_versions()            # nothing unused in a result without a cache file
+    if cache and (cache_mod.CACHE_WRITTEN[0] is None or cache_mod.pending_copies()):   # not yet (all) by the workers' merge
         t_c = time.time()
         n = cache_mod.write_cache(cache)
         workers.say(f"CACHE {n} copies in {cache} ({time.time() - t_c:.0f} s)")

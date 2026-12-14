@@ -164,6 +164,16 @@ def cached(orig):
     return orig is not None and any(k.startswith(CACHE_KEEP) for k in orig.keys())
 
 
+def keep_key(cp):
+    """The property of an original that holds this copy of the cache in the file (CACHE_KEEP)."""
+    return f"{CACHE_KEEP}{int(cp['rb_level'])}{'N' if copies.is_nologo(cp) else ''}"
+
+
+def pending_copies():
+    """Copies that lie in the scene file itself, not in a cache file."""
+    return any(m.get("rb_original") and m.library is None and m.override_library is None for m in bpy.data.meshes)
+
+
 def object_materials(ob, orig, on=True):
     """Materials of the original on the object's slots (on) or back on the mesh (off). A slot with a Color Shelf
     copy (colors.slot_copies) keeps the copy on the object in both states (UPDATES #82)."""
@@ -251,8 +261,9 @@ def _level_of(name):
 
 def _index(c):
     """Phase 1 of write_cache_steps: reads the scene, changes nothing. Adds copies_of {original name: its
-    copies}, origs (the processed originals), users {original name: its objects}, shown {object name: the
-    level it shows now} and want {original name: {'view' / 'render': level}}."""
+    copies}, origs (the processed originals), users {original name: its objects}, shown {object name: (the
+    level it shows now, without stud logos)}, want {original name: {'view' / 'render': level}} and vers {original
+    name: the versions in use - False with stud logos, True without (logos.py)}."""
     # indexes: copies and objects per original (local data-blocks; linked ones are references)
     copies_of, local = {}, {}
     for m in bpy.data.meshes:
@@ -269,9 +280,13 @@ def _index(c):
             if key in users and (ob.data.get("rb_original") or ob.data == local.get(key)):
                 users[key].append(ob)
     # what every object shows now: its original (0) or a copy of a level - kept as it is
-    shown = {ob.name: (int(ob.data["rb_level"]) if ob.data.get("rb_original") else
-                       (-1 if ob.get("rb_show_view") else 0))
+    shown = {ob.name: ((int(ob.data["rb_level"]), copies.is_nologo(ob.data)) if ob.data.get("rb_original") else
+                       (-1 if ob.get("rb_show_view") else 0, bool(ob.get(copies.NOLOGO))))
              for obs in users.values() for ob in obs}
+    vers = {}
+    for name, obs in users.items():
+        there = any(copies.is_nologo(cp) for cp in copies_of.get(name, ()))
+        vers[name] = {there and shown[ob.name][1] for ob in obs} or {False}
     want = {}
     for orig in origs:
         want[orig.name] = {}
@@ -280,7 +295,7 @@ def _index(c):
             lv = int(cp["rb_level"]) if cp is not None else _level_of(orig.get(f"rb_{w}", ""))
             if lv:
                 want[orig.name][w] = lv
-    c.copies_of, c.origs, c.users, c.shown, c.want = copies_of, origs, users, shown, want
+    c.copies_of, c.origs, c.users, c.shown, c.want, c.vers = copies_of, origs, users, shown, want, vers
 
 
 def _objects_to_originals(c):
@@ -298,8 +313,8 @@ def _objects_to_originals(c):
 def _sort_copies(c, fresh):
     """Phase 3: which copies go where. Adds new (baked here, to write), drop (local, of a level nobody wants),
     old (overrides and links of an earlier cache), carry {earlier cache file: names of the copies to take
-    over} and names (every copy the new cache file holds). The new copies get their cache name and empty
-    material slots."""
+    over}, names (every copy the new cache file holds) and link (those of them this scene links: the versions in
+    use). The new copies get their cache name and empty material slots."""
     copies_of, want = c.copies_of, c.want
     fresh = set(fresh)
     # new copies (local, baked here) to write; copies of an earlier cache (overrides or linked)
@@ -312,23 +327,37 @@ def _sort_copies(c, fresh):
                 (new if int(cp.get("rb_level", 0)) in levels else drop).append(cp)
             else:
                 old.append(cp)
-    have_new = {(cp["rb_original"], int(cp["rb_level"])) for cp in new} | fresh
+    def ver(cp):
+        return cp["rb_original"], int(cp["rb_level"]), copies.is_nologo(cp)
+
+    have_new = {ver(cp) for cp in new} | {(o, lv, False) for o, lv in fresh}
     carry, keys = {}, set(have_new)
+    carried = []
     for cp in old:
         ref = cp.override_library.reference if cp.override_library is not None else cp
         if ref is None or ref.library is None or getattr(ref, "is_missing", False):
             continue
-        key = (cp["rb_original"], int(cp["rb_level"]))
+        key = ver(cp)
         if key not in keys and key[1] in set(want.get(key[0], {}).values()):
             keys.add(key)
             carry.setdefault(bpy.path.abspath(ref.library.filepath), []).append(ref.name)
+            carried.append((key, ref))
+    # a copy with stud logos nobody shows lies in the earlier file only, not linked: it goes along with its version
+    # without (both are of one bake) - with the weld method it costs minutes to make again, not seconds
+    for (o, lv, without), ref in carried:
+        if without and (o, lv, False) not in keys:
+            keys.add((o, lv, False))
+            carry[bpy.path.abspath(ref.library.filepath)].append(copies.copy_name(o, lv))
     for cp in new:
-        cp.name = f"{cp['rb_original']} L{int(cp['rb_level'])}"
+        cp.name = copies.copy_name(*ver(cp))
         for i in range(len(cp.materials)):
             cp.materials[i] = None           # the overrides get the materials in this file
     names = ({cp.name for cp in new} | {n for ns in carry.values() for n in ns}
              | {f"{o} L{lv}" for o, lv in fresh})
-    c.new, c.drop, c.old, c.carry, c.names = new, drop, old, carry, names
+    # linked are the versions in use, and the copy with logos of a part that has no version without
+    idle = {copies.copy_name(o, lv, v) for o, lv, v in keys
+            if v not in c.vers.get(o, {False}) and (v or (o, lv, True) in keys)}
+    c.new, c.drop, c.old, c.carry, c.names, c.link = new, drop, old, carry, names, names - idle
 
 
 def _write_file_steps(c):
@@ -394,22 +423,47 @@ def _remove_copies(c):
     cleanup_libraries()
 
 
+def _link_text(path):
+    """What the bar says while the cache file is linked: one call without progress."""
+    est = os.path.getsize(path) / LINK_RATE[0]
+    return f"linking the cache file (about {est:.0f} s)" if est >= 3 else "linking the cache file"
+
+
 def _link_steps(c):
     """Phase 6 (generator): the copies of the cache file at c.path linked into this file. Returns the linked
     meshes."""
-    path, names = c.path, c.names
+    path, names = c.path, c.link
     # one call without progress: in portions every call reads the file again (Dungeon: all at
     # once 36 s, 12 portions 63 s, run 70) - instead an estimate from the size and the speed of
     # the last link on this computer
     size = os.path.getsize(path)
-    est = size / LINK_RATE[0]
-    yield (0.78, f"linking the cache file (about {est:.0f} s)" if est >= 3 else "linking the cache file")
+    yield (0.78, _link_text(path))
     t_link = time.time()
     with bpy.data.libraries.load(path, link=True, relative=bpy.data.filepath != "") as (src, dst):
         dst.meshes = [n for n in src.meshes if n in names]
     if size > 50e6:
         LINK_RATE[0] = size / max(0.5, time.time() - t_link)
     return [r for r in dst.meshes if r is not None]
+
+
+def _override(ref):
+    """A library override of the linked copy `ref`."""
+    ov = ref.override_create(remap_local_usages=False)     # one by one with remap: 192 s (run 65)
+    if ov is None:          # 5.3: a linked mesh without a user counts as indirect - a user first (run 71)
+        ref.use_fake_user = True
+        ov = ref.override_create(remap_local_usages=False)
+        ref.use_fake_user = False
+    if ov is None:
+        raise RuntimeError(f"Blender {bpy.app.version_string} made no override of {ref.name}")
+    return ov
+
+
+def _hold(orig, cp):
+    """The override `cp` of a copy gets the materials of its original, which keeps it in the file."""
+    for i, mt in enumerate(orig.materials):
+        if i < len(cp.materials):
+            cp.materials[i] = mt
+    orig[keep_key(cp)] = cp                 # keeps the copy nobody shows in the file
 
 
 def _override_steps(c, refs_new):
@@ -419,32 +473,48 @@ def _override_steps(c, refs_new):
     origs, users, shown, want = c.origs, c.users, c.shown, c.want
     by_orig = {}
     for i, ref in enumerate(refs_new):
-        ov = ref.override_create(remap_local_usages=False)     # one by one with remap: 192 s (run 65)
-        if ov is None:          # 5.3: a linked mesh without a user counts as indirect - a user first (run 71)
-            ref.use_fake_user = True
-            ov = ref.override_create(remap_local_usages=False)
-            ref.use_fake_user = False
-        if ov is None:
-            raise RuntimeError(f"Blender {bpy.app.version_string} made no override of {ref.name}")
-        by_orig.setdefault(ov["rb_original"], {})[int(ov["rb_level"])] = ov
+        ov = _override(ref)
+        by_orig.setdefault(ov["rb_original"], {})[int(ov["rb_level"]), copies.is_nologo(ov)] = ov
         if i % 200 == 0:
             yield (0.9 + 0.05 * i / len(refs_new), "linking the copies")
     for k, orig in enumerate(origs):
         if k % 200 == 0:
             yield (0.95 + 0.05 * k / max(1, len(origs)), "linking the copies")
         have = by_orig.get(orig.name, {})
-        for lv, cp in have.items():
-            for i, mt in enumerate(orig.materials):
-                if i < len(cp.materials):
-                    cp.materials[i] = mt
-            orig[f"{CACHE_KEEP}{lv}"] = cp           # keeps the copy nobody shows in the file
+        for cp in have.values():
+            _hold(orig, cp)
         for w, lv in want[orig.name].items():
-            if lv in have:
-                orig[f"rb_{w}"] = have[lv].name
-        view = have.get(want[orig.name].get("view"))
+            if (lv, False) in have:             # always the copy with logos, also when it stays in the cache file only
+                orig[f"rb_{w}"] = have[lv, False].name
+        view = want[orig.name].get("view")
         for ob in users[orig.name]:
-            lv = shown[ob.name]              # -1: new copies from the workers - the view copy
-            ob.data = (have.get(lv) or view or orig) if lv else orig
+            lv, nologo = shown[ob.name]         # -1: new copies from the workers - the view copy
+            at = [(x, v) for x in (lv, view) for v in (nologo, not nologo)] if lv else []
+            ob.data = next((have[k] for k in at if k in have), orig)
+
+
+def link_parked_steps(names):
+    """Generator (fraction, text): copies that lie in this scene's cache file only, not linked (_sort_copies: idle),
+    are linked now as _link_steps and _override_steps do it for a whole file. Returns {name: override} of those the
+    file has."""
+    st = cache_state()
+    path = st[1] if st is not None else (cache_path_for(bpy.data.filepath) if bpy.data.filepath else "")
+    names = set(names)
+    if not names or not path or not os.path.exists(path):
+        return {}
+    yield (0.0, _link_text(path))
+    with bpy.data.libraries.load(path, link=True, relative=bpy.data.filepath != "") as (src, dst):
+        dst.meshes = [n for n in src.meshes if n in names]
+    out = {}
+    for ref in [r for r in dst.meshes if r is not None]:
+        ov = _override(ref)
+        orig = bpy.data.meshes.get((ov["rb_original"], None))
+        if orig is not None:
+            _hold(orig, ov)
+            if copies._COPY_INDEX[0] is not None:
+                copies._COPY_INDEX[0].setdefault(orig.name, []).append(ov)
+        out[ov.name] = ov
+    return out
 
 
 def override_materials():

@@ -10,7 +10,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-from . import bevel, checks, config, copies, creases, meshparts
+from . import bevel, checks, config, copies, creases, meshparts, workscene
 
 LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy: 1 on the children of a logo face
 GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
@@ -223,5 +223,86 @@ def release_versions(origs=None, users=None, keep_full=False):
     return len(gone)
 
 
+# --------------------------------------------------------------------------------------------------------- the click
 def logo_steps(coll, off, keep_full=False):
-    raise NotImplementedError
+    """Switch the stud logos of a collection off or on: generator (fraction, text). Returns the report {off, objects,
+    parts: switched; none: parts without a logo; shared: objects another collection keeps as they are; later: parts
+    bevelled by an older version; pending: parts not converted yet; linked: copies from the cache file; baked: copies
+    made again; short: parts skipped for memory}. Nothing is written to disk. Stopped in between, the collection and
+    the objects say what is wanted and Apply makes the rest so."""
+    if off:
+        coll[copies.NOLOGO] = 1
+        if coll.override_library is not None:       # else the switch is lost when the file is opened again
+            try:
+                coll.property_overridable_library_set(f'["{copies.NOLOGO}"]', True)
+            except (TypeError, RuntimeError, AttributeError) as e:
+                print(f"Stud Logos: {coll.name} may forget its switch ({e})", flush=True)
+    elif copies.NOLOGO in coll:
+        del coll[copies.NOLOGO]
+    yield 0.0, "collecting the parts"
+    obs = [o for o in coll.all_objects if o.type == 'MESH' and o.data is not None and o.library is None
+           and not copies.is_master(o) and o.name != workscene.WORK_NAME]
+    changed = sync_logo_state(obs)
+    groups, users = {}, {}
+    for o in changed:
+        groups.setdefault(copies.original_of(o.data), []).append(o)
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o.data is not None:
+            users.setdefault(copies.original_of(o.data), []).append(o)
+    todo = {orig: gobs for orig, gobs in groups.items() if orig.get("rb_view") or orig.get("rb_render")}
+    rep = {"off": off, "objects": sum(len(g) for g in todo.values()), "parts": len(todo), "none": 0,
+           "shared": sum(1 for o in obs if bool(o.get(copies.NOLOGO)) != off), "later": 0,
+           "pending": len(groups) - len(todo), "linked": 0, "baked": 0, "short": []}
+    began = copies._COPY_INDEX[0] is None
+    if began:
+        copies.copy_index_begin()
+    try:
+        yield from _bring_back({orig: users[orig] for orig in todo}, rep)
+        for i, (orig, gobs) in enumerate(todo.items()):
+            if i % 20 == 0:
+                yield 0.7 + 0.25 * i / len(todo), f"stud logos {'off' if off else 'on'} {i} / {len(todo)}"
+            if any(o.get(copies.NOLOGO) for o in gobs):
+                _made, why = make_versions(orig)
+                if why:
+                    rep[why] += 1
+            copies.point_links([o for o in gobs if not o.get("rb_off")], orig, "view")
+        release_versions(list(todo), users, keep_full)
+    finally:
+        if began:
+            copies.copy_index_end()
+    return rep
+
+
+def _bring_back(users, rep):
+    """The copies with logos that an object of {original: its objects} needs and this file does not have (generator):
+    linked from the scene's cache file when they lie there, baked again otherwise - the largest part first."""
+    from . import batches, cache, memory, welding
+    need = {}
+    for orig, obs in users.items():
+        if any(not o.get(copies.NOLOGO) for o in obs):
+            names = [n for n in sorted({orig.get("rb_view", ""), orig.get("rb_render", "")} - {""})
+                     if bpy.data.meshes.get((n, None)) is None]
+            if names:
+                need[orig] = names
+    if not need:
+        return
+    steps = cache.link_parked_steps([n for names in need.values() for n in names])
+    while True:
+        try:
+            frac, text = next(steps)
+        except StopIteration as e:
+            found = e.value
+            break
+        yield 0.02 + 0.28 * frac, text
+    rep["linked"] = len(found)
+    need = {orig: left for orig, names in need.items() if (left := [n for n in names if n not in found])}
+    for i, orig in enumerate(memory.largest_first(list(need))):
+        yield 0.3 + 0.4 * i / len(need), f"baking the copies with logos {i} / {len(need)}"
+        levels = [cache._level_of(n) for n in need[orig]]
+        try:
+            batches.check_or_cells(orig, max(levels))
+        except memory.MemoryShortage:
+            rep["short"].append(orig.name)
+            continue
+        welding.bake_levels(orig, levels)
+        rep["baked"] += len(levels)

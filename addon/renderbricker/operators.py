@@ -19,6 +19,7 @@ def toggle_steps(context):
         groups = [(me, obs) for me, obs in common.by_mesh(common.targets(context)).items() if core.all_copies(me)]
         if not groups:
             return "No subdivided meshes in scope", None
+        core.sync_logo_state([o for _me, obs in groups for o in obs])
         on = any(o.get("rb_off") for _, obs in groups for o in obs)      # something is off: switch all on
         total = sum(len(obs) for _, obs in groups)
         n = 0
@@ -70,6 +71,92 @@ class MECSUB_OT_toggle(convert._Phased, bpy.types.Operator):
         return {'FINISHED'}
 
 
+def logos_text(name, rep, seconds):
+    """The summary of a click on Stud Logos."""
+    def n_(n, one, many=None):
+        return f"{n} {one if n == 1 else many or one + 's'}"
+    state = "off" if rep["off"] else "on"
+    if rep["objects"] or not rep["pending"]:
+        text = f"{name}: stud logos {state} for {n_(rep['parts'], 'part')} ({n_(rep['objects'], 'object')})"
+    else:
+        text = f"{name}: stud logos {state}"
+    if rep["none"]:
+        text += f", {rep['none']} of them without logos"
+    if rep["shared"] and rep["off"]:
+        text += (", 1 object also lies in a collection with logos and keeps them" if rep["shared"] == 1 else
+                 f", {rep['shared']} objects also lie in a collection with logos and keep them")
+    elif rep["shared"]:
+        text += f", {n_(rep['shared'], 'object stays', 'objects stay')} without (the collection around is switched off)"
+    if rep["later"]:
+        text += (f", {n_(rep['later'], 'part keeps its logos', 'parts keep their logos')} until the next Apply "
+                 f"(bevelled by an older version)")
+    if rep["linked"]:
+        text += f", {n_(rep['linked'], 'copy', 'copies')} from the cache file"
+    if rep["baked"]:
+        text += f", {n_(rep['baked'], 'copy', 'copies')} baked"
+    if rep["short"]:
+        text += f", {n_(len(rep['short']), 'part')} skipped for memory ({', '.join(rep['short'][:3])})"
+    if rep["pending"]:
+        text += f", {n_(rep['pending'], 'part is', 'parts are')} not converted yet - Apply makes it so"
+    return text + (f" ({seconds:.0f} s)" if seconds >= 1 else "")
+
+
+def logos_steps(context, index):
+    """The stud logos of one row of the collection list off or on as steps (fraction, text); returns (text, level) -
+    level None: a warning, nothing was changed."""
+    from . import edit
+    s = context.scene.mecsub
+    coll = s.collections[index].collection if 0 <= index < len(s.collections) else None
+    if coll is None:
+        return "Choose a collection first", None
+    if coll.library is not None:
+        return f"{coll.name} is linked from another file - make a library override of it first", None
+    common.object_mode(context)
+    edit._settings(context)                 # a missing copy with logos is baked with the panel's settings
+    common.edge_settings(s)
+    t0 = time.time()
+    rep = yield from core.logo_steps(coll, not coll.get(core.NOLOGO),
+                                     keep_full=s.use_cache and bool(bpy.data.filepath))
+    props.refresh_state(context)
+    return logos_text(coll.name, rep, time.time() - t0), 'INFO'
+
+
+class MECSUB_OT_logos(convert._Phased, bpy.types.Operator):
+    bl_idname = "mecsub.logos"
+    bl_label = "Stud Logos On/Off"
+    bl_description = ("Show and render the parts in this collection and its child collections with or without the "
+                      "logos on their studs. Without them a large scene needs less memory. A part that also lies in "
+                      "a collection with logos keeps them")
+    bl_options = {'REGISTER', 'UNDO'}
+    label = "Stud Logos"
+    esc = True
+    index: bpy.props.IntProperty(name="Row", default=-1, options={'SKIP_SAVE', 'HIDDEN'})
+
+    def invoke(self, context, event):
+        if bpy.app.background or context.window is None:
+            return self.execute(context)
+        return convert._Phased.invoke(self, context, event)
+
+    def work(self, context):
+        return logos_steps(context, self.index)
+
+    def phased_end(self, context, result, cancelled=False):
+        s = context.scene.mecsub
+        if cancelled:                       # the switch is written; one undo step takes back what was done
+            s.summary = "Stud Logos: stopped - Apply finishes it"
+            props.refresh_state(context)
+            self.report({'WARNING'}, s.summary)
+            return {'FINISHED'}
+        text, level = result
+        if level is None:
+            self.report({'WARNING'}, text)
+            return {'CANCELLED'}
+        s.summary = text
+        self.report({'INFO'}, text)
+        convert.redraw(context)
+        return {'FINISHED'}
+
+
 BATCH = 200         # copies deleted per call of batch_remove: one pass over the file's data-blocks each
 
 
@@ -94,6 +181,7 @@ def remove_steps(context, whole):
             core.unlink_instance(o)
             o.pop("rb_off", None)
             o.pop("rb_on", None)
+            o.pop(core.NOLOGO, None)        # the collection keeps its switch: the next Apply follows it again
             o.data = me
             n += 1
             if n % 100 == 0:
@@ -460,7 +548,7 @@ class MECSUB_OT_cache_switch(bpy.types.Operator):
             from . import edit
             left = edit.uncached(context) if core.cache_state() is not None else []
             if left:                            # "Update Cache" after editing parts (UPDATES #18)
-                msg = (f"Write the {len(left)} edited part{'s' if len(left) != 1 else ''} into "
+                msg = (f"Write the {len(left)} {edit.uncached_word()} part{'s' if len(left) != 1 else ''} into "
                        f"{os.path.basename(core.cache_path_for(bpy.data.filepath))}? The other copies are carried "
                        f"over unchanged, nothing is converted again")
             else:

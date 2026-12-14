@@ -141,14 +141,16 @@ def _build_render_scene(out, source):
         cps = copies.all_copies(orig)
         if not cps:
             continue
-        rc = copies.copy_of(orig, "render")
+        rc = copies.version_of(orig, "render")
+        if any(copies.is_nologo(cp) and cp in used for cp in cps):      # rendered without stud logos (logos.py): the
+            rc = None                                                   # copy with them stays only when it is used too
         for cp in cps:
             if cp != rc and cp not in used:
                 bpy.data.meshes.remove(cp)
             else:
                 n_copies += 1
-        if rc is not None and copies.copy_of(orig, "view") is None:
-            orig["rb_view"] = rc.name
+        if copies.version_of(orig, "render") is not None and copies.version_of(orig, "view") is None:
+            orig["rb_view"] = orig["rb_render"]
     for sc in bpy.data.scenes:
         sc[RENDER_SCENE_MARK] = source
     say(1.0, "writing the render scene")

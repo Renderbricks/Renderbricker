@@ -1,7 +1,7 @@
 """Several Blender processes: shares and segments, the worker loop, the parent that starts and merges
 them (Workers, _parallel)."""
 import bpy
-from . import batches, cache as cache_mod, config, copies, memory, welding
+from . import batches, cache as cache_mod, config, copies, logos, memory, welding
 
 
 MEMLOG = bool(__import__("os").environ.get("RENDERBRICKER_MEMLOG"))     # memory per mesh (measuring)
@@ -436,7 +436,7 @@ class SegmentWorkers:
             reps.update(json.load(open(pj, encoding="utf-8")))
             files += sorted(glob.glob(glob.escape(os.path.splitext(self.part(i, "blend"))[0]) + "_b*.blend"))
         levels = welding.bake_levels_wanted()
-        fresh, rest = set(), []
+        fresh, rest, without = set(), [], []
         on_copies = {}                      # objects on a copy, by original - also those outside the scope
         for ob in bpy.data.objects:
             if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original"):
@@ -466,6 +466,8 @@ class SegmentWorkers:
                     ob.pop("rb_off", None)
                     ob["rb_show_view"] = 1          # write_cache puts them on the view copy
                     ob["rb_on"] = 1                 # converted in scope - F12 takes it to the render copy
+                if any(ob.get(copies.NOLOGO) for ob in obs + held):
+                    without.append((orig, obs + held))
                 fresh |= {(orig.name, lv) for lv in levels}
                 if on_mesh:
                     on_mesh(me, obs, reps[me.name])
@@ -478,6 +480,9 @@ class SegmentWorkers:
                 yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
         except StopIteration as e:
             n = e.value
+        for orig, obs in without:       # the version without stud logos is made here: a worker loads no objects
+            logos.make_versions(orig)
+            copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
         for ob in bpy.data.objects:
             ob.pop("rb_show_view", None)
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -669,7 +674,7 @@ class LedgerWorkers:
             reps.update(json.load(open(pj, encoding="utf-8")))
             files += sorted(glob.glob(glob.escape(os.path.splitext(self.part(i, "blend"))[0]) + "_b*.blend"))
         levels = welding.bake_levels_wanted()
-        fresh, rest = set(), []
+        fresh, rest, without = set(), [], []
         on_copies = {}                      # objects on a copy, by original - also those outside the scope
         for ob in bpy.data.objects:
             if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original"):
@@ -699,6 +704,8 @@ class LedgerWorkers:
                     ob.pop("rb_off", None)
                     ob["rb_show_view"] = 1          # write_cache puts them on the view copy
                     ob["rb_on"] = 1                 # converted in scope - F12 takes it to the render copy
+                if any(ob.get(copies.NOLOGO) for ob in obs + held):
+                    without.append((orig, obs + held))
                 fresh |= {(orig.name, lv) for lv in levels}
                 if on_mesh:
                     on_mesh(me, obs, reps[me.name])
@@ -711,6 +718,9 @@ class LedgerWorkers:
                 yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
         except StopIteration as e:
             n = e.value
+        for orig, obs in without:       # the version without stud logos is made here: a worker loads no objects
+            logos.make_versions(orig)
+            copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
         for ob in bpy.data.objects:
             ob.pop("rb_show_view", None)
         shutil.rmtree(self.tmp, ignore_errors=True)

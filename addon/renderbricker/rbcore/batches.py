@@ -20,7 +20,7 @@ from collections import defaultdict
 import bpy
 import numpy as np
 
-from . import batchpool, bevel, cagegeom, checks, config, contacts, copies, maps, meshparts, reparam, solve, welding
+from . import batchpool, bevel, cagegeom, checks, config, contacts, copies, logos, maps, meshparts, reparam, solve, welding
 
 BATCH_FACES = int(config.opt("--batch-faces", "40000"))     # faces of the import per batch; 0: never in batches
 SHARE = config.opt("--share-shapes", "1") == "1"            # islands of one shape baked once
@@ -772,6 +772,8 @@ def _bake_steps(orig, levels, forced):
                                   passive))
     shared = {k: m[0] for k, m in moves.items()}
     quality = copies.bake_quality(orig)
+    # the stud logos are told on the whole import and go along as a face attribute (logos.mark_children)
+    logo = logos.logo_faces(orig).astype(np.int32) if bevel.signature() else None
     _guard(orig, levels, fulls, [i for i in range(len(islands)) if i not in shared], quality)
     yield 0.02, f"{len(islands):,} pieces of {len(islands) - len(shared):,} shapes"
     ACTIVE[0] = True
@@ -791,6 +793,8 @@ def _bake_steps(orig, levels, forced):
                 isf = np.where(mine, face_in_island[faces], -1)
                 sub_arr["attrs"][ISLAND] = ('FACE', 'INT', isl[:, None].astype(np.int32))
                 sub_arr["attrs"][ISLAND_FACE] = ('FACE', 'INT', isf[:, None].astype(np.int32))
+                if logo is not None:
+                    sub_arr["attrs"][logos.LOGO_ATTR] = ('FACE', 'INT', logo[faces][:, None])
                 subs.append((faces, meshparts.build_arrays(sub_arr, f"{orig.name}~{len(parts) + len(subs)}", orig)))
             total = done + len(subs)
             if PARALLEL and not forced and batchpool.worth(sum(len(f) for f, _s in subs), len(subs)):
@@ -1008,6 +1012,12 @@ def join_copies(orig, arr, islands, moves, parts, level, passive, is_cell=None):
         # the mark of the EEVEE bevel map is the number of the copy's shape (rb_src): a batch marked its own shape,
         # the joined copy is the whole import's (the material's switch compares the two)
         maps.mark_copy(joined, orig)
+    if bevelled:
+        marked = logos.LOGO_ATTR in joined.attributes
+        n = int((meshparts.attribute_values(joined, logos.LOGO_ATTR) > 0).sum()) if marked else 0
+        joined[copies.LOGO_COUNT] = n
+        if marked and not n:
+            joined.attributes.remove(joined.attributes[logos.LOGO_ATTR])
     joined.use_fake_user = True
     if copies._COPY_INDEX[0] is not None:
         copies._COPY_INDEX[0].setdefault(orig.name, []).append(joined)
