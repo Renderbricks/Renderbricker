@@ -16,7 +16,8 @@ from . import bevel, checks, config, copies, creases, meshparts, workscene
 LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy: 1 on the children of a logo face
 GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
 GATE_SIZE = 2 * 3 ** .5 * (GATE_RADIUS + GATE_BASE)      # no island with a larger bounding box can be one
-_MASKS = {}                             # mesh name -> (source_hash, mask): the answers of this session
+SEAM = 0.01                             # two open borders this close are one seam (letters sit 0-0.003 off the stud)
+_MASKS = {}                             # mesh name -> (source_hash, mask, cut): the answers of this session
 _SHAPES = {}                            # shape of an island, wherever it lies -> the normal of a letter or None
 
 
@@ -44,20 +45,43 @@ def _face_islands(lt, le):
 
 def logo_faces(orig):
     """The faces of the import that are a stud logo, as a mask: the letters (K7, creases.logo_normal) and the gate mark
-    between them - another island on the letters' ground, lower than a letter may be, close to them and small."""
+    between them - another island on the letters' ground, lower than a letter may be, close to them and small. None
+    where the import has no surface under the letters (surface_cut): without them the studs would have holes."""
     src = copies.source_hash(orig)
     hit = _MASKS.get(orig.name)
     if hit is not None and hit[0] == src and len(hit[1]) == len(orig.polygons):
         return hit[1]
     mask = np.zeros(len(orig.polygons), bool)
-    if len(mask):
-        _find_logos(orig, mask)
-    _MASKS[orig.name] = (src, mask)
+    cut = bool(len(mask)) and _find_logos(orig, mask)
+    if cut:
+        mask[:] = False
+    _MASKS[orig.name] = (src, mask, cut)
     return mask
 
 
+def surface_cut(orig):
+    """True: the part has letters, but the import took the surface under them away (Renderbricks Dev, Studs for Random
+    Walk), so they stay."""
+    logo_faces(orig)
+    return _MASKS[orig.name][2]
+
+
+def _on_a_hole(co, ev, le, lt, mask):
+    """True when the outline of the letters is also an open border of the rest of the part."""
+    corner = np.repeat(mask, lt)
+    own, rest = np.bincount(le[corner], minlength=len(ev)), np.bincount(le[~corner], minlength=len(ev))
+    mid = (co[ev[:, 0]].astype(np.float64) + co[ev[:, 1]]) / (2 * SEAM)
+    a, b = mid[(own == 1) & (rest == 0)], mid[(rest == 1) & (own == 0)]
+    for shift in (0.0, 0.5):                            # two grids: what one splits lies together in the other
+        cells = {c.tobytes() for c in np.floor(b + shift).astype(np.int64)}
+        if sum(c.tobytes() in cells for c in np.floor(a + shift).astype(np.int64)) > 2:
+            return True
+    return False
+
+
 def _find_logos(orig, mask):
-    co, _ev, lv, le, ls, lt = meshparts.topology(orig)
+    """Fills the mask; returns whether the surface under the letters is cut away."""
+    co, ev, lv, le, ls, lt = meshparts.topology(orig)
     order, first, count = _face_islands(lt, le)
     loops = meshparts.face_loops(ls, lt, order)         # the corners, island by island
     pts = co[lv[loops]].astype(np.float64)
@@ -93,6 +117,7 @@ def _find_logos(orig, mask):
         for c, p, faces in others:
             if _is_gate(c, p, letters, near):
                 mask[faces] = True
+    return bool(letters) and _on_a_hole(co, ev, le, lt, mask)
 
 
 def _is_gate(centre, pts, letters, near):
@@ -142,13 +167,13 @@ def mark_children(orig, cp):
 # ------------------------------------------------------------------------------------------- the version without logos
 def make_nologo(orig, full, name=None):
     """The copy `full` without the children of the logo faces: (mesh, "") - or (None, why): "none", the part has no
-    logo, "later", the copy does not say which faces are one."""
+    logo, "cut", it has no surface under them, "later", the copy does not say which faces are one."""
     faces = None if bevel.is_bevelled(full) else logo_faces(orig)
     mask = child_mask(orig, full, faces)
     if mask is None:
         return None, "later"
     if not mask.any():
-        return None, "none"
+        return None, "cut" if surface_cut(orig) else "none"
     cut, verts, _e, _f = meshparts.sub_mesh(full, np.nonzero(~mask)[0], name or full.name + copies.NOLOGO_TAIL)
     cut[copies.NOLOGO] = 1
     cut.use_fake_user = True                        # the render version has no user (as copies.bake_copy)
@@ -181,7 +206,7 @@ def nologo_of(orig, made):
 
 def make_versions(orig):
     """The missing versions without logos of the viewport and the render copy: (number made, why the last one was
-    not: "", "none" or "later")."""
+    not: "", "none", "cut" or "later")."""
     made, why = 0, ""
     for name in sorted({orig.get("rb_view", ""), orig.get("rb_render", "")} - {""}):
         full = bpy.data.meshes.get((name, None))
@@ -282,7 +307,8 @@ def release_versions(origs=None, users=None, keep_full=False):
 # --------------------------------------------------------------------------------------------------------- the click
 def logo_steps(coll, off, keep_full=False):
     """Switch the stud logos of a collection off or on: generator (fraction, text). Returns the report {off, objects,
-    parts: switched; none: parts without a logo; shared: objects another collection keeps as they are; later: parts
+    parts: switched; none: parts without a logo; cut: parts that keep theirs (surface_cut); shared: objects another
+    collection keeps as they are; later: parts
     bevelled by an older version; pending: parts not converted yet; linked: copies from the cache file; baked: copies
     made again; short: parts skipped for memory}. Nothing is written to disk. Stopped in between, the collection and
     the objects say what is wanted and Apply makes the rest so."""
@@ -308,7 +334,7 @@ def logo_steps(coll, off, keep_full=False):
         if o.type == 'MESH' and o.data is not None:
             users.setdefault(copies.original_of(o.data), []).append(o)
     todo = {orig: gobs for orig, gobs in groups.items() if orig.get("rb_view") or orig.get("rb_render")}
-    rep = {"off": off, "objects": sum(len(g) for g in todo.values()), "parts": len(todo), "none": 0,
+    rep = {"off": off, "objects": sum(len(g) for g in todo.values()), "parts": len(todo), "none": 0, "cut": 0,
            "shared": sum(1 for o in obs if bool(o.get(copies.NOLOGO)) != off), "later": 0,
            "pending": len(groups) - len(todo), "linked": 0, "baked": 0, "short": []}
     began = copies._COPY_INDEX[0] is None

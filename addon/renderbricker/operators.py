@@ -82,6 +82,9 @@ def logos_text(name, rep, seconds):
         text = f"{name}: stud logos {state}"
     if rep["none"]:
         text += f", {rep['none']} of them without logos"
+    if rep["cut"]:
+        text += (f", {n_(rep['cut'], 'part keeps its logos', 'parts keep their logos')} (imported with Studs for Random "
+                 f"Walk: no surface under the letters)")
     if rep["shared"] and rep["off"]:
         text += (", 1 object also lies in a collection with logos and keeps them" if rep["shared"] == 1 else
                  f", {rep['shared']} objects also lie in a collection with logos and keep them")
