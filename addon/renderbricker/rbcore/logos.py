@@ -11,11 +11,12 @@ import bmesh
 import bpy
 import numpy as np
 
-from . import bevel, checks, config, copies, creases, meshparts, workscene
+from . import bevel, checks, config, copies, creases, cutting, meshparts, workscene
 
 LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy: 1 on the children of a logo face
 GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
 GATE_SIZE = 2 * 3 ** .5 * (GATE_RADIUS + GATE_BASE)      # no island with a larger bounding box can be one
+STEP = 50                               # parts per step of the progress bar; their versions are cut together
 SEAM = 0.01                             # two open borders this close are one seam (letters sit 0-0.003 off the stud)
 _MASKS = {}                             # mesh name -> (source_hash, mask, cut): the answers of this session
 _SHAPES = {}                            # shape of an island, wherever it lies -> the normal of a letter or None
@@ -165,16 +166,27 @@ def mark_children(orig, cp):
 
 
 # ------------------------------------------------------------------------------------------- the version without logos
-def make_nologo(orig, full, name=None):
-    """The copy `full` without the children of the logo faces: (mesh, "") - or (None, why): "none", the part has no
-    logo, "cut", it has no surface under them, "later", the copy does not say which faces are one."""
-    faces = None if bevel.is_bevelled(full) else logo_faces(orig)
-    mask = child_mask(orig, full, faces)
-    if mask is None:
-        return None, "later"
-    if not mask.any():
-        return None, "cut" if surface_cut(orig) else "none"
-    cut, verts, _e, _f = meshparts.sub_mesh(full, np.nonzero(~mask)[0], name or full.name + copies.NOLOGO_TAIL)
+def _plan(orig, fulls):
+    """Which of the copies `fulls` {key: copy} get a version without the children of the logo faces: ({key: (copy,
+    mask of those children, logo faces)}, {key: why not}) - "none", the part has no logo, "cut", it has no surface
+    under them, "later", the copy does not say which faces are one. The import is looked at once for all of them."""
+    todo, why, faces = {}, {}, None
+    for key, full in fulls.items():
+        plain = not bevel.is_bevelled(full)
+        if plain and faces is None:
+            faces = logo_faces(orig)
+        mask = child_mask(orig, full, faces if plain else None)
+        if mask is None:
+            why[key] = "later"
+        elif mask.any():
+            todo[key] = full, mask, faces if plain else None
+        else:
+            why[key] = "cut" if (_MASKS[orig.name][2] if faces is not None else surface_cut(orig)) else "none"
+    return todo, why
+
+
+def _finish(orig, full, mask, faces, cut):
+    """Marks and notes of the new version `cut` of the copy `full`."""
     cut[copies.NOLOGO] = 1
     cut.use_fake_user = True                        # the render version has no user (as copies.bake_copy)
     if LOGO_ATTR in cut.attributes:
@@ -183,6 +195,10 @@ def make_nologo(orig, full, name=None):
         edge = np.flatnonzero(np.diff(np.concatenate(([0], faces.view(np.int8), [0]))))
         cut[checks.NOLOGO_FACES] = np.column_stack([edge[0::2], edge[1::2] - edge[0::2]]).ravel().tolist()
         flat, tv = list(full.get("rb_tv", [])), []  # the T points: (point of the copy, face of the import)
+        kept = np.zeros(len(full.vertices) if flat else 0, bool)
+        if flat:
+            kept[meshparts.corner_verts(full)[np.repeat(~mask, meshparts.face_sizes(full))]] = True
+        verts = np.flatnonzero(kept)
         for v, host in zip(flat[0::2], flat[1::2], strict=True):
             j = int(np.searchsorted(verts, v))
             if j < len(verts) and verts[j] == v:
@@ -190,32 +206,35 @@ def make_nologo(orig, full, name=None):
         cut["rb_tv"] = tv
     if copies._COPY_INDEX[0] is not None:
         copies._COPY_INDEX[0].setdefault(orig.name, []).append(cut)
-    return cut, ""
 
 
 def nologo_of(orig, made):
     """{level: version without logos} of freshly baked copies {level: mesh}, for the viewport and the render level."""
-    out = {}
-    for lv in {config.VIEW_LEVEL, config.RENDER_LEVEL} - {0}:
-        if lv in made:
-            cut, _why = make_nologo(orig, made[lv], made[lv].name + "~nl")
-            if cut is not None:
-                out[lv] = cut
+    todo, _why = _plan(orig, {lv: made[lv] for lv in {config.VIEW_LEVEL, config.RENDER_LEVEL} - {0} if lv in made})
+    cuts = cutting.without_faces([(full, mask, full.name + "~nl") for full, mask, _f in todo.values()])
+    for (full, mask, faces), cut in zip(todo.values(), cuts, strict=True):
+        _finish(orig, full, mask, faces, cut)
+    return dict(zip(todo, cuts, strict=True))
+
+
+def make_versions(origs):
+    """The missing versions without logos of the viewport and the render copies of `origs`, cut together (cutting.py).
+    Returns {original: why one of its copies has none: "none", "cut" or "later"} - an original not in it has them."""
+    out, jobs = {}, []
+    for orig in origs:
+        fulls = {}
+        for name in sorted({orig.get("rb_view", ""), orig.get("rb_render", "")} - {""}):
+            full = bpy.data.meshes.get((name, None))
+            if full is not None and bpy.data.meshes.get((name + copies.NOLOGO_TAIL, None)) is None:
+                fulls[name] = full
+        todo, why = _plan(orig, fulls)
+        jobs += [(orig, *job) for job in todo.values()]
+        if why:
+            out[orig] = list(why.values())[-1]
+    cuts = cutting.without_faces([(full, mask, full.name + copies.NOLOGO_TAIL) for _o, full, mask, _f in jobs])
+    for (orig, full, mask, faces), cut in zip(jobs, cuts, strict=True):
+        _finish(orig, full, mask, faces, cut)
     return out
-
-
-def make_versions(orig):
-    """The missing versions without logos of the viewport and the render copy: (number made, why the last one was
-    not: "", "none", "cut" or "later")."""
-    made, why = 0, ""
-    for name in sorted({orig.get("rb_view", ""), orig.get("rb_render", "")} - {""}):
-        full = bpy.data.meshes.get((name, None))
-        if full is None or bpy.data.meshes.get((name + copies.NOLOGO_TAIL, None)) is not None:
-            continue
-        cut, no = make_nologo(orig, full)
-        made += cut is not None
-        why = no or why
-    return made, why
 
 
 # --------------------------------------------------------------------------------------------- collections and objects
@@ -342,14 +361,14 @@ def logo_steps(coll, off, keep_full=False):
         copies.copy_index_begin()
     try:
         yield from _bring_back({orig: users[orig] for orig in todo}, rep)
-        for i, (orig, gobs) in enumerate(todo.items()):
-            if i % 20 == 0:
-                yield 0.7 + 0.25 * i / len(todo), f"stud logos {'off' if off else 'on'} {i} / {len(todo)}"
-            if any(o.get(copies.NOLOGO) for o in gobs):
-                _made, why = make_versions(orig)
-                if why:
-                    rep[why] += 1
-            copies.point_links([o for o in gobs if not o.get("rb_off")], orig, "view")
+        parts = list(todo.items())
+        for i in range(0, len(parts), STEP):
+            yield 0.7 + 0.25 * i / len(parts), f"stud logos {'off' if off else 'on'} {i} / {len(parts)}"
+            for why in make_versions([orig for orig, gobs in parts[i:i + STEP]
+                                      if any(o.get(copies.NOLOGO) for o in gobs)]).values():
+                rep[why] += 1
+            for orig, gobs in parts[i:i + STEP]:
+                copies.point_links([o for o in gobs if not o.get("rb_off")], orig, "view")
         release_versions(list(todo), users, keep_full)
     finally:
         if began:

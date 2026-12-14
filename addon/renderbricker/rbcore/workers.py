@@ -480,8 +480,8 @@ class SegmentWorkers:
                 yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
         except StopIteration as e:
             n = e.value
-        for orig, obs in without:       # the version without stud logos is made here: a worker loads no objects
-            logos.make_versions(orig)
+        logos.make_versions([orig for orig, _obs in without])       # made here: a worker loads no objects
+        for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
         for ob in bpy.data.objects:
             ob.pop("rb_show_view", None)
@@ -718,8 +718,8 @@ class LedgerWorkers:
                 yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
         except StopIteration as e:
             n = e.value
-        for orig, obs in without:       # the version without stud logos is made here: a worker loads no objects
-            logos.make_versions(orig)
+        logos.make_versions([orig for orig, _obs in without])       # made here: a worker loads no objects
+        for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
         for ob in bpy.data.objects:
             ob.pop("rb_show_view", None)

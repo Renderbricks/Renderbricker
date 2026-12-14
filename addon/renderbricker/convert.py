@@ -499,8 +499,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         for me, obs in fresh:                  # up to date: only new or switched-off links join the copy
             for ob in obs:
                 ob.pop("rb_off", None)
-            if any(ob.get(core.NOLOGO) for ob in obs):
-                core.make_versions(core.original_of(me))
+        core.make_versions([core.original_of(me) for me, obs in fresh if any(ob.get(core.NOLOGO) for ob in obs)])
+        for me, obs in fresh:
             core.point_links(obs, me, "view")
         if not (s.use_cache and bpy.data.filepath):
             core.release_versions()         # (with nothing to convert, write_cache below is never reached)
