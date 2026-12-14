@@ -1,7 +1,7 @@
 """The subdivided copies of a part: baking a level, UVs, links pointing to the copy of a level, masters."""
 import bpy
 import numpy as np
-from . import bevel, checks, config, creases, maps, outlines, reparam, workscene
+from . import bevel, checks, config, creases, maps, meshparts, outlines, reparam, workscene
 
 
 def original_of(me):
@@ -65,13 +65,15 @@ def source_hash(me):
     (or with Subdivision OFF) was kept as the old copy before."""
     import hashlib
     h = hashlib.blake2b(digest_size=12)
-    co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co)
-    lv = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", lv)
-    lt = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", lt)
-    h.update(np.round(co, 5).tobytes()); h.update(lv.tobytes()); h.update(lt.tobytes())
+    if me.is_editmode:                      # the attributes are those of the edit mesh then
+        co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co)
+        lv = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", lv)
+    else:
+        co, lv = meshparts.positions(me, np.float32).ravel(), meshparts.corner_verts(me, np.int32)
+    h.update(np.round(co, 5).tobytes()); h.update(lv.tobytes())
+    h.update(meshparts.face_sizes(me).astype(np.int32).tobytes())
     for u in me.uv_layers:
-        uv = np.empty(len(me.loops) * 2, np.float32); u.data.foreach_get("uv", uv)
-        h.update(np.round(uv, 5).tobytes())
+        h.update(np.round(meshparts.uvs(me, u.name, np.float32).ravel(), 5).tobytes())
     return h.hexdigest()
 
 

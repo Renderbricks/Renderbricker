@@ -12,9 +12,10 @@ _KEY = {'FLOAT': 'value', 'INT': 'value', 'INT8': 'value', 'BOOLEAN': 'value', '
 _WIDTH = {'FLOAT': 1, 'INT': 1, 'INT8': 1, 'BOOLEAN': 1, 'FLOAT_VECTOR': 3, 'FLOAT2': 2, 'INT16_2D': 2,
           'INT32_2D': 2, 'FLOAT_COLOR': 4, 'BYTE_COLOR': 4, 'QUATERNION': 4, 'FLOAT4X4': 16}
 # (the exact C types: foreach_get / foreach_set copy a buffer of the attribute's own type at once and go value by
-# value otherwise - run 287, a copy of 10.3 M faces: custom normals 2.4 s as int32, 0.009 s as int16)
-_DTYPE = {'FLOAT': np.float32, 'INT': np.int32, 'INT8': np.int8, 'BOOLEAN': bool, 'FLOAT_VECTOR': np.float32,
-          'FLOAT2': np.float32, 'INT16_2D': np.int16, 'INT32_2D': np.int32, 'FLOAT_COLOR': np.float32,
+# value otherwise - run 287, a copy of 10.3 M faces: custom normals 2.4 s as int32, 0.009 s as int16;
+# ints are np.intc, see INT)
+_DTYPE = {'FLOAT': np.float32, 'INT': np.intc, 'INT8': np.int8, 'BOOLEAN': bool, 'FLOAT_VECTOR': np.float32,
+          'FLOAT2': np.float32, 'INT16_2D': np.int16, 'INT32_2D': np.intc, 'FLOAT_COLOR': np.float32,
           'BYTE_COLOR': np.float32, 'QUATERNION': np.float32, 'FLOAT4X4': np.float32}
 # topology and positions are read and written as these attributes (positions: 0.011 s against 1.3 s through
 # vertices.co for 10.3 M faces)
@@ -77,6 +78,15 @@ def uvs(me, layer, dtype=np.float64):
     return fget(me.attributes[layer].data if n else me.loops, "vector", n * 2, dtype).reshape(-1, 2)
 
 
+def face_sizes(me, starts=None):
+    """The number of corners of every face of `me`: the steps between their first corners (`starts`) - loop_total is
+    computed per face (rna_mesh.cc) and read one by one."""
+    if starts is None:
+        starts = np.empty(len(me.polygons), INT)
+        me.polygons.foreach_get("loop_start", starts)
+    return np.diff(np.append(starts, len(me.loops)))
+
+
 def topology(me):
     """Positions, edge vertices, corner vertices and edges, face starts and sizes as arrays."""
     nv, ne, nl, nf = len(me.vertices), len(me.edges), len(me.loops), len(me.polygons)
@@ -85,7 +95,7 @@ def topology(me):
     lv = _read(me, ".corner_vert", nl, 1, INT).astype(np.int64)
     le = _read(me, ".corner_edge", nl, 1, INT).astype(np.int64)
     ls = np.empty(nf, INT); me.polygons.foreach_get("loop_start", ls)
-    lt = np.empty(nf, INT); me.polygons.foreach_get("loop_total", lt)
+    lt = face_sizes(me, ls)
     return co.reshape(-1, 3), ev.reshape(-1, 2), lv, le, ls.astype(np.int64), lt.astype(np.int64)
 
 
@@ -146,12 +156,12 @@ def _build(name, co, ev, lv, le, lt, source, values, attrs=None, into=None):
     if len(co):
         me.attributes["position"].data.foreach_set("vector", np.ascontiguousarray(co, np.float32).ravel())
     if len(ev):
-        me.attributes[".edge_verts"].data.foreach_set("value", np.ascontiguousarray(ev, np.int32).ravel())
+        me.attributes[".edge_verts"].data.foreach_set("value", np.ascontiguousarray(ev, INT).ravel())
     if len(lv):
-        me.attributes[".corner_vert"].data.foreach_set("value", np.ascontiguousarray(lv, np.int32))
-        me.attributes[".corner_edge"].data.foreach_set("value", np.ascontiguousarray(le, np.int32))
-    me.polygons.foreach_set("loop_start", np.concatenate(([0], np.cumsum(lt)[:-1])).astype(np.int32))
-    me.polygons.foreach_set("loop_total", np.ascontiguousarray(lt, np.int32))
+        me.attributes[".corner_vert"].data.foreach_set("value", np.ascontiguousarray(lv, INT))
+        me.attributes[".corner_edge"].data.foreach_set("value", np.ascontiguousarray(le, INT))
+    me.polygons.foreach_set("loop_start", (np.cumsum(lt) - lt).astype(INT))
+    me.polygons.foreach_set("loop_total", np.ascontiguousarray(lt, INT))
     for aname, domain, dtype in (attrs if attrs is not None else _attributes(source)):
         a = me.attributes.get(aname) or me.attributes.new(aname, dtype, domain)
         v = values[aname]

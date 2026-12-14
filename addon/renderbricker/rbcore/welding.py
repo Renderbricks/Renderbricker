@@ -1955,7 +1955,7 @@ def set_levels(orig, view, render, obs=None):
     orig["rb_view"] = (full[view].name if view in full else copies.copy_name(orig.name, view)) if view else ""
     orig["rb_render"] = (full[render].name if render in full else copies.copy_name(orig.name, render)) if render else ""
     if had_nologo:                              # the new levels get the version the old ones had (logos.py)
-        logos.make_versions(orig)
+        logos.make_versions([orig])
     copies.point_links([o for o in obs if not o.get("rb_off")], orig, "view")
     levels = set(config.PRE_LEVELS) | {view, render}
     keep = {have[lv] for have in copies.copy_versions(orig) for lv in levels if lv in have}
