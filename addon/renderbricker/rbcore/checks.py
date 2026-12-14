@@ -42,6 +42,8 @@ def broken_faces(me):
 
 
 LAYOUT = "rb_layout"     # on a copy: how the faces of its cage differ from the import's (layout_of)
+NOLOGO_FACES = "rb_logo_faces"   # on a version without stud logos, not bevelled: the import's logo faces as runs
+#                                  (first, count, ...) - they have no children in it (logos.make_nologo)
 
 
 def layout_of(orig, cage):
@@ -77,6 +79,12 @@ def cage_faces(me, ev=None):
         pairs = np.array(lay[1:], np.int64).reshape(-1, 2)
         sizes[pairs[:k, 0]] = pairs[:k, 1]
         sizes, owner = np.concatenate([sizes, pairs[k:, 1]]), np.concatenate([owner, pairs[k:, 0]])
+    runs = list(ev.get(NOLOGO_FACES) or []) if ev is not None else []
+    if runs:
+        lost = np.zeros(len(me.polygons), bool)
+        for first, count in zip(runs[0::2], runs[1::2], strict=True):
+            lost[first:first + count] = True
+        sizes[lost[owner]] = 0
     return sizes, owner
 
 
