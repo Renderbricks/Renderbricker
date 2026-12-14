@@ -318,7 +318,8 @@ def render_targets(obs):
         if rc is None or ob.data == rc:
             continue
         # a stand-in is converted by itself: an override object loses rb_on when the file is opened again
-        if ob.data == version_of(orig, "view", nologo) or (ob.data == orig and (
+        # on the view copy - in either version: a click on Stud Logos stopped in between left this one behind
+        if ob.data in (version_of(orig, "view", nologo), version_of(orig, "view", not nologo)) or (ob.data == orig and (
                 ob.get("rb_on") or is_stand_in(orig) or orig not in marked)):
             out.append((ob, rc))
     return out
@@ -357,13 +358,12 @@ def up_to_date(orig, view, render, obs=()):
     """The copies of this mesh for the viewport and render level exist and come from the current rules,
     variant and method and the import was not edited since (rb_src) - Apply can skip the mesh (user, 2026-09-28).
     Copies made before 1.0.0 carry no rules version, before 1.2.6 no source fingerprint: converted again.
-    A level counts in either version, with or without stud logos (both carry the same marks). With `obs` also what
-    these objects ask for: logos whose copy has left the file, or none on a bevelled copy of an older version that
-    does not say which faces are a logo (LOGO_COUNT)."""
+    A level counts in either version, with or without stud logos; where both are there, both must be current. With
+    `obs` also what these objects ask for: logos whose copy has left the file, or none on a bevelled copy of an older
+    version that does not say which faces are a logo (LOGO_COUNT)."""
     full, without = copy_versions(orig)
-    have = {**without, **full}
     need = {lv for lv in (view, render) if lv}
-    if not need or any(lv not in have for lv in need):
+    if not need or any(lv not in full and lv not in without for lv in need):
         return False
     if any(lv not in full for lv in need) and any(not ob.get(NOLOGO) for ob in obs):
         return False
@@ -371,10 +371,20 @@ def up_to_date(orig, view, render, obs=()):
             and any(ob.get(NOLOGO) for ob in obs):
         return False
     src = source_hash(orig)
-    return all(have[lv].get("rb_rules") == config.RULES_VERSION and have[lv].get("rb_variant") == config.SHADING
-               and (have[lv].get("rb_method") == "weld") == (config.METHOD == "weld")
-               and have[lv].get("rb_src") == src
-               and bevel.is_current(have[lv]) for lv in need)   # Edges (UPDATES #43)
+    return all(is_current(have[lv], src) for have in (full, without) for lv in need if lv in have)
+
+
+def is_current(cp, src):
+    """The copy comes from the current rules, variant, method and edges and from the import of the hash `src`."""
+    return (cp.get("rb_rules") == config.RULES_VERSION and cp.get("rb_variant") == config.SHADING
+            and (cp.get("rb_method") == "weld") == (config.METHOD == "weld")
+            and cp.get("rb_src") == src and bevel.is_current(cp))   # Edges (UPDATES #43)
+
+
+def same_bake(a, b):
+    """Two copies of a part were made with the same rules and settings from the same import."""
+    return all(a.get(k) == b.get(k) for k in ("rb_rules", "rb_variant", "rb_method", "rb_src", bevel.EDGE_MARK,
+                                              "rb_edges_v"))
 
 
 MASTER_COLL = "Renderbricks Masters"

@@ -465,6 +465,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             return items, []
         core.copy_index_begin()
         try:
+            core.link_parked([(core.original_of(me), obs) for me, obs in items], (s.view_level, s.render_level))
             todo, fresh = [], []
             for me, obs in items:
                 ok = core.up_to_date(me, s.view_level, s.render_level, obs)
@@ -860,6 +861,7 @@ class MECSUB_OT_levels(_Stepped, bpy.types.Operator):
         self.items = props._processed_groups(context)         # builds the copy index (run 72)
         core.sync_logo_state([o for _me, obs in self.items for o in obs])
         self.view, self.render = s.view_level, s.render_level
+        core.link_parked([(core.original_of(me), obs) for me, obs in self.items], (self.view, self.render))
         self.baked = 0
         self.t0 = time.time()
         self.cache_part, self.tail_pending = None, None

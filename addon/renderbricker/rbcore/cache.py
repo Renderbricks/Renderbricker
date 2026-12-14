@@ -33,8 +33,8 @@ def cache_library():
     """The library the copies are linked from (None without a cache)."""
     for m in bpy.data.meshes:
         # a copy's name ends in " L<level>"; a linked asset's mesh named by its part number alone ("3070") is none
-        if m.library is not None and (m.get("rb_original") or (" L" in m.name
-                                                               and m.name.rsplit(" L", 1)[-1].isdigit())):
+        if m.library is not None and (m.get("rb_original")
+                                      or _level_of(m.name.removesuffix(copies.NOLOGO_TAIL)) is not None):
             return m.library
     return None
 
@@ -255,7 +255,7 @@ def _mark(c, what):
 
 def _level_of(name):
     """The level in the name of a copy ('3001 L2' -> 2), None without one."""
-    tail = name.rsplit(" L", 1)[-1] if name else ""
+    tail = name.rsplit(" L", 1)[-1] if " L" in name else ""
     return int(tail) if tail.isdigit() else None
 
 
@@ -423,12 +423,6 @@ def _remove_copies(c):
     cleanup_libraries()
 
 
-def _link_text(path):
-    """What the bar says while the cache file is linked: one call without progress."""
-    est = os.path.getsize(path) / LINK_RATE[0]
-    return f"linking the cache file (about {est:.0f} s)" if est >= 3 else "linking the cache file"
-
-
 def _link_steps(c):
     """Phase 6 (generator): the copies of the cache file at c.path linked into this file. Returns the linked
     meshes."""
@@ -496,24 +490,30 @@ def _override_steps(c, refs_new):
 def link_parked_steps(names):
     """Generator (fraction, text): copies that lie in this scene's cache file only, not linked (_sort_copies: idle),
     are linked now as _link_steps and _override_steps do it for a whole file. Returns {name: override} of those the
-    file has."""
-    st = cache_state()
-    path = st[1] if st is not None else (cache_path_for(bpy.data.filepath) if bpy.data.filepath else "")
-    names = set(names)
-    if not names or not path or not os.path.exists(path):
+    file has - made together with the version the scene shows, or current when it shows none. A cache file the scene
+    does not link (left over after Cache off) is not read."""
+    st, names = cache_state(), set(names)
+    if not names or st is None or not st[3]:
         return {}
+    path = st[1]
     yield (0.0, _link_text(path))
     with bpy.data.libraries.load(path, link=True, relative=bpy.data.filepath != "") as (src, dst):
         dst.meshes = [n for n in src.meshes if n in names]
-    out = {}
+    out, stale = {}, []
     for ref in [r for r in dst.meshes if r is not None]:
+        orig = bpy.data.meshes.get((ref.get("rb_original", ""), None))
+        twin = next((m for m in (copies.all_copies(orig) if orig is not None else ()) if m.name not in names), None)
+        if orig is None or not (copies.same_bake(ref, twin) if twin is not None
+                                else copies.is_current(ref, copies.source_hash(orig))):
+            stale.append(ref)
+            continue
         ov = _override(ref)
-        orig = bpy.data.meshes.get((ov["rb_original"], None))
-        if orig is not None:
-            _hold(orig, ov)
-            if copies._COPY_INDEX[0] is not None:
-                copies._COPY_INDEX[0].setdefault(orig.name, []).append(ov)
+        _hold(orig, ov)
+        if copies._COPY_INDEX[0] is not None:
+            copies._COPY_INDEX[0].setdefault(orig.name, []).append(ov)
         out[ov.name] = ov
+    if stale:
+        bpy.data.batch_remove(stale)
     return out
 
 

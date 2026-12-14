@@ -142,6 +142,10 @@ def _unlock(*args):
     except Exception:
         pass
     try:
+        core.marks_on_load()                    # Stud Logos on library overrides (logos.py)
+    except Exception:
+        pass
+    try:
         props.refresh_state()
     except Exception:
         pass

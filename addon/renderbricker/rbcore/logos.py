@@ -5,6 +5,8 @@ A copy can have a second version: the same mesh less the children of the import'
 copy - no rules, no subdivision. It is told by copies.NOLOGO on the mesh and copies.NOLOGO_TAIL on the name; the copy
 with logos keeps its name and stays what rb_view / rb_render name. The switch is a property of the collection
 (copies.NOLOGO, absent: logos on), the objects carry the same mark. The import is only read here."""
+import contextlib
+
 import bmesh
 import bpy
 import numpy as np
@@ -214,23 +216,36 @@ def off_collections():
 
 def sync_logo_state(obs):
     """Write the collections' switches on the objects: without logos is an object whose collections are all off.
-    Returns the objects whose mark changed."""
+    Collections outside the scenes (Blender's RigidBodyWorld) count only for an object that lies in no other.
+    Returns the objects whose state changed - an override object may have lost its mark and still show no logos."""
     off = off_collections()
-    where = {}
+    inside, outside = {}, {}
     if off:                                         # one pass over the collections, not users_collection per object
-        for c in list(bpy.data.collections) + [sc.collection for sc in bpy.data.scenes]:
+        scenes = {c for sc in bpy.data.scenes for c in [sc.collection, *sc.collection.children_recursive]}
+        for c in scenes | set(bpy.data.collections):
+            where = inside if c in scenes else outside
             for o in c.objects:
                 where.setdefault(o, []).append(c)
     changed = []
     for ob in obs:
-        want = ob in where and all(c in off for c in where[ob])
-        if want != bool(ob.get(copies.NOLOGO)):
-            if want:
-                ob[copies.NOLOGO] = 1
-            else:
+        colls = inside.get(ob) or outside.get(ob)
+        want = bool(colls) and all(c in off for c in colls)
+        marked = bool(ob.get(copies.NOLOGO))
+        if want and not marked:
+            ob[copies.NOLOGO] = 1
+            changed.append(ob)
+        elif not want and copies.wants_nologo(ob):
+            if marked:
                 del ob[copies.NOLOGO]
             changed.append(ob)
     return changed
+
+
+def marks_on_load():
+    """A file was opened: the objects of library overrides lost their mark (copies.wants_nologo)."""
+    if any(c.get(copies.NOLOGO) for c in bpy.data.collections):
+        sync_logo_state([o for o in bpy.data.objects if o.type == 'MESH' and o.library is None and o.data is not None
+                         and not copies.is_master(o)])
 
 
 def release_versions(origs=None, users=None, keep_full=False):
@@ -283,7 +298,9 @@ def logo_steps(coll, off, keep_full=False):
     yield 0.0, "collecting the parts"
     obs = [o for o in coll.all_objects if o.type == 'MESH' and o.data is not None and o.library is None
            and not copies.is_master(o) and o.name != workscene.WORK_NAME]
-    changed = sync_logo_state(obs)
+    inside = set(obs)                   # and what left a switched-off collection with its mark (a moved duplicate)
+    changed = sync_logo_state(obs + [o for o in bpy.data.objects if o.get(copies.NOLOGO) and o not in inside
+                                     and o.type == 'MESH' and o.data is not None and o.library is None])
     groups, users = {}, {}
     for o in changed:
         groups.setdefault(copies.original_of(o.data), []).append(o)
@@ -318,13 +335,7 @@ def _bring_back(users, rep):
     """The copies with logos that an object of {original: its objects} needs and this file does not have (generator):
     linked from the scene's cache file when they lie there, baked again otherwise - the largest part first."""
     from . import batches, cache, memory, welding
-    need = {}
-    for orig, obs in users.items():
-        if any(not o.get(copies.NOLOGO) for o in obs):
-            names = [n for n in sorted({orig.get("rb_view", ""), orig.get("rb_render", "")} - {""})
-                     if bpy.data.meshes.get((n, None)) is None]
-            if names:
-                need[orig] = names
+    need = _gone(users.items())
     if not need:
         return
     steps = cache.link_parked_steps([n for names in need.values() for n in names])
@@ -345,5 +356,31 @@ def _bring_back(users, rep):
         except memory.MemoryShortage:
             rep["short"].append(orig.name)
             continue
-        welding.bake_levels(orig, levels)
+        # with the edges of the version that is there: a choice in the panel not applied yet is Apply's (bake_levels
+        # takes the variant from it too)
+        twin = next(iter(copies.all_copies(orig)), None)
+        with bevel.edges_of(twin) if twin is not None else contextlib.nullcontext():
+            welding.bake_levels(orig, levels)
         rep["baked"] += len(levels)
+
+
+def _gone(groups, levels=None):
+    """{original: names of its copies with logos that one of its objects needs and this file does not have} of
+    (original, objects). levels: instead of those rb_view / rb_render name."""
+    need = {}
+    for orig, obs in groups:
+        wanted = ({copies.copy_name(orig.name, lv) for lv in levels if lv} if levels is not None
+                  else {orig.get("rb_view", ""), orig.get("rb_render", "")} - {""})
+        names = [n for n in sorted(wanted) if bpy.data.meshes.get((n, None)) is None]
+        if names and any(not o.get(copies.NOLOGO) for o in obs):
+            need[orig] = names
+    return need
+
+
+def link_parked(groups, levels):
+    """Before Apply and a level change bake: copies with logos of these levels that lie in the cache file only
+    (cache.link_parked_steps). Only parts shown without logos can have any: nothing is read without such a copy."""
+    from . import cache
+    groups = [(orig, obs) for orig, obs in groups if any(copies.is_nologo(m) for m in copies.all_copies(orig))]
+    need = _gone(groups, levels)
+    return cache.run_steps(cache.link_parked_steps([n for names in need.values() for n in names])) if need else {}

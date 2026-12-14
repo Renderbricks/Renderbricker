@@ -220,6 +220,8 @@ def _run_cache_update():
     would forget the button)."""
     if _CACHING[0] or not uncached():
         return None
+    if bpy.context.scene.mecsub.running:    # Apply saves before its Blenders start, and takes these copies along itself
+        return 1.0
     _CACHING[0] = True
     try:
         with bpy.context.temp_override(**_context_override()):
