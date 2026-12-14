@@ -8,77 +8,117 @@ with logos keeps its name and stays what rb_view / rb_render name. The switch is
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
 
 from . import bevel, checks, config, copies, creases, meshparts, workscene
 
 LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy: 1 on the children of a logo face
 GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
+GATE_SIZE = 2 * 3 ** .5 * (GATE_RADIUS + GATE_BASE)      # no island with a larger bounding box can be one
 _MASKS = {}                             # mesh name -> (source_hash, mask): the answers of this session
+_SHAPES = {}                            # shape of an island, wherever it lies -> the normal of a letter or None
 
 
 # ---------------------------------------------------------------------------------------------- which faces are a logo
-def _centre(comp):
-    return sum((f.calc_center_median() for f in comp), Vector()) / len(comp)
-
-
-def _span(comp, n):
-    """The lowest and the highest point of an island along `n`."""
-    h = [v.co.dot(n) for f in comp for v in f.verts]
-    return min(h), max(h)
+def _face_islands(lt, le):
+    """The islands of a mesh, faces joined by shared edges: (faces island by island, first place, number)."""
+    face = np.repeat(np.arange(len(lt)), lt)
+    by_edge = np.argsort(le, kind="stable")             # two corners in a row with the same edge join their faces
+    same = le[by_edge][1:] == le[by_edge][:-1]
+    a, b = face[by_edge][:-1][same], face[by_edge][1:][same]
+    lab = np.arange(len(lt))
+    while True:                                         # the smallest face of each island (as meshparts.point_islands)
+        low = np.minimum(lab[a], lab[b])
+        new = lab.copy()
+        np.minimum.at(new, a, low)
+        np.minimum.at(new, b, low)
+        new = new[new]
+        if np.array_equal(new, lab):
+            break
+        lab = new
+    order = np.argsort(lab, kind="stable")
+    first = np.flatnonzero(np.concatenate(([True], np.diff(lab[order]) != 0)))
+    return order, first, np.diff(np.concatenate((first, [len(order)])))
 
 
 def logo_faces(orig):
-    """The faces of the import that are a stud logo, as a mask: the letters (K7, creases.classify) and the gate mark
+    """The faces of the import that are a stud logo, as a mask: the letters (K7, creases.logo_normal) and the gate mark
     between them - another island on the letters' ground, lower than a letter may be, close to them and small."""
     src = copies.source_hash(orig)
     hit = _MASKS.get(orig.name)
     if hit is not None and hit[0] == src and len(hit[1]) == len(orig.polygons):
         return hit[1]
     mask = np.zeros(len(orig.polygons), bool)
-    bm = bmesh.new()
-    bm.from_mesh(orig)
-    try:
-        islands = creases.classify(bm)
-        letters = [(comp, n) for kind, comp, n in islands if kind == "logo"]
-        for comp, _n in letters:
-            mask[[f.index for f in comp]] = True
-        if letters:
-            at = np.array([_centre(comp) for comp, _n in letters])
-            low = [_span(comp, n)[0] for comp, n in letters]
-            for kind, comp, _n in islands:
-                if kind != "logo" and _is_gate(comp, letters, at, low):
-                    mask[[f.index for f in comp]] = True
-    finally:
-        bm.free()
+    if len(mask):
+        _find_logos(orig, mask)
     _MASKS[orig.name] = (src, mask)
     return mask
 
 
-def _is_gate(comp, letters, at, low):
-    ctr = _centre(comp)
-    for k in np.nonzero(np.linalg.norm(at - np.array(ctr), axis=1) < GATE_NEAR)[0]:
-        n = letters[k][1]
-        a, b = _span(comp, n)
-        if abs(a - low[k]) < GATE_BASE < b - low[k] < config.LOGO_HEIGHT[1]:
-            off = (v.co - ctr for f in comp for v in f.verts)
-            if max((d - n * d.dot(n)).length for d in off) < GATE_RADIUS:
+def _find_logos(orig, mask):
+    co, _ev, lv, le, ls, lt = meshparts.topology(orig)
+    order, first, count = _face_islands(lt, le)
+    loops = meshparts.face_loops(ls, lt, order)         # the corners, island by island
+    pts = co[lv[loops]].astype(np.float64)
+    at = np.add.reduceat(lt[order], first)              # corners per island
+    start = np.concatenate(([0], np.cumsum(at)[:-1]))
+    size = np.linalg.norm(np.maximum.reduceat(pts, start) - np.minimum.reduceat(pts, start), axis=1)
+    middle = np.add.reduceat(co[lv].astype(np.float64), ls) / lt[:, None]
+    centre = np.add.reduceat(middle[order], first) / count[:, None]
+    letters, others, bm = [], [], None                  # letters: (centre, normal, height of its ground)
+    try:
+        for i in np.flatnonzero(size <= max(config.LOGO_MAX_SIZE, GATE_SIZE) + 1e-3):
+            faces, p = order[first[i]:first[i] + count[i]], pts[start[i]:start[i] + at[i]]
+            # every letter lies in a large scene thousands of times: its shape is looked at once a session
+            key = (np.round(p - p[0], 3) + 0.0).astype(np.float32).tobytes() + lt[faces].tobytes()
+            if key not in _SHAPES:
+                if bm is None:
+                    bm = bmesh.new()
+                    bm.from_mesh(orig)
+                    bm.faces.ensure_lookup_table()
+                n = creases.logo_normal([bm.faces[f] for f in faces.tolist()])
+                _SHAPES[key] = None if n is None else np.array(n, np.float64)
+            n = _SHAPES[key]
+            if n is None:
+                others.append((centre[i], p, faces))
+            else:
+                letters.append((centre[i], n, float((p @ n).min())))
+                mask[faces] = True
+    finally:
+        if bm is not None:
+            bm.free()
+    if letters:
+        near = np.array([c for c, _n, _low in letters])
+        for c, p, faces in others:
+            if _is_gate(c, p, letters, near):
+                mask[faces] = True
+
+
+def _is_gate(centre, pts, letters, near):
+    for k in np.flatnonzero(np.linalg.norm(near - centre, axis=1) < GATE_NEAR):
+        _c, n, ground = letters[k]
+        h = pts @ n
+        if abs(h.min() - ground) < GATE_BASE < h.max() - ground < config.LOGO_HEIGHT[1]:
+            off = pts - centre
+            if np.linalg.norm(off - np.outer(off @ n, n), axis=1).max() < GATE_RADIUS:
                 return True
     return False
 
 
-def _blocks(orig, cp):
-    """Not bevelled: the children of the import's faces come in blocks (checks.cage_faces); None when they do not."""
+def _blocks(orig, cp, faces=None):
+    """Not bevelled: the children of the import's faces come in blocks (checks.cage_faces); None when they do not.
+    faces: logo_faces(orig), where the caller has it."""
     sizes, owner = checks.cage_faces(orig, cp)
     kids = sizes * 4 ** (int(cp.get("rb_level", 1)) - 1)
-    return np.repeat(logo_faces(orig)[owner], kids) if int(kids.sum()) == len(cp.polygons) else None
+    if int(kids.sum()) != len(cp.polygons):
+        return None
+    return np.repeat((logo_faces(orig) if faces is None else faces)[owner], kids)
 
 
-def child_mask(orig, cp):
+def child_mask(orig, cp, faces=None):
     """The faces of the copy that belong to a logo, as a mask; None when the copy does not say it (bevelled by an
     older version)."""
     if not bevel.is_bevelled(cp):
-        return _blocks(orig, cp)
+        return _blocks(orig, cp, faces)
     if LOGO_ATTR in cp.attributes:
         return meshparts.attribute_values(cp, LOGO_ATTR)[:, 0] > 0
     return np.zeros(len(cp.polygons), bool) if copies.LOGO_COUNT in cp else None
@@ -101,7 +141,8 @@ def mark_children(orig, cp):
 def make_nologo(orig, full, name=None):
     """The copy `full` without the children of the logo faces: (mesh, "") - or (None, why): "none", the part has no
     logo, "later", the copy does not say which faces are one."""
-    mask = child_mask(orig, full)
+    faces = None if bevel.is_bevelled(full) else logo_faces(orig)
+    mask = child_mask(orig, full, faces)
     if mask is None:
         return None, "later"
     if not mask.any():
@@ -111,8 +152,8 @@ def make_nologo(orig, full, name=None):
     cut.use_fake_user = True                        # the render version has no user (as copies.bake_copy)
     if LOGO_ATTR in cut.attributes:
         cut.attributes.remove(cut.attributes[LOGO_ATTR])
-    if not bevel.is_bevelled(full):                 # what Check needs (a bevelled copy carries its verdicts)
-        edge = np.flatnonzero(np.diff(np.concatenate(([0], logo_faces(orig).view(np.int8), [0]))))
+    if faces is not None:                           # what Check needs (a bevelled copy carries its verdicts)
+        edge = np.flatnonzero(np.diff(np.concatenate(([0], faces.view(np.int8), [0]))))
         cut[checks.NOLOGO_FACES] = np.column_stack([edge[0::2], edge[1::2] - edge[0::2]]).ravel().tolist()
         flat, tv = list(full.get("rb_tv", [])), []  # the T points: (point of the copy, face of the import)
         for v, host in zip(flat[0::2], flat[1::2], strict=True):

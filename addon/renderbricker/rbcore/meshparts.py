@@ -194,14 +194,22 @@ def mesh_arrays(me):
             "attrs": {n: (d, t, attribute_values(me, n)) for n, d, t in _attributes(me)}}
 
 
+def _used(idx, n):
+    """The different values of the indices `idx` (0 ... n - 1) in their order - np.unique without its sort or hash
+    (920 large copies cut in two, run 320: 2.5 instead of 12.7 s)."""
+    hit = np.zeros(n, bool)
+    hit[idx] = True
+    return np.flatnonzero(hit)
+
+
 def select_arrays(arr, faces):
     """The arrays of some faces of `arr` (indices, any order: they keep their order), with their vertices, edges and
     corners in the order of `arr`. Also returns (vertices, edges, faces) - the indices in `arr`."""
     lt = arr["lt"]
     ls = np.concatenate(([0], np.cumsum(lt)[:-1]))
-    faces = np.unique(np.asarray(faces, np.int64))
+    faces = _used(np.asarray(faces, np.int64), len(lt))
     loops = face_loops(ls, lt, faces)
-    verts, edges = np.unique(arr["lv"][loops]), np.unique(arr["le"][loops])
+    verts, edges = _used(arr["lv"][loops], len(arr["co"])), _used(arr["le"][loops], len(arr["ev"]))
     vmap = np.full(len(arr["co"]), -1, np.int64); vmap[verts] = np.arange(len(verts))
     emap = np.full(len(arr["ev"]), -1, np.int64); emap[edges] = np.arange(len(edges))
     pick = {'POINT': verts, 'EDGE': edges, 'CORNER': loops, 'FACE': faces}
