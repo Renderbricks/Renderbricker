@@ -295,7 +295,8 @@ def sync_level0(groups):
 
 def users_of(orig):
     """The objects that show the import `orig` or a mesh of it."""
-    return [o for o in bpy.data.objects if o.type == 'MESH' and o.data is not None and copies.original_of(o.data) == orig]
+    return [o for o in bpy.data.objects
+            if o.type == 'MESH' and o.data is not None and copies.original_of(o.data) == orig]
 
 
 def settle_level0(orig, obs):
@@ -420,10 +421,10 @@ def release_versions(origs=None, users=None, keep_full=False):
 def logo_steps(coll, off, keep_full=False):
     """Switch the stud logos of a collection off or on: generator (fraction, text). Returns the report {off, objects,
     parts: switched; none: parts without a logo; cut: parts that keep theirs (surface_cut); shared: objects another
-    collection keeps as they are; later: parts
-    bevelled by an older version; pending: linked imports that got no stand-in; linked: copies from the cache file; baked: copies
-    made again; short: parts skipped for memory}. Nothing is written to disk. Stopped in between, the collection and
-    the objects say what is wanted and Apply makes the rest so."""
+    collection keeps as they are; later: parts bevelled by an older version; pending: linked imports that got no
+    stand-in; linked: copies from the cache file; baked: copies made again; short: parts skipped for memory}.
+    Nothing is written to disk. Stopped in between, the collection and the objects say what is wanted and Apply
+    makes the rest so."""
     if off:
         coll[copies.NOLOGO] = 1
         if coll.override_library is not None:       # else the switch is lost when the file is opened again

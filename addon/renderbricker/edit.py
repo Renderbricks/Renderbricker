@@ -90,7 +90,8 @@ def uncached(context=None):
         return []
     out = set()
     for m in bpy.data.meshes:
-        if m.library is None and m.override_library is None and m.users and m.get("rb_original") and m.get("rb_level", 1):
+        if (m.library is None and m.override_library is None and m.users and m.get("rb_original")
+                and m.get("rb_level", 1)):
             out.add(m["rb_original"])
     return sorted(out)
 

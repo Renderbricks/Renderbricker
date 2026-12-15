@@ -52,8 +52,8 @@ def is_level0(me):
 
 def version_of(orig, which="view", nologo=False):
     """The viewport or render copy in the wanted version; the other version when that one is not in the file (a part
-    without logos has one copy; a copy with logos that nobody showed is gone); at level 0 None with logos, without them the import without logos when it is in
-    the file and there is no view copy (level0)."""
+    without logos has one copy; a copy with logos that nobody showed is gone). At level 0: None with logos; without
+    them the import without logos (level0) when it is in the file and there is no view copy."""
     name = orig.get(f"rb_{which}", "")
     if not name:
         return level0(orig) if nologo and not orig.get("rb_view") else None

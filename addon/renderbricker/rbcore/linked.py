@@ -80,7 +80,7 @@ def stand_ins(users):
             new = refresh_stand_in(s, src)
             out = {(new if m == s else m): obs for m, obs in out.items()}
             LINKED_CHANGED[0] = True
-            from . import logos                 # its import without logos follows the new mesh (rb_src)
+            from . import logos  # noqa: PLC0415 logos imports this module: its import without logos follows (rb_src)
             logos.sync_level0([(new, out[new])])
     LINKED_REPORT["parts"] = sum(len(obs) for m, obs in out.items() if copies.is_stand_in(m))
     return out
