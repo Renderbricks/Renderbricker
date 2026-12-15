@@ -82,6 +82,7 @@ def write_cache(context):
     """Copies into the cache file next to the scene (run 62). Returns a summary part."""
     import os
     s = context.scene.mecsub
+    core.release_unused_level0()            # the imports without logos nobody shows any more (logos.py)
     if not s.use_cache:
         n = core.uncache()                  # a scene converted with the cache before (1.9.0/1.9.1)
         core.release_versions()             # stud logos: without a cache file nothing unused stays (logos.py)
@@ -500,8 +501,10 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             for ob in obs:
                 ob.pop("rb_off", None)
         core.make_versions([core.original_of(me) for me, obs in fresh if any(ob.get(core.NOLOGO) for ob in obs)])
+        core.sync_level0([(core.original_of(me), obs) for me, obs in fresh])     # viewport level 0 (logos.py)
         for me, obs in fresh:
             core.point_links(obs, me, "view")
+        core.release_unused_level0()
         if not (s.use_cache and bpy.data.filepath):
             core.release_versions()         # (with nothing to convert, write_cache below is never reached)
         self.skipped = len(fresh)

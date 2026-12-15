@@ -481,8 +481,10 @@ class SegmentWorkers:
         except StopIteration as e:
             n = e.value
         logos.make_versions([orig for orig, _obs in without])       # made here: a worker loads no objects
+        logos.sync_level0(without)                                  # viewport level 0 (logos.py)
         for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
+        logos.release_unused_level0()
         for ob in bpy.data.objects:
             ob.pop("rb_show_view", None)
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -719,8 +721,10 @@ class LedgerWorkers:
         except StopIteration as e:
             n = e.value
         logos.make_versions([orig for orig, _obs in without])       # made here: a worker loads no objects
+        logos.sync_level0(without)                                  # viewport level 0 (logos.py)
         for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
+        logos.release_unused_level0()
         for ob in bpy.data.objects:
             ob.pop("rb_show_view", None)
         shutil.rmtree(self.tmp, ignore_errors=True)

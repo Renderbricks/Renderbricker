@@ -171,7 +171,8 @@ def keep_key(cp):
 
 def pending_copies():
     """Copies that lie in the scene file itself, not in a cache file."""
-    return any(m.get("rb_original") and m.library is None and m.override_library is None for m in bpy.data.meshes)
+    return any(m.get("rb_original") and m.library is None and m.override_library is None and m.get("rb_level", 1)
+               for m in bpy.data.meshes)          # the import without logos (copies.level0) never waits for a cache
 
 
 def object_materials(ob, orig, on=True):
@@ -237,6 +238,7 @@ def write_cache_steps(path, files=(), fresh=()):
     _remove_copies(c)
     _mark(c, "remove")
     if not c.names:
+        _back_on_level0(c)
         return 0
     os.replace(c.tmp, path)
     refs_new = yield from _link_steps(c)
@@ -244,6 +246,16 @@ def write_cache_steps(path, files=(), fresh=()):
     yield from _override_steps(c, refs_new)
     _mark(c, "overrides")
     return len(c.names)
+
+
+def _back_on_level0(c):
+    """The objects that showed the import without logos show it again (_objects_to_originals put them on the import)."""
+    for orig in c.origs:
+        z = copies.level0(orig)
+        if z is not None:
+            for ob in c.users[orig.name]:
+                if ob.name in c.zero:
+                    ob.data = z
 
 
 def _mark(c, what):
@@ -263,13 +275,15 @@ def _index(c):
     """Phase 1 of write_cache_steps: reads the scene, changes nothing. Adds copies_of {original name: its
     copies}, origs (the processed originals), users {original name: its objects}, shown {object name: (the
     level it shows now, without stud logos)}, want {original name: {'view' / 'render': level}} and vers {original
-    name: the versions in use - False with stud logos, True without (logos.py)}."""
+    name: the versions in use - False with stud logos, True without (logos.py)}, zero (the objects that show the
+    import without logos, copies.level0 - it stays in the scene file)."""
     # indexes: copies and objects per original (local data-blocks; linked ones are references)
     copies_of, local = {}, {}
     for m in bpy.data.meshes:
         name = m.get("rb_original")
         if name:
-            copies_of.setdefault(name, []).append(m)
+            if m.get("rb_level", 1):            # the import without logos (copies.level0) stays in the scene file:
+                copies_of.setdefault(name, []).append(m)    # never written, dropped, carried over or linked
         elif m.library is None:
             local[m.name] = m
     origs = [m for n, m in local.items() if n in copies_of or m.get("rb_view") or m.get("rb_render")]
@@ -296,6 +310,7 @@ def _index(c):
             if lv:
                 want[orig.name][w] = lv
     c.copies_of, c.origs, c.users, c.shown, c.want, c.vers = copies_of, origs, users, shown, want, vers
+    c.zero = {ob.name for obs in users.values() for ob in obs if copies.is_level0(ob.data)}
 
 
 def _objects_to_originals(c):
@@ -484,7 +499,8 @@ def _override_steps(c, refs_new):
         for ob in users[orig.name]:
             lv, nologo = shown[ob.name]         # -1: new copies from the workers - the view copy
             at = [(x, v) for x in (lv, view) for v in (nologo, not nologo)] if lv else []
-            ob.data = next((have[k] for k in at if k in have), orig)
+            ob.data = next((have[k] for k in at if k in have),
+                           (copies.level0(orig) if ob.name in c.zero else None) or orig)
 
 
 def link_parked_steps(names):

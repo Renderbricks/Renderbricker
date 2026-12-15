@@ -39,12 +39,24 @@ def copy_name(orig_name, level, nologo=False):
     return f"{orig_name} L{level}" + (NOLOGO_TAIL if nologo else "")
 
 
+def level0(orig):
+    """The import without its stud logos ("<original> L0 NL", logos.make_level0), or None: what an object without
+    logos shows where the viewport shows the import itself - a part not converted, or viewport level 0. It carries
+    rb_original, rb_level 0 and NOLOGO, but it is no subdivided copy: all_copies leaves it out."""
+    return bpy.data.meshes.get((copy_name(orig.name, 0, True), None))
+
+
+def is_level0(me):
+    return me is not None and bool(me.get(NOLOGO)) and bool(me.get("rb_original")) and not me.get("rb_level", 1)
+
+
 def version_of(orig, which="view", nologo=False):
     """The viewport or render copy in the wanted version; the other version when that one is not in the file (a part
-    without logos has one copy; a copy with logos that nobody showed is gone); None at level 0."""
+    without logos has one copy; a copy with logos that nobody showed is gone); at level 0 None with logos, without them the import without logos when it is in
+    the file and there is no view copy (level0)."""
     name = orig.get(f"rb_{which}", "")
     if not name:
-        return None
+        return level0(orig) if nologo and not orig.get("rb_view") else None
     full = bpy.data.meshes.get((name, None))
     if full is not None and not nologo:
         return full                                 # the way of every scene without the switch
@@ -94,7 +106,7 @@ def copy_index_begin():
     for m in bpy.data.meshes:
         if m.library is None:
             n = m.get("rb_original")
-            if n:
+            if n and m.get("rb_level", 1):      # not the import without logos (level0): no subdivided copy
                 idx.setdefault(n, []).append(m)
     _COPY_INDEX[0] = idx
     return idx
@@ -117,7 +129,8 @@ def all_copies(orig):
             except ReferenceError:              # removed meanwhile
                 pass
         return out
-    return [m for m in bpy.data.meshes if m.library is None and m.get("rb_original") == orig.name]
+    return [m for m in bpy.data.meshes if m.library is None and m.get("rb_original") == orig.name
+            and m.get("rb_level", 1)]
 
 
 def bake_copy(orig, work, level):

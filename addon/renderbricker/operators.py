@@ -218,6 +218,9 @@ def remove_steps(context, whole):
         todo = []
         for me in originals:
             copies = core.all_copies(me)
+            zero = core.level0(me)              # the import without logos is a mesh of the part, not a copy
+            if zero is not None:
+                copies = copies + [zero]
             if not whole and any(c in used for c in copies):
                 continue            # still used by objects outside the scope
             todo.append((me, copies))
@@ -541,7 +544,7 @@ class MECSUB_OT_cache_switch(bpy.types.Operator):
 
     def invoke(self, context, event):
         import os
-        n = len([m for m in bpy.data.meshes if m.get("rb_original") and m.library is None])
+        n = len([m for m in bpy.data.meshes if m.get("rb_original") and m.library is None and m.get("rb_level", 1)])
         if self.target:
             if not bpy.data.filepath:
                 self.report({'INFO'}, "Save the scene first: the cache file lies next to it - continues after saving")
@@ -681,7 +684,7 @@ class MECSUB_OT_render_scene(bpy.types.Operator):
 
     @staticmethod
     def _converted():
-        return any(m.get("rb_original") for m in bpy.data.meshes)
+        return any(m.get("rb_original") and m.get("rb_level", 1) for m in bpy.data.meshes)
 
     def execute(self, context):
         from . import edit
