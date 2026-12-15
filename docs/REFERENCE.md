@@ -238,7 +238,7 @@ header work any time.
 
 ## Stud Logos
 
-The letter icon in each row of the col­lec­tion list switches the logos on the studs off and on again for the parts of that col­lec­tion and its child collections. A filled letter means the logos are on, an out­lined one that they are off. The view­port and the render follow, and no new import is needed.
+The letter icon in each row of the col­lec­tion list switches the logos on the studs off and on again for the parts of that col­lec­tion and its child collections. A filled letter means the logos are on, an out­lined one that they are off. The view­port and the render follow, and no new import is needed. The switch works at once, also on parts that are not con­verted yet and at view­port level 0 – no Apply is needed first.
 
 ![One model, the logos switched off for the collection on the right](images/tutorial/TL_stud_logos.webp)
 
