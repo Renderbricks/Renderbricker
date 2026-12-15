@@ -72,6 +72,13 @@ def finish_one(context, name):
     core.sync_logo_state(obs)
     s = context.scene.mecsub
     _settings(context)          # before the check: a new session's core holds its defaults (UPDATES #64)
+    if not (me.get("rb_view") or me.get("rb_render") or core.all_copies(me)):
+        # never converted, Tab came from its import without logos: only that mesh follows the edit (review I1)
+        if obs:
+            core.sync_level0([(me, obs)])
+            core.point_links(obs, me, "view")
+            core.settle_level0(me, obs)
+        return f"{me.name}: edited" if obs else ""
     if core.up_to_date(me, s.view_level, s.render_level, obs):     # not changed: back on its copies
         if obs:
             core.sync_level0([(me, obs)])

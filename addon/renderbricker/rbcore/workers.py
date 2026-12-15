@@ -439,7 +439,8 @@ class SegmentWorkers:
         fresh, rest, without = set(), [], []
         on_copies = {}                      # objects on a copy, by original - also those outside the scope
         for ob in bpy.data.objects:
-            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original"):
+            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original") \
+                    and not copies.is_level0(ob.data):    # the import without logos is not a copy: it stays
                 on_copies.setdefault(ob.data["rb_original"], []).append(ob)
         for k, (me, obs) in enumerate(self.users.items()):
             if k % 200 == 0:
@@ -679,7 +680,8 @@ class LedgerWorkers:
         fresh, rest, without = set(), [], []
         on_copies = {}                      # objects on a copy, by original - also those outside the scope
         for ob in bpy.data.objects:
-            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original"):
+            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original") \
+                    and not copies.is_level0(ob.data):    # the import without logos is not a copy: it stays
                 on_copies.setdefault(ob.data["rb_original"], []).append(ob)
         for k, (me, obs) in enumerate(self.users.items()):
             if k % 200 == 0:
