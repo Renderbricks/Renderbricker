@@ -14,7 +14,7 @@ import numpy as np
 
 from . import bevel, checks, config, copies, creases, cutting, linked, meshparts, studs, workscene
 
-LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy: 1 on the children of a logo face
+LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy, per child: codes_of (1 logo, 2 Off)
 GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
 GATE_SIZE = 2 * 3 ** .5 * (GATE_RADIUS + GATE_BASE)      # no island with a larger bounding box can be one
 STEP = 50                               # parts per step of the progress bar; their versions are cut together
@@ -219,16 +219,23 @@ def child_mask(orig, cp, state=copies.PLAIN, codes=None):
 
 
 def mark_children(orig, cp):
-    """Mark the children of the logo faces on a copy that is about to be bevelled: the bevel changes the layout the
-    faces are told by."""
+    """Mark the children of the logo and stud faces on a copy that is about to be bevelled (codes_of: 1 Plain and
+    Off take it, 2 Off only), with both counts: the bevel changes the layout the faces are told by. Only with Edges:
+    Bevel - the stud detector runs here for every part, so that Off never waits for the next Apply."""
     if LOGO_ATTR in orig.attributes or LOGO_ATTR in cp.attributes:
         return                          # a batch of a large mesh: the whole mesh's answer came with it (batches.py)
-    mask = _blocks(orig, cp)
-    if mask is None:
+    vals = _blocks(orig, cp, codes_of(orig, copies.OFF))
+    if vals is None:
         return
-    cp[copies.LOGO_COUNT] = int(mask.sum())
-    if mask.any():
-        cp.attributes.new(LOGO_ATTR, 'INT', 'FACE').data.foreach_set("value", mask.astype(np.intc))
+    count_marks(cp, vals)
+    if vals.any():
+        cp.attributes.new(LOGO_ATTR, 'INT', 'FACE').data.foreach_set("value", vals.astype(np.intc))
+
+
+def count_marks(cp, vals):
+    """LOGO_COUNT and STUD_COUNT of a copy from the codes of its faces."""
+    cp[copies.LOGO_COUNT] = int(np.count_nonzero(vals == 1))
+    cp[copies.STUD_COUNT] = int(np.count_nonzero(vals == 2))
 
 
 # ---------------------------------------------------------------------------------- the versions without logos or studs

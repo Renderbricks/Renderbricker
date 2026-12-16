@@ -94,7 +94,8 @@ def logos_text(name, rep, seconds):
     elif rep["shared"]:
         text += f", {n_(rep['shared'], 'object stays', 'objects stay')} without (the collection around is switched off)"
     if rep["later"]:
-        text += (f", {n_(rep['later'], 'part keeps its logos', 'parts keep their logos')} until the next Apply "
+        what = "studs" if rep.get("state") == core.OFF else "logos"
+        text += (f", {n_(rep['later'], f'part keeps its {what}', f'parts keep their {what}')} until the next Apply "
                  f"(bevelled by an older version)")
     if rep["linked"]:
         text += f", {n_(rep['linked'], 'copy', 'copies')} from the cache file"
