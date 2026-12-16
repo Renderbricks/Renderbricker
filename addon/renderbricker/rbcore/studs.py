@@ -23,7 +23,7 @@ UNDER = [(r * math.cos(a), r * math.sin(a)) for r in (0, 1.2, 2.2) for a in (.3,
 UNDER_HEIGHT, UNDER_REACH = 0.5, 0.65           # detect322.under: rays start 0.5 above the base, hit within 0.65
 NUDGE = (6.1e-4, 3.7e-4)                        # mm: a ray exactly on a corner slips through (run 327, part 3622)
 _STUDS = {}                                   # mesh name -> (source_hash, [faces of each stud], [can go], [(base, up)])
-_CALLS = [0]                                    # classify_stud() calls of this session (tests: a shape is looked at once)
+_CALLS = [0]                                    # classify_stud() calls of this session (tests: once a shape)
 _SEEN = {}                                      # shape key -> verdict
 
 

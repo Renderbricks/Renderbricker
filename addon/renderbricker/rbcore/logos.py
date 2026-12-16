@@ -19,7 +19,7 @@ GATE_SIZE = 2 * 3 ** .5 * (GATE_RADIUS + GATE_BASE)      # no island with a larg
 STEP = 50                               # parts per step of the progress bar; their versions are cut together
 SEAM = 0.01                             # two open borders this close are one seam (letters sit 0-0.003 off the stud)
 _MASKS = {}                             # mesh name -> (source_hash, mask, cut): the answers of this session
-_LETTERS = {}                           # mesh name -> (source_hash, letters and gate marks as found, also on a cut surface)
+_LETTERS = {}                           # mesh name -> (source_hash, letters and gate marks, also on a cut surface)
 _CODES = {}                             # mesh name -> (source_hash, removal codes)
 _SHAPES = {}                            # shape of an island, wherever it lies -> the normal of a letter or None
 
@@ -64,7 +64,8 @@ def logo_faces(orig):
 
 
 def removal(orig):
-    """Per face of the import (int8): 0 stays, 1 a stud logo - Plain and Off take it (logo_faces) -, 2 only Off takes it:
+    """Per face of the import (int8): 0 stays, 1 a stud logo - Plain and Off take it (logo_faces) -, 2 only Off takes
+    it:
     a stud of the importer with a closed surface under it (studs.py) and the letters on that stud, also letters on a cut
     surface, which go only with their stud. A stud over an open surface stays and keeps what Plain leaves it."""
     src = copies.source_hash(orig)
@@ -79,7 +80,8 @@ def removal(orig):
         if len(letters):
             co, _ev, lv, _le, ls, lt = meshparts.topology(orig)
             loops = meshparts.face_loops(ls, lt, letters)
-            centre = np.add.reduceat(co[lv[loops]].astype(np.float64), np.concatenate(([0], np.cumsum(lt[letters])[:-1])))
+            first = np.concatenate(([0], np.cumsum(lt[letters])[:-1]))
+            centre = np.add.reduceat(co[lv[loops]].astype(np.float64), first)
             centre /= lt[letters][:, None]
         for f, g, (base, up) in zip(isl, go, studs.stud_frames(orig), strict=True):
             if not g:
