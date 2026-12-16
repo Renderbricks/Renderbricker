@@ -1,4 +1,4 @@
-"""Build the Color Shelf's data (UPDATES #82): addon/renderbricker/color_shelf/colors.json, the catalogs and colors.blend.
+"""Build the Color Shelf's data (UPDATES #82): color_shelf/colors.json, the catalogs and colors.blend in the add-on.
 
 Usage:
   python build_color_shelf.py [--index <colour_index.json>] [--blend [--blender <exe>]]
@@ -130,7 +130,8 @@ def main(argv=None):
         print(f"no colour index: {index_path}", file=sys.stderr)
         return 1
     index = json.load(open(index_path, encoding="utf-8"))
-    records = json.load(open(os.path.join(PKG, "physicalbricks", "data", "materials.json"), encoding="utf-8"))["records"]
+    records_path = os.path.join(PKG, "physicalbricks", "data", "materials.json")
+    records = json.load(open(records_path, encoding="utf-8"))["records"]
     try:
         shelf = colours(records, index["colours"])
     except ValueError as error:

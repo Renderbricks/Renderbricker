@@ -9,8 +9,11 @@ on a tile gives the colour to the selected parts (Apply to: Selection) or to eve
 Mecabricks colour (Apply to: All of This Color); Ctrl + click, or a click with no part selected, picks: then a click on
 a part. A drag onto a part paints that part, or the selection when it is selected. Right click: Apply to All of This
 Color, Reset Color. The asset is never appended: the operators read the colour from the asset's name, the work is
-color_overrides.py's. The groups stay a row of the sidebar (Group, beside Show): a shelf shows only the catalog All
-until the user ticks others, and Python cannot tick them (editors/asset/intern/asset_shelf.cc:983).
+color_overrides.py's. The colours are sorted into the website's ten classes plus Unofficial (colors.json's categories;
+maintainer 15.12.2026); the sidebar's Group row chooses one and the shelf follows at once. The library's catalogs are
+the same eleven categories: a shelf shows only the catalog All until the user ticks others in its menu, and Python
+cannot tick them (editors/asset/intern/asset_shelf.cc:983) - whoever ticks them keeps them, the shelf stores its ticked
+catalogs in the Preferences (STORE_ENABLED_CATALOGS_IN_PREFERENCES, there from 4.5 on).
 
 The switch, the target, Show, Group and Recent are window-manager properties: not saved, off by default."""
 import json
@@ -25,8 +28,11 @@ from . import materials_ui
 
 SHELF, TARGET, TAB, SHOW, RECENT = ("mecsub_color_shelf", "mecsub_color_target", "mecsub_color_tab",
                                     "mecsub_color_show", "mecsub_color_recent")
-TABS = [('ALL', "All"), ('OPAQUE', "Opaque Plastics"), ('TRANSPARENT', "Transparent Plastics"),
-        ('METALLIC', "Metallic Surfaces")]
+TABS = [('ALL', "All"), ('SOLID', "Opaque"), ('RUBBER', "Rubber"), ('SPECKLE', "Speckle"),
+        ('TRANSPARENT', "Transparent"), ('MILKY', "Milky"), ('OPAL', "Opal"), ('GLITTER', "Glitter"),
+        ('PEARLESCENT', "Pearlescent"),
+        ('METAL', "Metallic"), ('CHROME', "Chrome"), ('UNOFFICIAL', "Unofficial")]   # = colors.json categories
+GROUP_LAYOUT = 'ROWS'           # the Group row: ROWS (three of four), GRID (3 even columns), MENU - maintainer's pick
 SHOWS = [('ALL', "All"), ('MODEL', "In Model"), ('RECENT', "Recent")]
 TARGETS = [('SELECTION', "Selection", "The selected parts take the color"),
            ('ALL', "All of This Color", "Every part in the file with the selected part's color takes it")]
@@ -36,7 +42,7 @@ BLEND = "colors.blend"
 SHELF_FROM = (5, 0, 0)          # the asset shelf's drag operator: 5.0 (4.5 has none - probe 11.12.2026)
 MODEL_GAP = 1.0                 # seconds the model's colours are kept for the shelf's filter
 HERE = os.path.dirname(os.path.abspath(__file__))
-_DATA = {}          # colors.json read once: 'index', 'groups', 'by_name', 'group_of', 'blend'
+_DATA = {}          # colors.json read once: 'index', 'by_name', 'category_of', 'blend'
 _MODEL = [0.0, None]  # (time, set of colour ids) for Show: In Model
 _RECENT = [None, []]  # (the property's text, its colour ids): read once per change, asset_poll asks per tile
 
@@ -121,18 +127,15 @@ def _load():
     if "index" not in _DATA:
         with open(os.path.join(library_folder(), "colors.json"), encoding="utf-8") as f:
             data = json.load(f)
-        key_of = {name: key for key, name in TABS}
         _DATA["index"] = data["colors"]
-        _DATA["groups"] = {name: set(classes) for name, classes in data["groups"]}
         _DATA["by_name"] = {asset_name(c): c["id"] for c in data["colors"]}
-        _DATA["group_of"] = {c["id"]: key_of.get(g) for c in data["colors"]
-                             for g, classes in data["groups"] if c["class"] in classes}
+        _DATA["category_of"] = {c["id"]: c["category"].upper() for c in data["colors"]}
         _DATA["blend"] = _norm(blend_path())
     return _DATA
 
 
 def index():
-    """The colours of colors.json, in its order (group, class, id)."""
+    """The colours of colors.json, in its order (category, id)."""
     return _load()["index"]
 
 
@@ -163,8 +166,8 @@ def colour_of(asset):
 
 
 def shows(colour, show, recent, model, tab='ALL'):
-    """Whether the shelf shows the colour: Group (tab) and Show (All, In Model, Recent)."""
-    if tab != 'ALL' and _load()["group_of"].get(colour) != tab:
+    """Whether the shelf shows the colour: Group (tab: a category) and Show (All, In Model, Recent)."""
+    if tab != 'ALL' and _load()["category_of"].get(colour) != tab:
         return False
     if show == 'MODEL':
         return colour in model
@@ -615,6 +618,35 @@ def _cells(row, labels):
     return cells + [rest]
 
 
+def draw_group(col, wm, layout=None):
+    """The Group row: All and the eleven categories."""
+    layout = layout or GROUP_LAYOUT
+    if layout == 'MENU':
+        row = col.row(align=True)
+        row.label(text="Group")
+        row.prop(wm, TAB, text="")
+    elif layout == 'GRID':
+        grid = col.grid_flow(row_major=True, columns=3, even_columns=True, align=True)
+        for key, _name in TABS:
+            grid.prop_enum(wm, TAB, key)
+    else:
+        names = dict(TABS)
+        keys = [k for k, _n in TABS]
+        for start in range(0, len(keys), 4):
+            part = keys[start:start + 4]
+            for key, cell in zip(part, _cells(col.row(align=True), [names[k] for k in part]), strict=True):
+                cell.prop_enum(wm, TAB, key)
+
+
+def nothing_shown(wm):
+    """Group and Show together leave the shelf empty although the Show set itself is not."""
+    tab, show = getattr(wm, TAB, 'ALL'), getattr(wm, SHOW, 'ALL')
+    if tab == 'ALL' or show == 'ALL':
+        return False
+    pool = _recent(wm) if show == 'RECENT' else model_colours()
+    return bool(pool) and not any(shows(c, show, pool, pool, tab) for c in pool)
+
+
 class MECSUB_PT_color_shelf(materials_ui._Sub, bpy.types.Panel):
     """The Color Shelf's controls (mode Physicalbricks, the switch below the material buttons on); the tiles are the
     asset shelf below the 3D view."""
@@ -640,15 +672,15 @@ class MECSUB_PT_color_shelf(materials_ui._Sub, bpy.types.Panel):
         row = col.row(align=True)
         row.label(text="Show")
         row.prop(wm, SHOW, expand=True)
-        names = dict(TABS)
-        for keys in (('ALL', 'OPAQUE'), ('TRANSPARENT', 'METALLIC')):
-            for key, cell in zip(keys, _cells(col.row(align=True), [names[k] for k in keys]), strict=True):
-                cell.prop_enum(wm, TAB, key)
+        draw_group(col, wm)
         show = getattr(wm, SHOW)
         if show == 'RECENT' and not _recent(wm):
             col.label(text="No color used in this session yet")
         elif show == 'MODEL' and not model_colours():
             col.label(text="No colors in the model")
+        elif nothing_shown(wm):
+            col.label(text="No color of this group in the model" if show == 'MODEL'
+                      else "No color of this group used in this session yet")
 
 
 class MECSUB_AST_color_shelf(bpy.types.AssetShelf):
@@ -659,7 +691,7 @@ class MECSUB_AST_color_shelf(bpy.types.AssetShelf):
     bl_activate_operator = "MECSUB_OT_color_apply"
     bl_drag_operator = "MECSUB_OT_color_drag"
     bl_default_preview_size = 40            # half of the sidebar's 80 px tiles (maintainer 11.12.2026)
-    bl_options = {'DEFAULT_VISIBLE'}
+    bl_options = {'DEFAULT_VISIBLE', 'STORE_ENABLED_CATALOGS_IN_PREFERENCES'}    # ticked catalogs are kept
     filter_material = True                  # Blender leaves out other id types before asset_poll (rna_ui.cc 2468-2476)
 
     @classmethod
