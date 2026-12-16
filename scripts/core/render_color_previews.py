@@ -5,8 +5,8 @@ Usage:
                                   [--work <dir>] [--sheet <png>]
   --list    print WANTED <n>: <ids> - every Physicalbricks record but Unknown (0) without previews/<id>.webp - and stop
   --check   render CONTROLS into the work folder only and compare each with its shipped preview:
-            LOOK <id> colour <x> alpha <y> PASS|FAIL, exit 1 on any FAIL (with --view template --probe: the route
-            reproduces the Farm's pictures)
+            LOOK <id> colour <x> alpha <y> PASS|FAIL, exit 1 on any FAIL (against the shipped ACES previews; with
+            --view template --probe against the Farm's AgX pictures of 30.11.)
   --all     render all 246 anew (maintainer 16.12.2026: every preview in ACES 2.0 + Reference Gamut Compression)
   --view    aces (default: ACES 2.0 with the look Reference Gamut Compression, set for the render only) or template
   --sheet   after the run (or alone): the controls shipped | new, then the new tiles with id and name, on the shelf grey
@@ -116,9 +116,10 @@ def render(ids, template, blender, work, out):
 
 
 def check(template, blender, work):
-    """The route check: the controls rendered from the template and compared with the shipped previews - meaningful
-    with --view template --probe while the shipped ones are the Farm's AgX pictures (run 325: route T 6/8, the two
-    flake colours differ only where the flakes lie)."""
+    """The route check: the controls rendered from the template and compared with the shipped previews. The shipped
+    previews are ACES since 16.12.2026, so the default --view aces compares like with like; --view template --probe
+    reproduced the Farm's AgX pictures of 30.11. (run 325: route T 6/8, the two flake colours differ only where the
+    flakes lie)."""
     out = os.path.join(work, "check" if not PROBE[0] else f"probe_{VIEW[0]}")
     done = render(list(CONTROLS), template, blender, work, out)
     fails = 0

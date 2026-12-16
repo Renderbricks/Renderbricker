@@ -51,7 +51,9 @@ def catalogs(categories):
 
 def catalog_name(place, label):
     """The catalog's path and name: numbered, so the shelf's All (sorted by catalog path) follows the website's order
-    (maintainer 16.12.2026: „Website-Reihenfolge“); the sidebar's Group keeps the plain labels."""
+    (maintainer 16.12.2026: „Website-Reihenfolge“); the sidebar's Group keeps the plain labels. A new category gets
+    the next free number at the end - never renumber or relabel a catalog: Blender keeps a user's ticked tabs in the
+    Preferences by path, and a changed path leaves a tab that shows nothing (asset_shelf.cc 869-879)."""
     return f"{place:02d} {label}"
 
 
