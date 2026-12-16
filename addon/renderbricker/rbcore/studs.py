@@ -1,6 +1,6 @@
 """Studs per collection, state Off: which faces of an import are a stud the importer placed, and which of them can go.
 
-Run 327 (the whole part library, 4,666 meshes, 8,664 studs tagged at import): every stud of Nicolas' importer is an
+Run 327 (the whole part library, 4,666 meshes, 8,667 studs tagged at import): every stud of Nicolas' importer is an
 island of its own, of one of two shapes - solid 96 faces / 384 corners, hollow 144 / 576 - and 5.11 x 1.82 x 5.11 mm
 (the meshes stay in millimetres; Real Dimensions scales the objects). No other island of the library has a stud's
 shape and extents. A stud can go when the part's own surface lies under it: 12 rays from inside the stud, 0.5 above
@@ -16,11 +16,12 @@ from mathutils.bvhtree import BVHTree
 from . import copies, meshparts
 
 SHAPES = ((96, 384), (144, 576))                # (faces, corners) of the importer's two knobs (run 327)
-HEIGHT, DIAMETER = 1.82, 5.11                   # mm (run 327: all 8,664 studs); diameter: twice the largest distance from the axis
-EXTENT_TOL = 0.05                               # mm (run 327: the studs agree to 0.01, the nearest other island is off by > 0.5)
+HEIGHT, DIAMETER = 1.82, 5.11                   # mm, all 8,667 studs of run 327; diameter: twice the largest
+#                                                 distance from the axis
+EXTENT_TOL = 0.05                               # mm; run 327: no other island of the library comes this close
 UNDER = [(r * math.cos(a), r * math.sin(a)) for r in (0, 1.2, 2.2) for a in (.3, 1.87, 3.44, 5.0)]
 UNDER_HEIGHT, UNDER_REACH = 0.5, 0.65           # detect322.under: rays start 0.5 above the base, hit within 0.65
-NUDGE = (6.1e-4, 3.7e-4)                        # mm: a ray exactly on a corner of the surface slips through (run 327, 3622)
+NUDGE = (6.1e-4, 3.7e-4)                        # mm: a ray exactly on a corner slips through (run 327, part 3622)
 _ISLANDS = {}                                   # mesh name -> (source_hash, [faces of each stud], [can go])
 _CALLS = [0]                                    # classify() calls of this session (tests: a shape is looked at once)
 _SEEN = {}                                      # shape key -> verdict
@@ -36,7 +37,7 @@ def classify(pts, sizes):
     _w, v = np.linalg.eigh(c.T @ c)
     pr = c @ v                                  # column 0: along the shortest axis, the stud's height
     height = pr[:, 0].max() - pr[:, 0].min()
-    diameter = 2 * np.sqrt(pr[:, 1] ** 2 + pr[:, 2] ** 2).max()     # does not turn with the stud (a 16-gon's width does)
+    diameter = 2 * np.sqrt(pr[:, 1] ** 2 + pr[:, 2] ** 2).max()     # does not turn with the stud as a 16-gon's width
     return bool(abs(height - HEIGHT) <= EXTENT_TOL and abs(diameter - DIAMETER) <= EXTENT_TOL)
 
 
