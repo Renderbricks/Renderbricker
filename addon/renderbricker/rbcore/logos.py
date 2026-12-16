@@ -67,8 +67,9 @@ def logo_faces(orig):
 def removal(orig):
     """Per face of the import (int8): 0 stays, 1 a stud logo - Plain and Off take it (logo_faces) -, 2 only Off takes
     it:
-    a stud of the importer with a closed surface under it (studs.py) and the letters on that stud, also letters on a cut
-    surface, which go only with their stud. A stud over an open surface stays and keeps what Plain leaves it."""
+    a stud of the importer or one built into the part with a closed surface under it (studs.py) and the letters on that
+    stud, also letters on a cut surface, which go only with their stud. A stud over an open surface stays and keeps
+    what Plain leaves it."""
     src = copies.source_hash(orig)
     hit = _CODES.get(orig.name)
     if hit is not None and hit[0] == src and len(hit[1]) == len(orig.polygons):
@@ -84,11 +85,13 @@ def removal(orig):
             first = np.concatenate(([0], np.cumsum(lt[letters])[:-1]))
             centre = np.add.reduceat(co[lv[loops]].astype(np.float64), first)
             centre /= lt[letters][:, None]
-        for f, g, (base, up) in zip(isl, go, studs.stud_frames(orig), strict=True):
+        for f, g, (base, up), own in zip(isl, go, studs.stud_frames(orig), studs.stud_letters(orig), strict=True):
             if not g:
                 continue
             codes[f] = 2
-            if centre is not None:
+            if own is not None:                         # a stud built into the part: the letters on its cap
+                codes[own] = 2
+            elif centre is not None:
                 d = centre - base
                 h = d @ up
                 r = np.linalg.norm(d - h[:, None] * up, axis=1)
