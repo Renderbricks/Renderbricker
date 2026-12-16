@@ -32,7 +32,6 @@ TABS = [('ALL', "All"), ('SOLID', "Opaque"), ('RUBBER', "Rubber"), ('SPECKLE', "
         ('TRANSPARENT', "Transparent"), ('MILKY', "Milky"), ('OPAL', "Opal"), ('GLITTER', "Glitter"),
         ('PEARLESCENT', "Pearlescent"),
         ('METAL', "Metallic"), ('CHROME', "Chrome"), ('UNOFFICIAL', "Unofficial")]   # = colors.json categories
-GROUP_LAYOUT = 'ROWS'           # the Group row: ROWS (three of four), GRID (3 even columns), MENU - maintainer's pick
 SHOWS = [('ALL', "All"), ('MODEL', "In Model"), ('RECENT', "Recent")]
 TARGETS = [('SELECTION', "Selection", "The selected parts take the color"),
            ('ALL', "All of This Color", "Every part in the file with the selected part's color takes it")]
@@ -607,35 +606,12 @@ class MECSUB_OT_color_reset(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------- the panel and the shelf
-def _cells(row, labels):
-    """One cell per label, as wide as the label needs (materials_ui._button_cells)."""
-    weights = [len(text) + 3 for text in labels]
-    cells, rest = [], row
-    for k in range(len(weights) - 1):
-        split = rest.split(factor=weights[k] / sum(weights[k:]), align=True)
-        cells.append(split.row(align=True))
-        rest = split.row(align=True)
-    return cells + [rest]
-
-
-def draw_group(col, wm, layout=None):
-    """The Group row: All and the eleven categories."""
-    layout = layout or GROUP_LAYOUT
-    if layout == 'MENU':
-        row = col.row(align=True)
-        row.label(text="Group")
-        row.prop(wm, TAB, text="")
-    elif layout == 'GRID':
-        grid = col.grid_flow(row_major=True, columns=3, even_columns=True, align=True)
-        for key, _name in TABS:
-            grid.prop_enum(wm, TAB, key)
-    else:
-        names = dict(TABS)
-        keys = [k for k, _n in TABS]
-        for start in range(0, len(keys), 4):
-            part = keys[start:start + 4]
-            for key, cell in zip(part, _cells(col.row(align=True), [names[k] for k in part]), strict=True):
-                cell.prop_enum(wm, TAB, key)
+def draw_group(col, wm):
+    """Group: All and the eleven categories as a grid of three even columns (maintainer 16.12.2026: „B: Raster“ - three
+    rows of four cut „Chrome“ at the sidebar's default width)."""
+    grid = col.grid_flow(row_major=True, columns=3, even_columns=True, align=True)
+    for key, _name in TABS:
+        grid.prop_enum(wm, TAB, key)
 
 
 def nothing_shown(wm):

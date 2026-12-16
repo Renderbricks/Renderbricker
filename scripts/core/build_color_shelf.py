@@ -11,7 +11,7 @@ previews/<id>.webp, rendered by render_color_previews.py (ACES 2.0 + Reference G
 16.12.2026); a colour without one ends the build. A rebuild without changes changes nothing (no date in the file).
 System Python.
 The asset shelf below the 3D view reads colors.blend - one material asset per colour, named as colors.json's "asset",
-in its category's catalog (blender_assets.cats.txt, ids uuid5 of the category key, so a relabelling keeps them),
+in its category's catalog (blender_assets.cats.txt, "01 Opaque" ... "11 Unofficial", ids uuid5 of the category key),
 tagged rb_color:<id>, with the WebP as its preview. A .blend is not byte-stable, so colors.blend is rebuilt only with
 --blend (Blender 5.2 LTS - the file opens from 4.5 on; make_color_library.py); json and catalogs on every run."""
 import argparse
@@ -49,9 +49,16 @@ def catalogs(categories):
     return {k: str(uuid.uuid5(CATALOG_NAMESPACE, k)) for k, _label in categories}
 
 
+def catalog_name(place, label):
+    """The catalog's path and name: numbered, so the shelf's All (sorted by catalog path) follows the website's order
+    (maintainer 16.12.2026: „Website-Reihenfolge“); the sidebar's Group keeps the plain labels."""
+    return f"{place:02d} {label}"
+
+
 def cats_text(categories, cats):
-    """blender_assets.cats.txt: VERSION 1 and one line <uuid>:<label>:<label> per category, in order."""
-    return "VERSION 1\n" + "".join(f"{cats[k]}:{label}:{label}\n" for k, label in categories)
+    """blender_assets.cats.txt: VERSION 1 and one line <uuid>:<NN label>:<NN label> per category, in order."""
+    return "VERSION 1\n" + "".join(f"{cats[k]}:{catalog_name(i, label)}:{catalog_name(i, label)}\n"
+                                    for i, (k, label) in enumerate(categories, 1))
 
 
 def category_of(record):
