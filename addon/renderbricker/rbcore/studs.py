@@ -8,8 +8,8 @@ its base, straight down find the part without studs and logos closer than 0.65 (
 
 Run 328 (step 2): studs built into the part - an open tube of quads (the wall, dia. 4.8, h. 1.82) closed on one rim
 by a flat island (the cap), the letters on the cap. Over the library: 19,688 go (541 parts), 1,414 hollow and 213 over
-an open surface stay (sheets A and C accepted by the maintainer 16.12.2026; sheet B, what stays, still open: the two
-switches HOLLOW_STAYS and OPEN_STAYS). A built-in stud goes with its wall, its cap and the letters on the cap when its
+an open surface stay (sheets A, B and C accepted by the maintainer 16./17.12.2026 - B: both stay, the switches
+HOLLOW_STAYS and OPEN_STAYS). A built-in stud goes with its wall, its cap and the letters on the cap when its
 cap is a full disc (three rays 0.4 off the axis hit it; a ring for a cap is a hollow stud, its inner tube would stand)
 and 12 rays under its lower rim find the part's own surface within 0.65, as for the importer's studs.
 The import is only read here."""
@@ -115,8 +115,8 @@ CAP_FLAT, CAP_RIM, CAP_RADIUS, CAP_NORMAL = 0.02, 0.05, 0.05, 0.02
 CAP_RAYS, CAP_OFF, CAP_FROM, CAP_HIT = (.3, 2.4, 4.5), 0.4, 0.5, 0.05     # three rays off the axis: not through the
 #                                                                           centre point of a fan (30365)
 LETTER_ABOVE, LETTER_RADIUS = 0.6, 0.05     # letters: centre 0 to 0.6 above the cap, inside the radius
-HOLLOW_STAYS = True     # sheet B (open): a hollow stud - a ring for a cap - stays
-OPEN_STAYS = True       # sheet B (open): a stud over an open surface stays
+HOLLOW_STAYS = True     # sheet B (maintainer 17.12.2026): a hollow stud - a ring for a cap - stays
+OPEN_STAYS = True       # sheet B (maintainer 17.12.2026): a stud over an open surface stays
 _CELL = 4.0             # grid of the island centres where a tube looks for its cap
 
 
