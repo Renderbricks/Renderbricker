@@ -16,7 +16,11 @@ catalogs (maintainer 16.12.2026: „Kataloge ganz herausnehmen“): Blender's ca
 renamed by an add-on (asset_shelf_settings.cc 133-192, asset_shelf.cc 856), so the shelf's menu offers nothing to
 tick and its one tab, All, shows what Group chose.
 
-The switch, the target, Show, Group and Recent are window-manager properties: not saved, off by default."""
+The tiles run in the website's colour order (its families, then its order in them; maintainer 16.12.2026: „Nur nach
+Farbe sortieren ohne Schalter.“): Blender sorts the shelf by asset name, naturally, and the names are "<place> <name>".
+Search finds as the website does (matches).
+
+The switch, the target, Show, Group, Search and Recent are window-manager properties: not saved, off by default."""
 import json
 import os
 import time
@@ -27,8 +31,8 @@ from bpy_extras import view3d_utils
 from . import color_overrides as co
 from . import materials_ui
 
-SHELF, TARGET, TAB, SHOW, RECENT = ("mecsub_color_shelf", "mecsub_color_target", "mecsub_color_tab",
-                                    "mecsub_color_show", "mecsub_color_recent")
+SHELF, TARGET, TAB, SHOW, RECENT, SEARCH = ("mecsub_color_shelf", "mecsub_color_target", "mecsub_color_tab",
+                                            "mecsub_color_show", "mecsub_color_recent", "mecsub_color_search")
 TABS = [('ALL', "All"), ('SOLID', "Opaque"), ('RUBBER', "Rubber"), ('SPECKLE', "Speckle"),
         ('TRANSPARENT', "Transparent"), ('MILKY', "Milky"), ('OPAL', "Opal"), ('GLITTER', "Glitter"),
         ('PEARLESCENT', "Pearlescent"),
@@ -69,6 +73,11 @@ def properties():
                                          "Every color", "The colors of the model's parts",
                                          "The colors used last, in this session"), strict=True)]),
         RECENT: bpy.props.StringProperty(name="Recent", default="[]", options={'SKIP_SAVE', 'HIDDEN'}),
+        # maintainer 16.12.2026: „Suchfunktion einbauen.“ - as the website's search; the shelf follows while typing
+        SEARCH: bpy.props.StringProperty(name="Search", default="", options={'SKIP_SAVE', 'TEXTEDIT_UPDATE'},
+                                         update=_changed,
+                                         description="Find colors by their names (Mecabricks, BrickLink, LDraw) or "
+                                                     "by the start of a number (Mecabricks, LEGO, LDraw)"),
     }
 
 
@@ -130,12 +139,13 @@ def _load():
         _DATA["index"] = data["colors"]
         _DATA["by_name"] = {asset_name(c): c["id"] for c in data["colors"]}
         _DATA["category_of"] = {c["id"]: c["category"].upper() for c in data["colors"]}
+        _DATA["by_id"] = {c["id"]: c for c in data["colors"]}
         _DATA["blend"] = _norm(blend_path())
     return _DATA
 
 
 def index():
-    """The colours of colors.json, in its order (category, id)."""
+    """The colours of colors.json, in its order (the shelf's: colour family, then the website's order in it)."""
     return _load()["index"]
 
 
@@ -165,9 +175,23 @@ def colour_of(asset):
     return cid
 
 
-def shows(colour, show, recent, model, tab='ALL'):
-    """Whether the shelf shows the colour: Group (tab: a category) and Show (All, In Model, Recent)."""
+def matches(colour, text):
+    """Search as the website's colour library (library.js found): every word of the text in one of the names
+    (Mecabricks, BrickLink, LDraw - "trans green" finds Transparent Green), or the text the start of one of the
+    numbers (Mecabricks, LEGO, LDraw); case ignored, an empty text finds every colour."""
+    q = (text or "").strip().lower()
+    if not q:
+        return True
+    names = " ".join((colour.get("name", ""), colour.get("bricklink", ""), colour.get("ldraw_name", ""))).lower()
+    numbers = (colour.get("id"), colour.get("lego"), colour.get("ldraw"))
+    return all(w in names for w in q.split()) or any(str(n).startswith(q) for n in numbers if n not in (None, ""))
+
+
+def shows(colour, show, recent, model, tab='ALL', search=""):
+    """Whether the shelf shows the colour: Group (tab: a category), Show (All, In Model, Recent) and Search."""
     if tab != 'ALL' and _load()["category_of"].get(colour) != tab:
+        return False
+    if search and not matches(_load()["by_id"].get(colour, {}), search):
         return False
     if show == 'MODEL':
         return colour in model
@@ -624,6 +648,16 @@ def nothing_shown(wm):
     return bool(pool) and not any(shows(c, show, pool, pool, tab) for c in pool)
 
 
+def search_finds_nothing(wm):
+    """A search that leaves nothing of what Group and Show offer (an empty Show set has its own hint)."""
+    text = getattr(wm, SEARCH, "")
+    if not text.strip():
+        return False
+    show, tab = getattr(wm, SHOW, 'ALL'), getattr(wm, TAB, 'ALL')
+    pool = _recent(wm) if show == 'RECENT' else model_colours() if show == 'MODEL' else ()
+    return not any(shows(c["id"], show, pool, pool, tab, text) for c in index())
+
+
 class MECSUB_PT_color_shelf(materials_ui._Sub, bpy.types.Panel):
     """The Color Shelf's controls (mode Physicalbricks, the switch below the material buttons on); the tiles are the
     asset shelf below the 3D view."""
@@ -650,6 +684,9 @@ class MECSUB_PT_color_shelf(materials_ui._Sub, bpy.types.Panel):
         row.label(text="Show")
         row.prop(wm, SHOW, expand=True)
         draw_group(col, wm)
+        row = col.row()
+        row.label(text="Search")
+        row.prop(wm, SEARCH, text="", icon='VIEWZOOM')
         show = getattr(wm, SHOW)
         if show == 'RECENT' and not _recent(wm):
             col.label(text="No color used in this session yet")
@@ -658,6 +695,8 @@ class MECSUB_PT_color_shelf(materials_ui._Sub, bpy.types.Panel):
         elif nothing_shown(wm):
             col.label(text="No color of this group in the model" if show == 'MODEL'
                       else "No color of this group used in this session yet")
+        elif search_finds_nothing(wm):
+            col.label(text="No color matches the search")
 
 
 class MECSUB_AST_color_shelf(bpy.types.AssetShelf):
@@ -684,7 +723,7 @@ class MECSUB_AST_color_shelf(bpy.types.AssetShelf):
         wm = bpy.context.window_manager
         show = getattr(wm, SHOW, 'ALL')
         return shows(cid, show, _recent(wm) if show == 'RECENT' else (),
-                     model_colours() if show == 'MODEL' else (), getattr(wm, TAB, 'ALL'))
+                     model_colours() if show == 'MODEL' else (), getattr(wm, TAB, 'ALL'), getattr(wm, SEARCH, ""))
 
     @classmethod
     def draw_context_menu(cls, context, asset, layout):
