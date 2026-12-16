@@ -684,9 +684,7 @@ class MECSUB_PT_color_shelf(materials_ui._Sub, bpy.types.Panel):
         row.label(text="Show")
         row.prop(wm, SHOW, expand=True)
         draw_group(col, wm)
-        row = col.row()
-        row.label(text="Search")
-        row.prop(wm, SEARCH, text="", icon='VIEWZOOM')
+        col.prop(wm, SEARCH, text="", icon='VIEWZOOM')     # full width, no word before it (maintainer 16.12.2026)
         show = getattr(wm, SHOW)
         if show == 'RECENT' and not _recent(wm):
             col.label(text="No color used in this session yet")
