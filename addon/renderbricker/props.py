@@ -232,8 +232,8 @@ class MECSUB_UL_collections(bpy.types.UIList):
         else:                               # an empty entry: choose a collection
             row.prop(item, "collection", text="", icon='OUTLINER_COLLECTION')
         if item.collection is not None:     # Stud Logos (UPDATES #84): an operator - it needs the bar and one undo step
-            off = bool(item.collection.get(core.NOLOGO))
-            row.operator("mecsub.logos", text="", emboss=False,
+            off = bool(core.stud_state(item.collection))
+            row.operator("mecsub.studs", text="", emboss=False,
                          icon='FONT_DATA' if off else 'OUTLINER_OB_FONT').index = index
         row.prop(item, "render", text="", emboss=False,
                  icon='OUTLINER_OB_CAMERA' if item.render else 'CAMERA_DATA')
