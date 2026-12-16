@@ -17,6 +17,7 @@
     copies    the subdivided copies of a part and the links that use them
     cutting   faces taken out of many finished copies at once (the version without logos, UPDATES #86)
     logos     stud logos per collection: which faces are a logo, the copy without them, the objects' state (UPDATES #84)
+    studs     the importer's studs by shape and which can go (state Off, run 327)
     welding   the conversion of one part: weld, creases, repair, bake (process), further levels
     memory    memory estimates and the number of Blender processes
     cache     the cache file next to the scene
@@ -30,7 +31,7 @@
     headless  the run without a window (run.py)
 
 The modules of the conversion import only modules listed above them (config - workscene, reparam - checks -
-creases - shading - maps - edgesupport - edgeshape - bevel - cagegeom - outlines - contacts - shrink - copies - cutting - logos - welding): no import circle there, each can be read on its own.
+creases - shading - maps - edgesupport - edgeshape - bevel - cagegeom - outlines - contacts - shrink - copies - cutting - logos - studs - welding): no import circle there, each can be read on its own.
 
 The package reads and writes like one module: rbcore.NAME finds NAME in the module that holds it, and
 rbcore.NAME = value sets it there (the add-on sets the levels and the shading before a run).
@@ -38,9 +39,9 @@ Without a window: blender -b scene.blend --python rbcore/run.py -- result.blend 
 """
 import importlib, sys, types as _types
 
-from . import config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, cutting, logos, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors
+from . import config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, cutting, logos, studs, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors
 
-MODULES = (config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, cutting, logos, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors,)
+MODULES = (config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, cutting, logos, studs, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors,)
 
 def _owners(modules):
     """name -> module that defines it: everything a module binds itself (functions and classes defined

@@ -22,12 +22,12 @@ EXTENT_TOL = 0.05                               # mm; run 327: no other island o
 UNDER = [(r * math.cos(a), r * math.sin(a)) for r in (0, 1.2, 2.2) for a in (.3, 1.87, 3.44, 5.0)]
 UNDER_HEIGHT, UNDER_REACH = 0.5, 0.65           # detect322.under: rays start 0.5 above the base, hit within 0.65
 NUDGE = (6.1e-4, 3.7e-4)                        # mm: a ray exactly on a corner slips through (run 327, part 3622)
-_ISLANDS = {}                                   # mesh name -> (source_hash, [faces of each stud], [can go])
-_CALLS = [0]                                    # classify() calls of this session (tests: a shape is looked at once)
+_STUDS = {}                                   # mesh name -> (source_hash, [faces of each stud], [can go], [(base, up)])
+_CALLS = [0]                                    # classify_stud() calls of this session (tests: a shape is looked at once)
 _SEEN = {}                                      # shape key -> verdict
 
 
-def classify(pts, sizes):
+def classify_stud(pts, sizes):
     """True: an island with corner positions `pts` ((n, 3) mm) and corners per face `sizes` is a stud of the importer.
     Invariant to position, rotation and mirroring."""
     _CALLS[0] += 1
@@ -57,10 +57,10 @@ def _frame(co, ev, le, ls, lt, faces):
     return base, up
 
 
-def islands(orig):
+def stud_islands(orig):
     """([faces of each stud], [can go]) of the import `orig`, cached by name and source hash."""
     src = copies.source_hash(orig)
-    hit = _ISLANDS.get(orig.name)
+    hit = _STUDS.get(orig.name)
     if hit is not None and hit[0] == src:
         return hit[1], hit[2]
     co, ev, lv, le, ls, lt = meshparts.topology(orig)
@@ -73,15 +73,22 @@ def islands(orig):
         p = co[lv[loops]].astype(np.float64)
         key = (np.round(p - p[0], 3) + 0.0).astype(np.float32).tobytes() + lt[faces].tobytes()
         if key not in _SEEN:
-            _SEEN[key] = classify(p, lt[faces])
+            _SEEN[key] = classify_stud(p, lt[faces])
         if _SEEN[key]:
             studs.append(np.sort(faces))
-    go = _can_go(orig, co, ev, le, ls, lt, studs) if studs else []
-    _ISLANDS[orig.name] = (src, studs, go)
+    frames = [_frame(co, ev, le, ls, lt, f) for f in studs]
+    go = _can_go(orig, co, lt, studs, frames) if studs else []
+    _STUDS[orig.name] = (src, studs, go, frames)
     return studs, go
 
 
-def _can_go(orig, co, ev, le, ls, lt, studs):
+def stud_frames(orig):
+    """[(base centre, up)] of the studs of stud_islands(orig), in the same order."""
+    stud_islands(orig)
+    return _STUDS[orig.name][3]
+
+
+def _can_go(orig, co, lt, studs, frames):
     """Per stud: the part without its studs lies under it (12 rays of 12)."""
     keep = np.ones(len(lt), bool)
     for f in studs:
@@ -96,8 +103,7 @@ def _can_go(orig, co, ev, le, ls, lt, studs):
         return [False] * len(studs)
     bvh = BVHTree.FromPolygons(co.astype(np.float64).tolist(), tri.tolist(), all_triangles=True)
     out = []
-    for f in studs:
-        base, up = _frame(co, ev, le, ls, lt, f)
+    for base, up in frames:
         a = np.cross(up, [1.0, 0, 0] if abs(up[0]) < .9 else [0, 1.0, 0])
         a /= np.linalg.norm(a)
         b = np.cross(up, a)
@@ -113,6 +119,6 @@ def _can_go(orig, co, ev, le, ls, lt, studs):
 def stud_mask(orig):
     """The faces of the import that are a stud of the importer (whole islands), as a mask."""
     mask = np.zeros(len(orig.polygons), bool)
-    for f in islands(orig)[0]:
+    for f in stud_islands(orig)[0]:
         mask[f] = True
     return mask

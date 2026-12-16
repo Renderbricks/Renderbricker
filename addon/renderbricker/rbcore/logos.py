@@ -11,7 +11,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from . import bevel, checks, config, copies, creases, cutting, linked, meshparts, workscene
+from . import bevel, checks, config, copies, creases, cutting, linked, meshparts, studs, workscene
 
 LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy: 1 on the children of a logo face
 GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
@@ -19,6 +19,8 @@ GATE_SIZE = 2 * 3 ** .5 * (GATE_RADIUS + GATE_BASE)      # no island with a larg
 STEP = 50                               # parts per step of the progress bar; their versions are cut together
 SEAM = 0.01                             # two open borders this close are one seam (letters sit 0-0.003 off the stud)
 _MASKS = {}                             # mesh name -> (source_hash, mask, cut): the answers of this session
+_LETTERS = {}                           # mesh name -> (source_hash, letters and gate marks as found, also on a cut surface)
+_CODES = {}                             # mesh name -> (source_hash, removal codes)
 _SHAPES = {}                            # shape of an island, wherever it lies -> the normal of a letter or None
 
 
@@ -54,10 +56,51 @@ def logo_faces(orig):
         return hit[1]
     mask = np.zeros(len(orig.polygons), bool)
     cut = bool(len(mask)) and _find_logos(orig, mask)
+    _LETTERS[orig.name] = (src, mask.copy())
     if cut:
         mask[:] = False
     _MASKS[orig.name] = (src, mask, cut)
     return mask
+
+
+def removal(orig):
+    """Per face of the import (int8): 0 stays, 1 a stud logo - Plain and Off take it (logo_faces) -, 2 only Off takes it:
+    a stud of the importer with a closed surface under it (studs.py) and the letters on that stud, also letters on a cut
+    surface, which go only with their stud. A stud over an open surface stays and keeps what Plain leaves it."""
+    src = copies.source_hash(orig)
+    hit = _CODES.get(orig.name)
+    if hit is not None and hit[0] == src and len(hit[1]) == len(orig.polygons):
+        return hit[1]
+    codes = logo_faces(orig).astype(np.int8)
+    isl, go = studs.stud_islands(orig)
+    if any(go):
+        letters = np.flatnonzero(_LETTERS[orig.name][1])
+        centre = None
+        if len(letters):
+            co, _ev, lv, _le, ls, lt = meshparts.topology(orig)
+            loops = meshparts.face_loops(ls, lt, letters)
+            centre = np.add.reduceat(co[lv[loops]].astype(np.float64), np.concatenate(([0], np.cumsum(lt[letters])[:-1])))
+            centre /= lt[letters][:, None]
+        for f, g, (base, up) in zip(isl, go, studs.stud_frames(orig), strict=True):
+            if not g:
+                continue
+            codes[f] = 2
+            if centre is not None:
+                d = centre - base
+                h = d @ up
+                r = np.linalg.norm(d - h[:, None] * up, axis=1)
+                codes[letters[(h > 0) & (h < studs.HEIGHT + 0.5) & (r < studs.DIAMETER / 2)]] = 2
+    _CODES[orig.name] = (src, codes)
+    return codes
+
+
+def state_faces(orig, state):
+    """The faces of the import a version of `state` (0 Logo, 1 Plain, 2 Off) lacks, as a mask."""
+    if state <= 0:
+        return np.zeros(len(orig.polygons), bool)
+    if state == 1:
+        return logo_faces(orig).copy()
+    return removal(orig) > 0
 
 
 def surface_cut(orig):
