@@ -51,7 +51,7 @@ def begin(objs):
             if orig is not ob.data:
                 origs[orig.name] = orig
     for name, orig in origs.items():
-        copies = set(core.all_copies(orig))
+        copies = set(core.all_copies(orig)) | ({core.level0(orig)} - {None})     # and the import without logos
         links = [o for o in bpy.data.objects if o.type == 'MESH' and o.data in copies]
         for o in links:
             o.data = orig
@@ -72,8 +72,16 @@ def finish_one(context, name):
     core.sync_logo_state(obs)
     s = context.scene.mecsub
     _settings(context)          # before the check: a new session's core holds its defaults (UPDATES #64)
+    if not (me.get("rb_view") or me.get("rb_render") or core.all_copies(me)):
+        # never converted, Tab came from its import without logos: only that mesh follows the edit (review I1)
+        if obs:
+            core.sync_level0([(me, obs)])
+            core.point_links(obs, me, "view")
+            core.settle_level0(me, obs)
+        return f"{me.name}: edited" if obs else ""
     if core.up_to_date(me, s.view_level, s.render_level, obs):     # not changed: back on its copies
         if obs:
+            core.sync_level0([(me, obs)])
             core.point_links(obs, me, "view")
         return f"{me.name}: not changed" if obs else ""
     t = time.time()
@@ -89,7 +97,8 @@ def uncached(context=None):
         return []
     out = set()
     for m in bpy.data.meshes:
-        if m.library is None and m.override_library is None and m.users and m.get("rb_original"):
+        if (m.library is None and m.override_library is None and m.users and m.get("rb_original")
+                and m.get("rb_level", 1)):
             out.add(m["rb_original"])
     return sorted(out)
 

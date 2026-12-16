@@ -439,7 +439,8 @@ class SegmentWorkers:
         fresh, rest, without = set(), [], []
         on_copies = {}                      # objects on a copy, by original - also those outside the scope
         for ob in bpy.data.objects:
-            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original"):
+            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original") \
+                    and not copies.is_level0(ob.data):    # the import without logos is not a copy: it stays
                 on_copies.setdefault(ob.data["rb_original"], []).append(ob)
         for k, (me, obs) in enumerate(self.users.items()):
             if k % 200 == 0:
@@ -481,8 +482,10 @@ class SegmentWorkers:
         except StopIteration as e:
             n = e.value
         logos.make_versions([orig for orig, _obs in without])       # made here: a worker loads no objects
+        logos.sync_level0(without)                                  # viewport level 0 (logos.py)
         for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
+        logos.release_unused_level0()
         for ob in bpy.data.objects:
             ob.pop("rb_show_view", None)
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -677,7 +680,8 @@ class LedgerWorkers:
         fresh, rest, without = set(), [], []
         on_copies = {}                      # objects on a copy, by original - also those outside the scope
         for ob in bpy.data.objects:
-            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original"):
+            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original") \
+                    and not copies.is_level0(ob.data):    # the import without logos is not a copy: it stays
                 on_copies.setdefault(ob.data["rb_original"], []).append(ob)
         for k, (me, obs) in enumerate(self.users.items()):
             if k % 200 == 0:
@@ -719,8 +723,10 @@ class LedgerWorkers:
         except StopIteration as e:
             n = e.value
         logos.make_versions([orig for orig, _obs in without])       # made here: a worker loads no objects
+        logos.sync_level0(without)                                  # viewport level 0 (logos.py)
         for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
+        logos.release_unused_level0()
         for ob in bpy.data.objects:
             ob.pop("rb_show_view", None)
         shutil.rmtree(self.tmp, ignore_errors=True)

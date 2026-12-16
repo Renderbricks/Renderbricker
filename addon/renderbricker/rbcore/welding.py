@@ -1718,7 +1718,8 @@ def _copies_of(orig):
     idx = copies._COPY_INDEX[0]
     if idx is not None:
         return list(idx.get(orig.name, []))
-    return [m for m in bpy.data.meshes if m.library is None and m.get("rb_original") == orig.name]
+    return [m for m in bpy.data.meshes if m.library is None and m.get("rb_original") == orig.name
+            and m.get("rb_level", 1)]              # not the import without logos (copies.level0)
 
 
 def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
@@ -1956,10 +1957,12 @@ def set_levels(orig, view, render, obs=None):
     orig["rb_render"] = (full[render].name if render in full else copies.copy_name(orig.name, render)) if render else ""
     if had_nologo:                              # the new levels get the version the old ones had (logos.py)
         logos.make_versions([orig])
+    logos.sync_level0([(orig, obs)])            # viewport level 0: the import without logos (logos.py)
     copies.point_links([o for o in obs if not o.get("rb_off")], orig, "view")
     levels = set(config.PRE_LEVELS) | {view, render}
     keep = {have[lv] for have in copies.copy_versions(orig) for lv in levels if lv in have}
     copies.drop_copies(orig, keep)
+    logos.settle_level0(orig, obs)
     return len(missing)
 
 
@@ -2034,7 +2037,9 @@ def finish(orig, obs, made, rep, check=True):
     orig["rb_view"] = made[config.VIEW_LEVEL].name if config.VIEW_LEVEL else ""
     orig["rb_render"] = made[config.RENDER_LEVEL].name if config.RENDER_LEVEL else ""
     orig.use_fake_user = True
+    logos.sync_level0([(orig, obs)])          # viewport level 0: the import without logos (logos.py)
     copies.point_links(obs, orig, "view")
+    logos.settle_level0(orig, obs)
     rc = made.get(config.RENDER_LEVEL) or made.get(config.VIEW_LEVEL)
     if check:              # a worker's report already has it (run 59)
         rep["flipped"] = len(copy_folds(orig, rc)) if rc else 0

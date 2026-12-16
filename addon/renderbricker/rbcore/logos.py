@@ -11,7 +11,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from . import bevel, checks, config, copies, creases, cutting, meshparts, workscene
+from . import bevel, checks, config, copies, creases, cutting, linked, meshparts, workscene
 
 LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy: 1 on the children of a logo face
 GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
@@ -192,8 +192,7 @@ def _finish(orig, full, mask, faces, cut):
     if LOGO_ATTR in cut.attributes:
         cut.attributes.remove(cut.attributes[LOGO_ATTR])
     if faces is not None:                           # what Check needs (a bevelled copy carries its verdicts)
-        edge = np.flatnonzero(np.diff(np.concatenate(([0], faces.view(np.int8), [0]))))
-        cut[checks.NOLOGO_FACES] = np.column_stack([edge[0::2], edge[1::2] - edge[0::2]]).ravel().tolist()
+        cut[checks.NOLOGO_FACES] = _runs(faces)
         flat, tv = list(full.get("rb_tv", [])), []  # the T points: (point of the copy, face of the import)
         kept = np.zeros(len(full.vertices) if flat else 0, bool)
         if flat:
@@ -235,6 +234,101 @@ def make_versions(origs):
     for (orig, full, mask, faces), cut in zip(jobs, cuts, strict=True):
         _finish(orig, full, mask, faces, cut)
     return out
+
+
+def _runs(faces):
+    """A mask of the import's faces as runs (first, count, ...): what checks.NOLOGO_FACES holds."""
+    edge = np.flatnonzero(np.diff(np.concatenate(([0], faces.view(np.int8), [0]))))
+    return np.column_stack([edge[0::2], edge[1::2] - edge[0::2]]).ravel().tolist()
+
+
+# -------------------------------------------------------------------------------------- the import without logos
+def needs_level0(orig, obs):
+    """The viewport shows the import itself - the part is not converted, or viewport level 0 - and one of its
+    objects `obs` is to show no stud logos: the part needs its import without them (copies.level0). A linked import
+    gets its stand-in first (linked.py)."""
+    return orig.library is None and not orig.get("rb_view") and any(o.get(copies.NOLOGO) for o in obs)
+
+
+def make_level0(origs):
+    """The imports without their logo faces of `origs` that are missing or come from an import edited since
+    (rb_src), cut together (cutting.py). The import is only read; what showed an old mesh shows the new one.
+    Returns {original: why it has none: "none" or "cut"}."""
+    out, jobs = {}, []
+    for orig in origs:
+        faces = logo_faces(orig)
+        src, _mask, holes = _MASKS[orig.name]
+        old = copies.level0(orig)
+        if faces is None or not faces.any():
+            out[orig] = "cut" if holes else "none"
+            if old is not None:                         # the edit took the logos away
+                old.user_remap(orig)
+                bpy.data.meshes.remove(old)
+                if not (orig.get("rb_view") or orig.get("rb_render")):
+                    orig.use_fake_user = False
+        elif old is None or old.get("rb_src") != src:
+            jobs.append((orig, faces, src, old))
+    cuts = cutting.without_faces([(orig, faces, orig.name + "~L0") for orig, faces, _src, _old in jobs])
+    for (orig, faces, src, old), cut in zip(jobs, cuts, strict=True):
+        for key in [k for k in cut.keys() if k.startswith("rb_")]:
+            del cut[key]                                # the import's own: rb_view, rb_render, the cache's holds
+        cut["rb_original"], cut["rb_level"], cut[copies.NOLOGO], cut["rb_src"] = orig.name, 0, 1, src
+        cut[checks.NOLOGO_FACES] = _runs(faces)
+        cut.use_fake_user = True
+        copies.strip_copy(cut)
+        if old is not None:
+            old.user_remap(cut)
+            bpy.data.meshes.remove(old)
+        cut.name = copies.copy_name(orig.name, 0, True)
+    for orig in origs:
+        if copies.level0(orig) is not None:
+            orig.use_fake_user = True       # its objects all show the mesh without logos: unused, the import would
+    return out                              # not be saved (as Apply keeps a converted import, welding.finish)
+
+
+def sync_level0(groups):
+    """Before the objects of (original, its objects) are pointed at their meshes - Apply, a level change, an edited
+    import: the imports without logos they need are made, or made again. Those nobody needs any more go with
+    release_versions / release_level0, once the objects have left them."""
+    return make_level0([orig for orig, obs in groups if needs_level0(orig, obs)])
+
+
+def users_of(orig):
+    """The objects that show the import `orig` or a mesh of it."""
+    return [o for o in bpy.data.objects
+            if o.type == 'MESH' and o.data is not None and copies.original_of(o.data) == orig]
+
+
+def settle_level0(orig, obs):
+    """After the objects `obs` of `orig` were pointed at their meshes: the import without logos goes when nothing
+    shows it and the part does not need it (every object of the part is asked, not only `obs`)."""
+    if copies.level0(orig) is None:
+        return 0
+    return release_level0([(orig, users_of(orig))])
+
+
+def release_unused_level0():
+    """release_level0 for every import without logos in the file (the end of Apply, the render scene)."""
+    zs = [m for m in bpy.data.meshes if m.library is None and copies.is_level0(m)]
+    if not zs:
+        return 0
+    users = {}
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o.data is not None:
+            users.setdefault(copies.original_of(o.data), []).append(o)
+    return release_level0([(orig, users.get(orig, ())) for orig in {copies.original_of(z) for z in zs}])
+
+
+def release_level0(groups):
+    """Remove the imports without logos of (original, its objects) that no object shows and no part needs."""
+    gone = [(orig, z) for orig, obs in groups if (z := copies.level0(orig)) is not None and copies.real_users(z) == 0
+            and not needs_level0(orig, obs)]
+    for orig, _z in gone:
+        if not (orig.get("rb_view") or orig.get("rb_render")):
+            orig.use_fake_user = False      # make_level0 kept it; a converted import keeps Apply's
+    if gone:
+        bpy.data.batch_remove([z for _orig, z in gone])
+    return len(gone)
 
 
 # --------------------------------------------------------------------------------------------- collections and objects
@@ -320,17 +414,17 @@ def release_versions(origs=None, users=None, keep_full=False):
                 gone.append(cut)
     gone = [m for m in gone if m.library is None and m.override_library is None and copies.real_users(m) == 0]
     bpy.data.batch_remove(gone)
-    return len(gone)
+    return len(gone) + release_level0([(orig, users.get(orig, ())) for orig in origs])
 
 
 # --------------------------------------------------------------------------------------------------------- the click
 def logo_steps(coll, off, keep_full=False):
     """Switch the stud logos of a collection off or on: generator (fraction, text). Returns the report {off, objects,
     parts: switched; none: parts without a logo; cut: parts that keep theirs (surface_cut); shared: objects another
-    collection keeps as they are; later: parts
-    bevelled by an older version; pending: parts not converted yet; linked: copies from the cache file; baked: copies
-    made again; short: parts skipped for memory}. Nothing is written to disk. Stopped in between, the collection and
-    the objects say what is wanted and Apply makes the rest so."""
+    collection keeps as they are; later: parts bevelled by an older version; pending: linked imports that got no
+    stand-in; linked: copies from the cache file; baked: copies made again; short: parts skipped for memory}.
+    Nothing is written to disk. Stopped in between, the collection and the objects say what is wanted and Apply
+    makes the rest so."""
     if off:
         coll[copies.NOLOGO] = 1
         if coll.override_library is not None:       # else the switch is lost when the file is opened again
@@ -346,6 +440,12 @@ def logo_steps(coll, off, keep_full=False):
     inside = set(obs)                   # and what left a switched-off collection with its mark (a moved duplicate)
     changed = sync_logo_state(obs + [o for o in bpy.data.objects if o.get(copies.NOLOGO) and o not in inside
                                      and o.type == 'MESH' and o.data is not None and o.library is None])
+    to_stand_in = {}                    # a linked import gets its stand-in the way Apply makes it (linked.py)
+    for o in changed:
+        if o.get(copies.NOLOGO) and o.data.library is not None:
+            to_stand_in.setdefault(o.data, []).append(o)
+    if to_stand_in:
+        linked.stand_ins(to_stand_in)
     groups, users = {}, {}
     for o in changed:
         groups.setdefault(copies.original_of(o.data), []).append(o)
@@ -353,27 +453,47 @@ def logo_steps(coll, off, keep_full=False):
         if o.type == 'MESH' and o.data is not None:
             users.setdefault(copies.original_of(o.data), []).append(o)
     todo = {orig: gobs for orig, gobs in groups.items() if orig.get("rb_view") or orig.get("rb_render")}
-    rep = {"off": off, "objects": sum(len(g) for g in todo.values()), "parts": len(todo), "none": 0, "cut": 0,
+    stay = [orig for orig in groups if orig.library is not None]     # a linked import without a stand-in
+    rep = {"off": off, "objects": sum(len(g) for orig, g in groups.items() if orig not in stay),
+           "parts": len(groups) - len(stay), "none": 0, "cut": 0,
            "shared": sum(1 for o in obs if bool(o.get(copies.NOLOGO)) != off), "later": 0,
-           "pending": len(groups) - len(todo), "linked": 0, "baked": 0, "short": []}
+           "pending": len(stay), "linked": 0, "baked": 0, "short": []}
     began = copies._COPY_INDEX[0] is None
     if began:
         copies.copy_index_begin()
     try:
         yield from _bring_back({orig: users[orig] for orig in todo}, rep)
-        parts = list(todo.items())
+        parts = [(orig, gobs) for orig, gobs in groups.items() if orig not in stay]
         for i in range(0, len(parts), STEP):
             yield 0.7 + 0.25 * i / len(parts), f"stud logos {'off' if off else 'on'} {i} / {len(parts)}"
-            for why in make_versions([orig for orig, gobs in parts[i:i + STEP]
-                                      if any(o.get(copies.NOLOGO) for o in gobs)]).values():
-                rep[why] += 1
+            asked = [(orig, gobs) for orig, gobs in parts[i:i + STEP] if any(o.get(copies.NOLOGO) for o in gobs)]
+            why = sync_level0(asked)
+            why.update(make_versions([orig for orig, _gobs in asked if orig in todo]))
+            for reason in why.values():
+                rep[reason] += 1
             for orig, gobs in parts[i:i + STEP]:
                 copies.point_links([o for o in gobs if not o.get("rb_off")], orig, "view")
-        release_versions(list(todo), users, keep_full)
+        release_versions([orig for orig, _gobs in parts], users, keep_full)
+        back_to_linked([orig for orig, _gobs in parts])
     finally:
         if began:
             copies.copy_index_end()
     return rep
+
+
+def back_to_linked(origs):
+    """Logos on: a stand-in the click made (not converted - no rb_view, no rb_render) whose import without logos is
+    gone puts its objects back on the linked mesh and goes, as Remove does. Returns how many went."""
+    gone = []
+    for orig in origs:
+        if copies.is_stand_in(orig) and not (orig.get("rb_view") or orig.get("rb_render")) \
+                and copies.level0(orig) is None:
+            linked.restore_linked(orig, [o for o in users_of(orig) if o.data == orig])
+            if copies.real_users(orig) == 0:
+                gone.append(orig)
+    if gone:
+        bpy.data.batch_remove(gone)
+    return len(gone)
 
 
 def _bring_back(users, rep):

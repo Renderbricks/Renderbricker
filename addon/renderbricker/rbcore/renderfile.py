@@ -1,6 +1,6 @@
 """The render scene: <scene>_render.blend, complete without the add-on and without the cache file."""
 import bpy
-from . import cache, config, copies
+from . import cache, config, copies, logos
 
 
 # ---------------------------------------------------------------- render scene (UPDATES #25)
@@ -151,6 +151,7 @@ def _build_render_scene(out, source):
                 n_copies += 1
         if copies.version_of(orig, "render") is not None and copies.version_of(orig, "view") is None:
             orig["rb_view"] = orig["rb_render"]
+    logos.release_unused_level0()       # an import without logos only the viewport showed
     for sc in bpy.data.scenes:
         sc[RENDER_SCENE_MARK] = source
     say(1.0, "writing the render scene")

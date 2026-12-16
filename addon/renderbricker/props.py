@@ -65,7 +65,7 @@ def _levels_update(self, context):
             _ask_level(which, new)
             return
     self.prev_view_level, self.prev_render_level = self.view_level, self.render_level
-    if not any(m.get("rb_original") for m in bpy.data.meshes if m.library is None):
+    if not any(m.get("rb_original") and m.get("rb_level", 1) for m in bpy.data.meshes if m.library is None):
         return                                   # nothing applied yet: the values count for Apply
     if not bpy.app.background:              # always with the progress bar (Dungeon: 2,769 meshes, run 72)
         bpy.app.timers.register(_start_levels, first_interval=0.01)
@@ -161,7 +161,7 @@ def refresh_state(context=None):
             continue
         if ob.get("rb_off"):
             off = True
-        elif ob.data.get("rb_original"):
+        elif ob.data.get("rb_original") and ob.data.get("rb_level", 1):      # not the import without logos
             on = True
         if on and off:
             break
