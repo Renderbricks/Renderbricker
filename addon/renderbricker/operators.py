@@ -71,30 +71,35 @@ class MECSUB_OT_toggle(convert._Phased, bpy.types.Operator):
         return {'FINISHED'}
 
 
+WORDS = ("with logo", "plain", "off")       # the summary's word for a stud state
+
+
 def logos_text(name, rep, seconds):
-    """The summary of a click on Stud Logos."""
+    """The summary of a click on Studs."""
     def n_(n, one, many=None):
         return f"{n} {one if n == 1 else many or one + 's'}"
-    state = "off" if rep["off"] else "on"
+    st = int(rep.get("state", core.PLAIN if rep["off"] else core.LOGO))
+    what = "studs" if st == core.OFF else "logos"
     if rep["objects"] or not rep["pending"]:
-        text = f"{name}: stud logos {state} for {n_(rep['parts'], 'part')} ({n_(rep['objects'], 'object')})"
+        text = f"{name}: studs {WORDS[st]} for {n_(rep['parts'], 'part')} ({n_(rep['objects'], 'object')})"
     else:
-        text = f"{name}: stud logos {state}"
+        text = f"{name}: studs {WORDS[st]}"
     if rep["none"]:
-        text += f", {rep['none']} of them without logos"
-    if rep["cut"]:
+        text += f", {rep['none']} of them without {what}"
+    if rep["cut"] and st == core.PLAIN:
         text += (f", {n_(rep['cut'], 'part keeps its logos', 'parts keep their logos')} (imported with Studs for Random "
                  f"Walk: no surface under the letters)")
     if rep.get("open"):
         text += (", 1 stud stays (no closed surface under it)" if rep["open"] == 1 else
                  f", {rep['open']} studs stay (no closed surface under them)")
-    if rep["shared"] and rep["off"]:
-        text += (", 1 object also lies in a collection with logos and keeps them" if rep["shared"] == 1 else
-                 f", {rep['shared']} objects also lie in a collection with logos and keep them")
-    elif rep["shared"]:
-        text += f", {n_(rep['shared'], 'object stays', 'objects stay')} without (the collection around is switched off)"
+    more, less = rep.get("shared_more", 0), rep.get("shared_less", 0)
+    if more and st > core.LOGO:
+        text += (f", 1 object also lies in a collection with {what} and keeps them" if more == 1 else
+                 f", {more} objects also lie in a collection with {what} and keep them")
+    if less:
+        text += (f", {n_(less, 'object stays', 'objects stay')} as {'it is' if less == 1 else 'they are'} "
+                 f"(a collection around takes more away)")
     if rep["later"]:
-        what = "studs" if rep.get("state") == core.OFF else "logos"
         text += (f", {n_(rep['later'], f'part keeps its {what}', f'parts keep their {what}')} until the next Apply "
                  f"(bevelled by an older version)")
     if rep["linked"]:
@@ -134,12 +139,9 @@ def logos_steps(context, index, state='NEXT'):
 
 class MECSUB_OT_studs(convert._Phased, bpy.types.Operator):
     bl_idname = "mecsub.studs"
-    bl_label = "Stud Logos On/Off"
-    bl_description = ("Show and render the parts in this collection and its child collections with or without the "
-                      "logos on their studs. Without them a large scene needs less memory. A part that also lies in "
-                      "a collection with logos keeps them")
+    bl_label = "Studs"
     bl_options = {'REGISTER', 'UNDO'}
-    label = "Stud Logos"
+    label = "Studs"
     esc = True
     index: bpy.props.IntProperty(name="Row", default=-1, options={'SKIP_SAVE', 'HIDDEN'})
     state: bpy.props.EnumProperty(name="State", default='NEXT', options={'SKIP_SAVE', 'HIDDEN'},
@@ -147,6 +149,20 @@ class MECSUB_OT_studs(convert._Phased, bpy.types.Operator):
                                          ('LOGO', "Logo", "Studs with their logo, as imported"),
                                          ('PLAIN', "Plain", "Studs without the logo"),
                                          ('OFF', "Off", "No studs and no logos")))
+
+    TIPS = {
+        'NEXT': "Show and render the studs of the parts in this collection and its child collections with their logo, "
+                "plain, or not at all. Each click steps on: Logo, Plain, Off. Without logos or studs a large scene "
+                "needs less memory. A part that also lies in a collection that shows more of its studs keeps them",
+        'LOGO': "Studs with their logo, as imported",
+        'PLAIN': "Studs without the logo. A large scene needs less memory",
+        'OFF': "No studs and no logos, for collections in the background. A large scene needs the least memory. A "
+               "stud that would leave a hole stays",
+    }
+
+    @classmethod
+    def description(cls, context, properties):
+        return cls.TIPS.get(properties.state, cls.TIPS['NEXT'])
 
     def invoke(self, context, event):
         if bpy.app.background or context.window is None:
@@ -159,7 +175,7 @@ class MECSUB_OT_studs(convert._Phased, bpy.types.Operator):
     def phased_end(self, context, result, cancelled=False):
         s = context.scene.mecsub
         if cancelled:                       # the switch is written; one undo step takes back what was done
-            s.summary = "Stud Logos: stopped - Apply finishes it"
+            s.summary = "Studs: stopped - Apply finishes it"
             props.refresh_state(context)
             self.report({'WARNING'}, s.summary)
             return {'FINISHED'}

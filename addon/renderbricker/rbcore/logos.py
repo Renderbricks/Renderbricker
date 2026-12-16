@@ -567,7 +567,7 @@ def logo_steps(coll, state, keep_full=False):
             try:
                 coll.property_overridable_library_set(f'["{copies.NOLOGO}"]', True)
             except (TypeError, RuntimeError, AttributeError) as e:
-                print(f"Stud Logos: {coll.name} may forget its switch ({e})", flush=True)
+                print(f"Studs: {coll.name} may forget its switch ({e})", flush=True)
     elif copies.NOLOGO in coll:
         del coll[copies.NOLOGO]
     yield 0.0, "collecting the parts"
@@ -603,7 +603,7 @@ def logo_steps(coll, state, keep_full=False):
         yield from _bring_back({orig: users[orig] for orig in todo}, rep)
         parts = [(orig, gobs) for orig, gobs in groups.items() if orig not in stay]
         for i in range(0, len(parts), STEP):
-            yield 0.7 + 0.25 * i / len(parts), f"stud logos {'off' if off else 'on'} {i} / {len(parts)}"
+            yield 0.7 + 0.25 * i / len(parts), f"studs {('with logo', 'plain', 'off')[state]} {i} / {len(parts)}"
             some = [(orig, gobs) for orig, gobs in parts[i:i + STEP] if asked(gobs)]
             why = sync_level0(some)
             why.update(make_versions([(orig, asked(gobs)) for orig, gobs in some if orig in todo]))
