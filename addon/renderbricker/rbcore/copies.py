@@ -18,15 +18,17 @@ def is_stand_in(me):
     return me is not None and bool(me.get(STAND_IN)) and not me.get("rb_original")
 
 
-NOLOGO = "rb_nologo"        # the stud state (UPDATES #84, studs-off): absent / 0 Logo, 1 Plain (no stud logos), 2 Off (no
-#                             studs, no logos). On a copy: the version of its level in that state; on an object: it shows
-#                             that version; on a collection: its switch. A scene saved before Off holds 1: Plain.
+NOLOGO = "rb_nologo"        # the stud state (UPDATES #84, studs-off): absent / 0 Logo, 1 Plain (no stud logos),
+#                             2 Off (no studs, no logos). On a copy: the version of its level in that state; on an
+#                             object: it shows that version; on a collection: its switch. A scene saved before Off
+#                             holds 1: Plain.
 LOGO, PLAIN, OFF = 0, 1, 2
 TAILS = ("", " NL", " NS")  # the version's name: "<original> L<level>", "... NL" (Plain), "... NS" (Off)
 NOLOGO_TAIL = TAILS[PLAIN]
 LOGO_COUNT = "rb_logo_n"    # on a bevelled copy: logo faces marked before the bevel (logos.mark_children, 0: none);
 #                             a copy bevelled by an older version has none - its logos cannot be told
-STUD_COUNT = "rb_stud_n"    # on a bevelled copy: faces only Off takes (studs and their letters), marked before the bevel
+STUD_COUNT = "rb_stud_n"    # on a bevelled copy: faces only Off takes (studs and their letters), marked before the
+#                             bevel
 
 
 def stud_state(x):
