@@ -2,9 +2,10 @@
 
 blender -b --factory-startup --python make_color_library.py -- <colors.json> <previews dir> <materials.json> <out.blend>
 An empty file with one plain material per colour: named as colors.json's "asset", viewport colour = the Physicalbricks
-record's colour, marked as an asset in no catalog (the sidebar's Group filters the shelf), tagged rb_color:<id>, described with both numbers, the
-WebP as its preview. Nothing else is saved (the loaded images are removed again). Called by build_color_shelf.py
---blend; Blender 5.2 LTS only, so the file opens from 4.5 on (BLENDER_FILE_MIN_VERSION 405)."""
+record's colour, marked as an asset in no catalog (the sidebar's Group filters the shelf), tagged rb_color:<id>,
+described with both numbers, the WebP as its preview. Nothing else is saved (the loaded images are removed again).
+Called by build_color_shelf.py --blend; Blender 5.2 LTS only, so the file opens from 4.5 on (BLENDER_FILE_MIN_VERSION
+405)."""
 import json
 import os
 import sys
