@@ -7,7 +7,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import progress
+import progress  # noqa: E402 after sys.path, as test_build_addon.py
 
 fails = []
 
