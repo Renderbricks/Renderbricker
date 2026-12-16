@@ -1,17 +1,19 @@
-"""Build the Color Shelf's data (UPDATES #82): addon/renderbricker/color_shelf/colors.json and one preview per colour.
+"""Build the Color Shelf's data (UPDATES #82): addon/renderbricker/color_shelf/colors.json, the catalogs and colors.blend.
 
 Usage:
-  python build_color_shelf.py [--index <colour_index.json>] [--previews <folder of <code>.png>] [--format webp|jpg]
-                              [--blend [--blender <exe>]]
-The colours are those of the Editor's colour index (Renderbricks repository, _CLAUDE_/ldraw/colours/) whose Mecabricks
-id has a record in the vendored Physicalbricks library and whose status is official or legacy; each preview is the
-index's 128 x 128 PNG of a round 1 x 1 brick, saved as <record id>.webp (quality 90, alpha kept) or .jpg (on grey).
-Defaults: $RENDERBRICKS_REPO, else the sibling folder *_Renderbricks of the add-on's main checkout. A rebuild without
-changes changes nothing (no date in the file). System Python with Pillow.
-The asset shelf below the 3D view (plan 2026-12-11-color-shelf-asset-shelf) reads colors.blend - one material asset per
-colour, named as colors.json's "asset", in its group's catalog (blender_assets.cats.txt, fixed ids), tagged
-rb_color:<id>, with the WebP as its preview. A .blend is not byte-stable, so colors.blend is rebuilt only with --blend
-(Blender 5.2 LTS - the file opens from 4.5 on; make_color_library.py); json, previews and catalogs on every run."""
+  python build_color_shelf.py [--index <colour_index.json>] [--blend [--blender <exe>]]
+The colours are every record of the vendored Physicalbricks library but Unknown (id 0) - 246 - in the website's ten
+classes plus Unofficial (CATEGORIES; a colour whose availability is unofficial goes there only), ordered by category,
+then id. Status from the record's availability. The Editor's colour index (Renderbricks repository,
+_CLAUDE_/ldraw/colours/, default $RENDERBRICKS_REPO, else the sibling folder *_Renderbricks of the add-on's main
+checkout) gives the LDraw code of the colours it has (official or legacy). The previews are the package's own
+previews/<id>.webp, rendered by render_color_previews.py (ACES 2.0 + Reference Gamut Compression, maintainer
+16.12.2026); a colour without one ends the build. A rebuild without changes changes nothing (no date in the file).
+System Python.
+The asset shelf below the 3D view reads colors.blend - one material asset per colour, named as colors.json's "asset",
+in its category's catalog (blender_assets.cats.txt, ids uuid5 of the category key, so a relabelling keeps them),
+tagged rb_color:<id>, with the WebP as its preview. A .blend is not byte-stable, so colors.blend is rebuilt only with
+--blend (Blender 5.2 LTS - the file opens from 4.5 on; make_color_library.py); json and catalogs on every run."""
 import argparse
 import glob
 import json
@@ -25,7 +27,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PKG = os.path.join(ROOT, "addon", "renderbricker")
 OUT = os.path.join(PKG, "color_shelf")
-STATUS = ("official", "legacy")
+INDEX_STATUS = ("official", "legacy")       # index entries whose LDraw code a colour takes
+STATUS = {"current": "official", "legacy": "legacy", "unofficial": "unofficial"}    # record availability -> status
+# The website's order and labels (its build's #library-data, texts.groups / texts.classes, 16.12.2026): the ten
+# Physicalbricks classes, plus Unofficial (maintainer 15.12.2026: colours no LEGO set has).
+CATEGORIES = [("solid", "Opaque"), ("rubber", "Rubber"), ("speckle", "Speckle"), ("transparent", "Transparent"),
+              ("milky", "Milky"), ("opal", "Opal"), ("glitter", "Glitter"), ("pearlescent", "Pearlescent"),
+              ("metal", "Metallic"), ("chrome", "Chrome"), ("unofficial", "Unofficial")]
 CATALOG_NAMESPACE = uuid.UUID("6f0c5a3e-2b1d-4c8e-9a57-3d2e1f4b8c60")   # fixed: the catalog ids never change
 TAG = "rb_color:"
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -36,14 +44,19 @@ def asset_name(colour):
     return f"{colour['lego']} {colour['name']}".strip()
 
 
-def catalogs(groups):
-    """{group: catalog uuid} - uuid5 of the group's name, stable from build to build."""
-    return {g: str(uuid.uuid5(CATALOG_NAMESPACE, g)) for g in groups}
+def catalogs(categories):
+    """{category key: catalog uuid} - uuid5 of the key, stable from build to build and across relabelling."""
+    return {k: str(uuid.uuid5(CATALOG_NAMESPACE, k)) for k, _label in categories}
 
 
-def cats_text(cats):
-    """blender_assets.cats.txt: VERSION 1 and one line <uuid>:<path>:<simple name> per group, in group order."""
-    return "VERSION 1\n" + "".join(f"{u}:{g}:{g}\n" for g, u in cats.items())
+def cats_text(categories, cats):
+    """blender_assets.cats.txt: VERSION 1 and one line <uuid>:<label>:<label> per category, in order."""
+    return "VERSION 1\n" + "".join(f"{cats[k]}:{label}:{label}\n" for k, label in categories)
+
+
+def category_of(record):
+    """'unofficial' when the record's availability is unofficial, else its class."""
+    return "unofficial" if record["availability"]["status"] == "unofficial" else record["class"]
 
 
 def build_blend(blender):
@@ -79,70 +92,63 @@ def renderbricks_repo():
     return hits[0] if hits else None
 
 
-def colours(index, records, groups):
-    """The shelf's colours in order: group, class within the group, then id; each id once."""
-    order = {cls: (g, k) for g, (_name, classes) in enumerate(groups) for k, cls in enumerate(classes)}
-    seen, out = set(), []
+def colours(records, index):
+    """The shelf's colours: every record but 0, ordered by category, then id. ValueError on a class or status the
+    tables do not know."""
+    keys = [k for k, _label in CATEGORIES]
+    ldraw = {}
     for c in index:
-        cid = c.get("mecabricks")
-        rec = records.get(str(cid)) if cid is not None else None
-        if rec is None or c.get("status") not in STATUS or cid in seen or rec["class"] not in order:
+        if c.get("mecabricks") is not None and c.get("status") in INDEX_STATUS:
+            ldraw.setdefault(c["mecabricks"], c["code"])
+    out = []
+    for key, rec in records.items():
+        cid = int(key)
+        if cid == 0:
             continue
-        seen.add(cid)
-        out.append({"id": cid, "name": rec["name"].replace("_", " "), "lego": c.get("lego") or "",
-                    "class": rec["class"], "status": c["status"], "ldraw": c["code"]})
-    return sorted(out, key=lambda c: (*order[c["class"]], c["id"]))
+        status = rec.get("availability", {}).get("status")
+        if status not in STATUS or category_of(rec) not in keys:
+            raise ValueError(f"colour {cid}: class {rec.get('class')!r} / status {status!r} not in the tables")
+        lego = rec["availability"].get("lego_id")
+        colour = {"id": cid, "name": rec["name"].replace("_", " "), "lego": "" if lego is None else str(lego),
+                  "class": rec["class"], "status": STATUS[status], "category": category_of(rec)}
+        if cid in ldraw:
+            colour["ldraw"] = ldraw[cid]
+        colour["asset"] = asset_name(colour)
+        out.append(colour)
+    return sorted(out, key=lambda c: (keys.index(c["category"]), c["id"]))
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--index")
-    ap.add_argument("--previews")
-    ap.add_argument("--format", choices=("webp", "jpg"), default="webp")
     ap.add_argument("--blend", action="store_true", help="also rebuild colors.blend (Blender 5.2 LTS)")
     ap.add_argument("--blender", help="Blender for --blend (default: as build_addon.py finds it)")
     a = ap.parse_args(argv)
     repo = renderbricks_repo()
-    base = os.path.join(repo, "_CLAUDE_", "ldraw", "colours") if repo else ""
-    index_path = a.index or os.path.join(base, "colour_index.json")
-    preview_dir = a.previews or os.path.join(base, "previews")
+    index_path = a.index or (os.path.join(repo, "_CLAUDE_", "ldraw", "colours", "colour_index.json") if repo else "")
     if not os.path.isfile(index_path):
         print(f"no colour index: {index_path}", file=sys.stderr)
         return 1
-    from PIL import Image
     index = json.load(open(index_path, encoding="utf-8"))
-    records_path = os.path.join(PKG, "physicalbricks", "data", "materials.json")
-    records = json.load(open(records_path, encoding="utf-8"))["records"]
-    groups = [[g, list(ks)] for g, ks in index.get("groups") or json.load(
-        open(os.path.join(repo, "materials", "colours.json"), encoding="utf-8"))["groups"]]
-    shelf = colours(index["colours"], records, groups)
+    records = json.load(open(os.path.join(PKG, "physicalbricks", "data", "materials.json"), encoding="utf-8"))["records"]
+    try:
+        shelf = colours(records, index["colours"])
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
     target = os.path.join(OUT, "previews")
-    os.makedirs(target, exist_ok=True)
-    wanted = set()
     for c in shelf:
-        src = os.path.join(preview_dir, f"{c['ldraw']}.png")
-        if not os.path.isfile(src):
-            print(f"no preview for {c['id']} {c['name']}: {src}", file=sys.stderr)
+        if not os.path.isfile(os.path.join(target, f"{c['id']}.webp")):
+            print(f"no preview for {c['id']} {c['name']}: run scripts/core/render_color_previews.py", file=sys.stderr)
             return 1
-        name = f"{c['id']}.{a.format}"
-        wanted.add(name)
-        img = Image.open(src).convert("RGBA")
-        out = os.path.join(target, name)
-        if a.format == "webp":
-            img.save(out, "WEBP", quality=90, method=6)
-        else:
-            flat = Image.new("RGB", img.size, (48, 48, 48))
-            flat.paste(img, mask=img.split()[3])
-            flat.save(out, "JPEG", quality=90, optimize=True)
+    wanted = {f"{c['id']}.webp" for c in shelf}
     for f in os.listdir(target):
         if f not in wanted:
             os.remove(os.path.join(target, f))
-    for c in shelf:
-        c["asset"] = asset_name(c)
-    cats = catalogs([g for g, _ks in groups])
+    cats = catalogs(CATEGORIES)
     with open(os.path.join(OUT, "blender_assets.cats.txt"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(cats_text(cats))
-    data = {"version": 2, "groups": groups, "catalogs": cats, "colors": shelf}
+        f.write(cats_text(CATEGORIES, cats))
+    data = {"version": 3, "categories": [list(p) for p in CATEGORIES], "catalogs": cats, "colors": shelf}
     with open(os.path.join(OUT, "colors.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
         f.write("\n")
@@ -154,6 +160,8 @@ def main(argv=None):
             sys.path.insert(0, HERE)
             from run_suite import _default_blender
             blender = _default_blender()
+        if os.path.isdir(blender):      # a Blender folder: its executable (always started with -b)
+            blender = os.path.join(blender, "blender.exe" if os.name == "nt" else "blender")
         if not build_blend(blender):
             return 1
     return 0

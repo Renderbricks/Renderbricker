@@ -2,7 +2,7 @@
 
 blender -b --factory-startup --python make_color_library.py -- <colors.json> <previews dir> <materials.json> <out.blend>
 An empty file with one plain material per colour: named as colors.json's "asset", viewport colour = the Physicalbricks
-record's colour, marked as an asset in its group's catalog, tagged rb_color:<id>, described with both numbers, the
+record's colour, marked as an asset in its category's catalog, tagged rb_color:<id>, described with both numbers, the
 WebP as its preview. Nothing else is saved (the loaded images are removed again). Called by build_color_shelf.py
 --blend; Blender 5.2 LTS only, so the file opens from 4.5 on (BLENDER_FILE_MIN_VERSION 405)."""
 import json
@@ -20,7 +20,6 @@ def main(colors_json, previews, materials_json, out):
         return 1
     data = json.load(open(colors_json, encoding="utf-8"))
     records = json.load(open(materials_json, encoding="utf-8"))["records"]
-    group_of = {k: g for g, ks in data["groups"] for k in ks}
     bpy.ops.wm.read_homefile(use_empty=True)
     for block in (bpy.data.materials, bpy.data.images, bpy.data.meshes, bpy.data.objects, bpy.data.node_groups,
                   bpy.data.texts):
@@ -32,7 +31,7 @@ def main(colors_json, previews, materials_json, out):
         mat.diffuse_color = (*rgb, 1.0)
         mat.asset_mark()
         meta = mat.asset_data
-        meta.catalog_id = data["catalogs"][group_of[c["class"]]]
+        meta.catalog_id = data["catalogs"][c["category"]]
         meta.tags.new(f"{TAG}{c['id']}")
         meta.description = f"LEGO {c['lego'] or '-'} · Mecabricks {c['id']}"
         meta.author = "Renderbricks"

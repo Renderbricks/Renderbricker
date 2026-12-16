@@ -1,4 +1,12 @@
 VERSION 1
-2cddc8b2-3306-52e4-88c1-0a20db39c1a2:Opaque Plastics:Opaque Plastics
-b6079eed-e6a0-52ac-9e79-a704f1f3b885:Transparent Plastics:Transparent Plastics
-c16bd59e-2062-5718-97b5-20b3cd96b834:Metallic Surfaces:Metallic Surfaces
+5578808e-78fe-578f-b719-d157a89c274c:Opaque:Opaque
+81e0dce2-a4d5-5242-a5e2-e7dd6310d7ee:Rubber:Rubber
+79cf54bd-eba6-58f8-9239-4a6046a3587d:Speckle:Speckle
+52e40e0c-19f0-5000-aaeb-e12652193505:Transparent:Transparent
+5815f187-739f-5eef-8485-5f41e4dd263d:Milky:Milky
+fd1409d3-20bb-5ffb-b045-a91ce29c8270:Opal:Opal
+0c88842e-9b65-57ae-aad2-27c751834d92:Glitter:Glitter
+1ac55d82-8002-5bd6-89f5-14fa6b8c48f8:Pearlescent:Pearlescent
+b5c6ca95-0b65-5c77-91c0-00bd39a2306c:Metallic:Metallic
+c4db0534-37b4-5db6-bb59-baec558105a3:Chrome:Chrome
+6737c21c-c6c5-5bc6-8cb9-fde248ad89d3:Unofficial:Unofficial

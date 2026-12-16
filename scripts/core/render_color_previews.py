@@ -15,8 +15,8 @@ Usage:
 The first 202 previews were rendered on the Renderfarm on 30.11.2026 from the Editor's scene editor_colours.blend
 (Renderbricks repository, _CLAUDE_/materials_blender/07_Renderfarm/scenes/) in AgX; since 16.12.2026 all 246 are
 rendered here from the same scene in ACES 2.0 with Reference Gamut Compression (the rule for every render). The scene
-is copied into the work folder and opened there (color_preview_scene.py), never written. Blender runs headless, without a window, at low priority, on the GPU; the
-footer shows the progress. System Python with Pillow and numpy."""
+is copied into the work folder and opened there (color_preview_scene.py), never written. Blender runs headless,
+without a window, at low priority, on the GPU; the footer shows the progress. System Python with Pillow and numpy."""
 import argparse
 import json
 import os
