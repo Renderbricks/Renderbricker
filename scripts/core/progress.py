@@ -64,12 +64,15 @@ class Progress:
         # by side); parts of ended processes drop out when stale (limits of the status line)
         text = "".join("\t".join(str(v).replace("\t", " ").replace("\n", " ") for v in row) + "\n"
                        for row in rows)                  # one line = one bar in the footer
-        try:
+        tmp = None                                  # removed again if a replace fails (16.12.2026:
+        try:                                        # 124 stale .tmp files had piled up in ~/.claude)
             os.makedirs(PARTS, exist_ok=True)
             part = os.path.join(PARTS, f"{os.getpid()}_{id(self)}.tsv")
-            with open(part + ".tmp", "w", encoding="utf-8", newline="") as fh:
+            tmp = part + ".tmp"
+            with open(tmp, "w", encoding="utf-8", newline="") as fh:
                 fh.write(text)
-            os.replace(part + ".tmp", part)
+            os.replace(tmp, part)
+            tmp = None
             merged, now = [], time.time()
             for name in sorted(os.listdir(PARTS)):
                 path = os.path.join(PARTS, name)
@@ -90,9 +93,14 @@ class Progress:
             tmp = f"{FOOTER}.{os.getpid()}.tmp"
             with open(tmp, "w", encoding="utf-8", newline="") as fh:
                 fh.write("".join(merged))
-            os.replace(tmp, FOOTER)
+            os.replace(tmp, FOOTER)                 # fails while the status line reads the footer
+            tmp = None
         except OSError:
-            pass                                    # a status bar is no reason to stop a run
+            if tmp:                                 # a status bar is no reason to stop a run,
+                try:                                # but it must not leave its temp file behind
+                    os.remove(tmp)
+                except OSError:
+                    pass
 
     def finish(self):
         self._stop.set()
