@@ -10,10 +10,10 @@ Mecabricks colour (Apply to: All of This Color); Ctrl + click, or a click with n
 a part. A drag onto a part paints that part, or the selection when it is selected. Right click: Apply to All of This
 Color, Reset Color. The asset is never appended: the operators read the colour from the asset's name, the work is
 color_overrides.py's. The colours are sorted into the website's ten classes plus Unofficial (colors.json's categories;
-maintainer 15.12.2026); the sidebar's Group row chooses one and the shelf follows at once. The library's catalogs are
-the same eleven categories: a shelf shows only the catalog All until the user ticks others in its menu, and Python
-cannot tick them (editors/asset/intern/asset_shelf.cc:983) - whoever ticks them keeps them, the shelf stores its ticked
-catalogs in the Preferences (STORE_ENABLED_CATALOGS_IN_PREFERENCES, there from 4.5 on).
+maintainer 15.12.2026); the sidebar's Group row chooses one and the shelf follows at once. The library has no
+catalogs (maintainer 16.12.2026: „Kataloge ganz herausnehmen“): Blender's catalog tabs can neither be ticked nor
+renamed by an add-on (asset_shelf_settings.cc 133-192, asset_shelf.cc 856), so the shelf's menu offers nothing to
+tick and its one tab, All, shows what Group chose.
 
 The switch, the target, Show, Group and Recent are window-manager properties: not saved, off by default."""
 import json
@@ -667,7 +667,7 @@ class MECSUB_AST_color_shelf(bpy.types.AssetShelf):
     bl_activate_operator = "MECSUB_OT_color_apply"
     bl_drag_operator = "MECSUB_OT_color_drag"
     bl_default_preview_size = 40            # half of the sidebar's 80 px tiles (maintainer 11.12.2026)
-    bl_options = {'DEFAULT_VISIBLE', 'STORE_ENABLED_CATALOGS_IN_PREFERENCES'}    # ticked catalogs are kept
+    bl_options = {'DEFAULT_VISIBLE'}
     filter_material = True                  # Blender leaves out other id types before asset_poll (rna_ui.cc 2468-2476)
 
     @classmethod

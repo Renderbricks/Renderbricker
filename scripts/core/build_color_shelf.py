@@ -1,4 +1,4 @@
-"""Build the Color Shelf's data (UPDATES #82): color_shelf/colors.json, the catalogs and colors.blend in the add-on.
+"""Build the Color Shelf's data (UPDATES #82): color_shelf/colors.json and colors.blend in the add-on.
 
 Usage:
   python build_color_shelf.py [--index <colour_index.json>] [--blend [--blender <exe>]]
@@ -11,9 +11,10 @@ previews/<id>.webp, rendered by render_color_previews.py (ACES 2.0 + Reference G
 16.12.2026); a colour without one ends the build. A rebuild without changes changes nothing (no date in the file).
 System Python.
 The asset shelf below the 3D view reads colors.blend - one material asset per colour, named as colors.json's "asset",
-in its category's catalog (blender_assets.cats.txt, "01 Opaque" ... "11 Unofficial", ids uuid5 of the category key),
+in no catalog (maintainer 16.12.2026: „Kataloge ganz herausnehmen“ - Blender's catalog tabs cannot be ticked or
+renamed by an add-on, so the sidebar's Group filters the shelf and the shelf's menu offers nothing to tick),
 tagged rb_color:<id>, with the WebP as its preview. A .blend is not byte-stable, so colors.blend is rebuilt only with
---blend (Blender 5.2 LTS - the file opens from 4.5 on; make_color_library.py); json and catalogs on every run."""
+--blend (Blender 5.2 LTS - the file opens from 4.5 on; make_color_library.py); the json on every run."""
 import argparse
 import glob
 import json
@@ -21,7 +22,6 @@ import os
 import shutil
 import subprocess
 import sys
-import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -34,7 +34,6 @@ STATUS = {"current": "official", "legacy": "legacy", "unofficial": "unofficial"}
 CATEGORIES = [("solid", "Opaque"), ("rubber", "Rubber"), ("speckle", "Speckle"), ("transparent", "Transparent"),
               ("milky", "Milky"), ("opal", "Opal"), ("glitter", "Glitter"), ("pearlescent", "Pearlescent"),
               ("metal", "Metallic"), ("chrome", "Chrome"), ("unofficial", "Unofficial")]
-CATALOG_NAMESPACE = uuid.UUID("6f0c5a3e-2b1d-4c8e-9a57-3d2e1f4b8c60")   # fixed: the catalog ids never change
 TAG = "rb_color:"
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -42,25 +41,6 @@ FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 def asset_name(colour):
     """The asset's name, the one place it is made: LEGO number and name ("26 Black"; no number: the name)."""
     return f"{colour['lego']} {colour['name']}".strip()
-
-
-def catalogs(categories):
-    """{category key: catalog uuid} - uuid5 of the key, stable from build to build and across relabelling."""
-    return {k: str(uuid.uuid5(CATALOG_NAMESPACE, k)) for k, _label in categories}
-
-
-def catalog_name(place, label):
-    """The catalog's path and name: numbered, so the shelf's All (sorted by catalog path) follows the website's order
-    (maintainer 16.12.2026: „Website-Reihenfolge“); the sidebar's Group keeps the plain labels. A new category gets
-    the next free number at the end - never renumber or relabel a catalog: Blender keeps a user's ticked tabs in the
-    Preferences by path, and a changed path leaves a tab that shows nothing (asset_shelf.cc 869-879)."""
-    return f"{place:02d} {label}"
-
-
-def cats_text(categories, cats):
-    """blender_assets.cats.txt: VERSION 1 and one line <uuid>:<NN label>:<NN label> per category, in order."""
-    return "VERSION 1\n" + "".join(f"{cats[k]}:{catalog_name(i, label)}:{catalog_name(i, label)}\n"
-                                    for i, (k, label) in enumerate(categories, 1))
 
 
 def category_of(record):
@@ -155,10 +135,10 @@ def main(argv=None):
     for f in os.listdir(target):
         if f not in wanted:
             os.remove(os.path.join(target, f))
-    cats = catalogs(CATEGORIES)
-    with open(os.path.join(OUT, "blender_assets.cats.txt"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(cats_text(CATEGORIES, cats))
-    data = {"version": 3, "categories": [list(p) for p in CATEGORIES], "catalogs": cats, "colors": shelf}
+    old_cats = os.path.join(OUT, "blender_assets.cats.txt")       # no catalogs (maintainer 16.12.2026)
+    if os.path.exists(old_cats):
+        os.remove(old_cats)
+    data = {"version": 3, "categories": [list(p) for p in CATEGORIES], "colors": shelf}
     with open(os.path.join(OUT, "colors.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
         f.write("\n")

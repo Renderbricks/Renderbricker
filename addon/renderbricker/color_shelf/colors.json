@@ -46,19 +46,6 @@
    "Unofficial"
   ]
  ],
- "catalogs": {
-  "solid": "5578808e-78fe-578f-b719-d157a89c274c",
-  "rubber": "81e0dce2-a4d5-5242-a5e2-e7dd6310d7ee",
-  "speckle": "79cf54bd-eba6-58f8-9239-4a6046a3587d",
-  "transparent": "52e40e0c-19f0-5000-aaeb-e12652193505",
-  "milky": "5815f187-739f-5eef-8485-5f41e4dd263d",
-  "opal": "fd1409d3-20bb-5ffb-b045-a91ce29c8270",
-  "glitter": "0c88842e-9b65-57ae-aad2-27c751834d92",
-  "pearlescent": "1ac55d82-8002-5bd6-89f5-14fa6b8c48f8",
-  "metal": "b5c6ca95-0b65-5c77-91c0-00bd39a2306c",
-  "chrome": "c4db0534-37b4-5db6-bb59-baec558105a3",
-  "unofficial": "6737c21c-c6c5-5bc6-8cb9-fde248ad89d3"
- },
  "colors": [
   {
    "id": 1,
