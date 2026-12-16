@@ -8,7 +8,7 @@ mesh's material. Pure bpy, no Physicalbricks import: the cache (cache.object_mat
 conversion obey it without the add-on's UI.
 
     OBJECT_KEY      on an object: JSON {Mecabricks name of a slot's material: library colour id}
-    MAP_KEY         on every scene: JSON {Mecabricks colour id: library colour id} (All of This Color)
+    MAP_KEY         on every scene: JSON {Mecabricks colour id: library colour id} (Same Color)
     COPY            on a copy: its colour id (physicalbricks.constants.COLOUR_COPY)
     MB_NAME         a material's Mecabricks name before Physicalbricks renamed it (physicalbricks.constants.MB_NAME)
 

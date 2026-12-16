@@ -6,10 +6,11 @@ asset shelf below the 3D view (Blender 5.0 or newer), the controls in a sub-pane
 The tiles are the material assets of color_shelf/colors.json's library colors.blend, which the add-on lists in the
 Preferences as the asset library "Renderbricker Colors" while it is enabled (ensure_library / remove_library). A click
 on a tile gives the colour to the selected parts (Apply to: Selection) or to every part of the selected part's
-Mecabricks colour (Apply to: All of This Color); Ctrl + click, or a click with no part selected, picks: then a click on
-a part. A drag onto a part paints that part, or the selection when it is selected. Right click: Apply to All of This
-Color, Reset Color. The asset is never appended: the operators read the colour from the asset's name, the work is
-color_overrides.py's. The colours are sorted into the website's ten classes plus Unofficial (colors.json's categories;
+Mecabricks colour (Apply to: Same Color); Ctrl + click, or a click with no part selected, picks: then a click on
+a part. A drag onto a part paints that part, or the selection when it is selected. Right click: Apply to Same Color,
+Reset Color (maintainer 16.12.2026: „Same Color“ - "All of This Color" was cut off in the sidebar). The asset is
+never appended: the operators read the colour from the asset's name, the work is color_overrides.py's.
+The colours are sorted into the website's ten classes plus Unofficial (colors.json's categories;
 maintainer 15.12.2026); the sidebar's Group row chooses one and the shelf follows at once. The library has no
 catalogs (maintainer 16.12.2026: „Kataloge ganz herausnehmen“): Blender's catalog tabs can neither be ticked nor
 renamed by an add-on (asset_shelf_settings.cc 133-192, asset_shelf.cc 856), so the shelf's menu offers nothing to
@@ -34,7 +35,7 @@ TABS = [('ALL', "All"), ('SOLID', "Opaque"), ('RUBBER', "Rubber"), ('SPECKLE', "
         ('METAL', "Metallic"), ('CHROME', "Chrome"), ('UNOFFICIAL', "Unofficial")]   # = colors.json categories
 SHOWS = [('ALL', "All"), ('MODEL', "In Model"), ('RECENT', "Recent")]
 TARGETS = [('SELECTION', "Selection", "The selected parts take the color"),
-           ('ALL', "All of This Color", "Every part in the file with the selected part's color takes it")]
+           ('ALL', "Same Color", "Every part in the file with the selected part's color takes it")]
 RECENT_KEPT = 24
 LIBRARY_NAME = "Renderbricker Colors"
 BLEND = "colors.blend"
@@ -359,7 +360,7 @@ def pick_event(context, kind, value, x, y):
 
 
 def _part(context):
-    """The part All of This Color reads the colour of: the active object when selected, else the first selected."""
+    """The part Same Color reads the colour of: the active object when selected, else the first selected."""
     ob = context.active_object
     if ob is not None and ob.select_get():
         return ob
@@ -690,7 +691,7 @@ class MECSUB_AST_color_shelf(bpy.types.AssetShelf):
         cid = colour_of(asset)
         if cid is None:
             return
-        op = layout.operator(MECSUB_OT_color_apply.bl_idname, text="Apply to All of This Color")
+        op = layout.operator(MECSUB_OT_color_apply.bl_idname, text="Apply to Same Color")
         op.colour = cid
         op.target = 'ALL'
         layout.operator(MECSUB_OT_color_reset.bl_idname, text="Reset Color").target = \

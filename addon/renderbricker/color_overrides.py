@@ -6,7 +6,7 @@ Two ways, both only in mode Physicalbricks:
     Selection           the object stores {Mecabricks name of a slot's material: colour} (rbcore.colors); one copy
                         material per (source, colour), shared by every object with that entry, sits on the object's
                         slot with link 'OBJECT' - the mesh and every other part keep the source
-    All of This Color   the file stores {Mecabricks colour id: colour} on every scene; every material holding that id
+    Same Color   the file stores {Mecabricks colour id: colour} on every scene; every material holding that id
                         is built again with the new colour - no copy, a later import gets it too
 
 The colour enters through the library's hook host.COLOUR_IDS (colour_ids below), so the readers, the network, the
@@ -127,7 +127,7 @@ def physical(scene=None):
     return getattr(s, "material_system", None) == 'PHYSICAL' and not mmua.mode(scene)
 
 
-# ---------------------------------------------------------------- the file map (All of This Color)
+# ---------------------------------------------------------------- the file map (Same Color)
 def _parse_map(text):
     if text == _MAP_TEXT[0]:
         return _MAP_TEXT[1]
@@ -303,7 +303,7 @@ def recolour(objects, colour):
         if ob is None or ob.library is not None:
             continue
         _orig, sources = _sources(ob)
-        sources = sources[:1]                  # the part's main colour: its first slot (design, as All of This Color)
+        sources = sources[:1]                  # the part's main colour: its first slot (design, as Same Color)
         if not sources:
             why = f"{ob.name} is not a Mecabricks part – nothing changed"
             continue
@@ -359,14 +359,14 @@ def purge():
     return len(gone)
 
 
-# ---------------------------------------------------------------- the map (All of This Color)
+# ---------------------------------------------------------------- the map (Same Color)
 def _first_source(ob):
     _orig, sources = _sources(ob)
     return sources[0] if sources else None
 
 
 def map_colour_steps(ob, colour):
-    """All of This Color as a generator of (done, total, 'Color Shelf'); returns (x, parts, materials). x None: ob is
+    """Same Color as a generator of (done, total, 'Color Shelf'); returns (x, parts, materials). x None: ob is
     no Mecabricks part. colour == x removes x's entry."""
     source = _first_source(ob)
     ids = raw_ids(source) if source is not None else []
