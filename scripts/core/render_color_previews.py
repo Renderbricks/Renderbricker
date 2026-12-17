@@ -136,8 +136,13 @@ def check(template, blender, work):
 
 
 def write_webp(png, target):
+    """The render as WebP (quality 90, alpha): no colour under a fully transparent pixel, and exact so the encoder keeps
+    it so - Blender draws previews premultiplied, such a colour showed as bars next to the bricks (a user, 1.7.0)."""
+    import numpy as np
     from PIL import Image
-    Image.open(png).convert("RGBA").save(target, "WEBP", quality=90, method=6)
+    px = np.array(Image.open(png).convert("RGBA"))
+    px[px[..., 3] == 0, :3] = 0
+    Image.fromarray(px, "RGBA").save(target, "WEBP", quality=90, method=6, exact=True)
 
 
 def sheet(path, work, new_ids):
