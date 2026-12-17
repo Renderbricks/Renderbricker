@@ -251,6 +251,7 @@ def _make_copies(pairs):
     for source, colour in pairs:
         cp = source.copy()
         cp[colors.COPY] = int(colour)
+        cp[colors.MB_NAME] = colors.mb_name(source)    # a linked source never went Physical: it stores no name
         new.append(cp)
     if new:
         A.switch.rebuild(new)

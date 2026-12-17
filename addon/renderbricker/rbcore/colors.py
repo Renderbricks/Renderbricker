@@ -53,13 +53,14 @@ def is_copy(material):
 
 
 def original_mesh(ob):
-    """The local original mesh of a part: ob.data, or the mesh its copy names (rb_original); None without a mesh."""
+    """The part's import, only read here: the local mesh its copy names (rb_original), else ob.data - a linked mesh
+    too (a linked part before its first Apply, or after Remove). None without a mesh."""
     if ob is None or ob.type != 'MESH' or ob.data is None:
         return None
     name = ob.data.get("rb_original")
     if name:
         return bpy.data.meshes.get((name, None))
-    return ob.data if ob.data.library is None else None
+    return ob.data
 
 
 def find_copy(mb, colour):
