@@ -98,6 +98,8 @@ def version_of(orig, which="view", state=LOGO):
         if st and not orig.get("rb_view"):
             return next((z for s in range(st, LOGO, -1) if (z := level0(orig, s)) is not None), None)
         return None
+    # a higher one only when no lower is left: e.g. full and NL released while the bake for Logo was skipped for memory
+    # or stopped - the object then shows fewer studs than asked until Apply, which up_to_date reports (review 17.12.)
     for s in list(range(st, -1, -1)) + list(range(st + 1, len(TAILS))):
         m = bpy.data.meshes.get((name + TAILS[s], None))
         if m is not None:
