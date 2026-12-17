@@ -205,8 +205,7 @@ def _builtin(orig, co, lv, le, ls, lt, order, first, count, knobs):
         return []
     _CALLS[0] += 1                                      # the detector looked at this import (tests: Plain pays nothing)
     from . import logos
-    logos.logo_faces(orig)
-    letters = logos._LETTERS[orig.name][1]             # also letters on a cut surface: they go only with their stud
+    letters = logos._facts(orig).letters               # also letters on a cut surface: they go only with their stud
     knob = np.zeros(nf, bool)
     for f in knobs:
         knob[f] = True

@@ -188,7 +188,7 @@ def cached(orig):
 
 def keep_key(cp):
     """The property of an original that holds this copy of the cache in the file (CACHE_KEEP): its level, then N for
-    the Plain version (as before Off), S for the Off version."""
+    the Plain version, S for the Off version."""
     return f"{CACHE_KEEP}{int(cp['rb_level'])}{('', 'N', 'S')[copies.stud_state(cp)]}"
 
 

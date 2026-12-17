@@ -36,7 +36,6 @@ NOLOGO = "rb_nologo"        # the stud state (UPDATES #84, studs-off): absent / 
 #                             holds 1: Plain.
 LOGO, PLAIN, OFF = 0, 1, 2
 TAILS = ("", " NL", " NS")  # the version's name: "<original> L<level>", "... NL" (Plain), "... NS" (Off)
-NOLOGO_TAIL = TAILS[PLAIN]
 LOGO_COUNT = "rb_logo_n"    # on a bevelled copy: logo faces marked before the bevel (logos.mark_children, 0: none);
 #                             a copy bevelled by an older version has none - its logos cannot be told
 STUD_COUNT = "rb_stud_n"    # on a bevelled copy: faces only Off takes (studs and their letters), marked before the
@@ -57,12 +56,6 @@ def stud_state(x):
 def is_nologo(me):
     """A version without stud logos - Plain or Off."""
     return me is not None and bool(me.get(NOLOGO))
-
-
-def wants_nologo(ob):
-    """The object is to show no stud logos: its mark, or what it shows (an override object loses the mark when the
-    file is opened again)."""
-    return bool(ob.get(NOLOGO)) or is_nologo(ob.data)
 
 
 def wants_state(ob):
@@ -424,7 +417,7 @@ def bake_quality(me):
 
 
 def copies_by_level(orig, state=LOGO):
-    """{level: copy} - the copies with stud logos, or the versions of a state (True: Plain)."""
+    """{level: copy} - the copies with stud logos, or the versions of a state."""
     return copy_versions(orig)[int(state)]
 
 
