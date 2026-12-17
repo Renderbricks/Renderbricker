@@ -437,6 +437,12 @@ def maps_on(s):
     return props.maps_on(s)
 
 
+def _deform_part(groups):
+    """The summary's point about converted parts that deform and stand still (UPDATES #85), with its ", "."""
+    text = core.deforming_text(core.deforming(groups))
+    return ", " + text if text else ""
+
+
 class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
     bl_idname = "mecsub.apply"
     bl_label = "Apply"
@@ -508,11 +514,12 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         # (with nothing to convert, write_cache below is never reached)
         core.release_unused(s.use_cache and bool(bpy.data.filepath))
         self.skipped = len(fresh)
+        self.fresh = fresh
         self.maps_rep = None
         only_maps = not self.items and maps_on(s) and core.maps_pending(self.map_pairs(context))
         if not self.items and not only_maps:
             s.summary = (f"All {self.skipped} parts are already converted with these settings, "
-                         f"Shift+click on Apply converts all again")
+                         f"Shift+click on Apply converts all again" + _deform_part(fresh))
             props.refresh_state(context)
             context.scene[widgets.APPLIED_KEY] = widgets.apply_key(context)
             context.scene[widgets.APPLIED_MAPS] = props.maps_on(s)
@@ -769,7 +776,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                         else f", T fans creased {self.fans}")
                      + (f", unresolved {self.unresolved}" if self.unresolved else "")
                      + (f", folds left {self.folds}" if self.folds else "")
-                     + (", " + core.linked_text() if core.linked_text() else ""))
+                     + (", " + core.linked_text() if core.linked_text() else "")
+                     + _deform_part(self.items[:self.done] + getattr(self, "fresh", [])))
         if getattr(self, "cache_part", None) is None and maps_on(s) and not self.cancelled:   # scripts (execute)
             try:
                 self.maps_rep = core.fit_maps(self.map_pairs(context))

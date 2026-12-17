@@ -140,6 +140,10 @@ def _parent(users, weight, total_w):
         workers.say(f"SKIPPED for memory: {len(skipped)} meshes ({', '.join(skipped[:5])}) - close other programs and run again")
     if failed:
         workers.say(f"Errors in {len(failed)} meshes ({', '.join(failed)}) - left as imported")
+    left = set(skipped) | set(failed)
+    deform = copies.deforming_text(copies.deforming((me, obs) for me, obs in users.items() if me.name not in left))
+    if deform:                              # the copies carry no weights, no shape keys (UPDATES #85)
+        workers.say("DEFORM " + deform)
     if bevel.EDGES == "shader" or bevel.SHADER_TOO:     # the Radius of the panel in the importer's materials (#43, #52)
         for me in users:
             bevel.set_shader_radius(copies.original_of(me), bevel.shader_radius())
