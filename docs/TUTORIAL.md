@@ -73,12 +73,13 @@ Steps: [0 Install](#step-0-install-renderbricker) · [1 Import](#step-1-import-f
 
 **What it is for:** the add-on adds the panel *Ren­der­bricker* to the sidebar of the 3D viewport.
 
-![Preferences, Add-ons: the menu with Install from Disk (1) and Renderbricker enabled (2)](images/tutorial/T01_install.webp)
+![Preferences, Get Extensions: Repositories (1) and the dialog Add Remote Repository with the URL (2), Check for Updates on Startup (3) and Create (4)](images/tutorial/T01_install.webp)
 
 Ren­der­bricker comes from its own repos­i­tory, so Blender finds every new version itself:
 
-1. *Edit → Pref­er­ences → Get Exten­sions*, open **Repos­i­to­ries** at the top right, **+** →
-   **Add Remote Repos­i­tory**, enter the URL below, tick **Check for Updates on Startup** and click **Create**.
+1. *Edit → Pref­er­ences → Get Exten­sions*, open **Repos­i­to­ries** (1) at the top right, **+** →
+   **Add Remote Repos­i­tory**, enter the URL below (2), tick **Check for Updates on Startup** (3) and click
+   **Create** (4).
 
    ```
    https://github.com/Renderbricks/Renderbricker/releases/latest/download/index.json
@@ -145,17 +146,18 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 **What it is for:** knowing what the defaults do. They suit most scenes – for the Italian Riviera
 all of them stay as they are.
 
-![The panel with its default settings (1–7)](images/tutorial/T03_settings.webp)
+![The panel with its default settings (1–8)](images/tutorial/T03_settings.webp)
 
 | | Setting | Default | In short |
 |---|---|---|---|
 | 1 | Collection / Selected | **Collection** | which parts: the ones in the collections of the list – the imported model is in it already – or the selected ones |
-| 2 | Variant | **A – Mecabricks Normals** | keeps the shading of the import; *B* gives crisper logos on the studs |
-| 3 | Levels | **Viewport 1 / Render 2** | smooth enough to work with, full quality in the render |
-| 4 | Edges | **Shader** | the importer's material rounds the sharp edges; *Bevel* gives the smooth copies real rounded edges – see [Going further](#edges-shader-or-bevel) |
-| 5 | Radius (mm) | **0.1** | how far the rounding of an edge reaches, for both *Shader* and *Bevel* |
-| 6 | Low Memory | **Auto** | only for very large parts or little memory – see [Going further](#low-memory) |
-| 7 | Cache File Next to the Scene | **on** | the copies go into a file of their own, the scene file stays small |
+| 2 | Studs | **Logo** | the studs of the selected collection with their logo, as imported; *Plain* without the logo, *Off* not at all – see [Going further](#the-collection-list) |
+| 3 | Variant | **A – Mecabricks Normals** | keeps the shading of the import; *B* gives crisper logos on the studs |
+| 4 | Levels | **Viewport 1 / Render 2** | smooth enough to work with, full quality in the render |
+| 5 | Edges | **Shader** | the importer's material rounds the sharp edges; *Bevel* gives the smooth copies real rounded edges – see [Going further](#edges-shader-or-bevel) |
+| 6 | Radius (mm) | **0.1** | how far the rounding of an edge reaches, for both *Shader* and *Bevel* |
+| 7 | Low Memory | **Auto** | only for very large parts or little memory – see [Going further](#low-memory) |
+| 8 | Cache File Next to the Scene | **on** | the copies go into a file of their own, the scene file stays small |
 
 Every mesh in the listed col­lec­tions is treated as a Mecabricks part: Ren­der­bricker does not tell LEGO parts
 from other meshes. Keep your own models out of these collections.
@@ -413,21 +415,22 @@ con­verted part of the file back to its import – all models, every scene – 
 Apply, Check, ON/OFF and Remove work on the col­lec­tions of the list. A large scene can be con­verted piece by
 piece, and other models in the scene are never con­verted by accident.
 
-![Collection, the list and the camera icon (1–3)](images/tutorial/T03b_collection.webp)
+![Collection, the list, the stud icon, the camera icon and the row Studs (1–5)](images/tutorial/T03b_collection.webp)
 
 1. **Col­lec­tion** works on the col­lec­tions of the list, **Selected** on the objects selected in the view­port or
    the Out­liner instead.
 2. The list: an imported model is in it already. **+** beside it adds the col­lec­tion of the selected part – one
    part of the model is enough; with nothing selected, **+** offers the col­lec­tions that hold parts. **−** takes
    the selected entry out, the trash empties the list.
-3. The **camera icon** marks a col­lec­tion for the render camera: with the camera on, only the marked
+3. The **stud icon** shows how the studs of that col­lec­tion's parts appear: with their logo, plain, or not at
+   all. A click steps on – Logo, Plain, Off.
+4. The **camera icon** marks a col­lec­tion for the render camera: with the camera on, only the marked
    col­lec­tions are shown and rendered.
+5. The row **Studs** sets the selected col­lec­tion directly: *Logo*, *Plain* or *Off*.
 
-The **stud icon** in each row shows how the studs of that col­lec­tion's parts appear: with their logo, plain, or not
-at all. A click steps on – Logo, Plain, Off – and the row **Studs** below the list sets the selected col­lec­tion
-directly. Put the parts far from the camera into a col­lec­tion of their own and set it to *Plain* or *Off*: the scene
-needs less memory and the view­port gets faster. A stud that would leave a hole stays. Details in the ref­er­ence,
-section *Studs*.
+Put the parts far from the camera into a col­lec­tion of their own and set it to *Plain* or *Off*: the scene needs
+less memory and the view­port gets faster. A stud that would leave a hole stays. All details:
+[Ref­er­ence – Studs](REFERENCE.md#studs).
 
 Parts outside the choice stay as imported; Apply con­verts only what is not up to date.
 
@@ -493,6 +496,38 @@ Mecabricks mate­ri­als without (left) and with Phys­i­cal­bricks Colors (ri
 
 ![Detail of the yellow house: without (left) and with Physicalbricks Colors (right)](images/tutorial/TM_pb_colors_close.webp)
 
+### Color Shelf
+
+In *Phys­i­cal­bricks*, **Color Shelf** below the mate­rial buttons opens a shelf below the 3D view with every colour
+of the Phys­i­cal­bricks library – 246 colours, also those Mecabricks does not have. A click on a tile gives parts a
+new colour; nothing has to be con­verted again.
+
+![The Color Shelf: the switch (1), the tiles below the 3D view (2), the yellow house in Medium Azur (3)](images/tutorial/TC_color_shelf.webp)
+
+1. **Color Shelf** opens the shelf, and its sub-panel at the foot of the panel; the ✕ in the sub-panel's header
+   closes both.
+2. The tiles, in the order of the colour library on the Ren­der­bricks website. Select a part and click a tile, or
+   drag a tile onto a part.
+3. Here a part of the yellow house was selected and *Medium Azur* clicked with **Apply to: Same Color**: every
+   part of that colour took it – the whole house.
+
+![The sub-panel Color Shelf: Apply to (1), Reset Color (2), Show (3), Group (4), Search (5), the shelf following the search (6)](images/tutorial/TC_color_shelf_search.webp)
+
+1. **Apply to** – *Selec­tion* colours only the selected parts, *Same Color* every part of the file with the
+   selected part's colour.
+2. **Reset Color** gives the parts their own colour back.
+3. **Show** – *All*, *In Model* (the colours of the file) or *Recent* (used in this session).
+4. **Group** – *All* or one of eleven cat­e­gories, such as *Trans­par­ent* or *Metal­lic*.
+5. **Search** finds colours by name or number: "trans" leaves the trans­par­ent colours in the shelf (6).
+
+A right click on a tile offers the same for that colour:
+
+![Right click on a tile: Apply to Same Color (1), Reset Color (2)](images/tutorial/TC_color_shelf_menu.webp)
+
+Each click is one undo step. The colours stay through Apply, the cache file, *Convert Head­less* and *Save Render
+Scene*; *Mecabricks* and *MMUA* show the imported colours. Blender 5.0 or newer. All details:
+[Ref­er­ence – Color Shelf](REFERENCE.md#color-shelf).
+
 ### Edges: Shader or Bevel
 
 The importer rounds the sharp edges of a part in its mate­rial: with a Bevel node in Cycles and a baked map in EEVEE. That is **Edges: Shader**, the default. With **Edges: Bevel**, Apply gives these edges a real bevel in the smooth copies: the outline of the part is round too, and the edges look the same in Cycles and EEVEE, also on parts without a map. **Seg­ments** sets its facets, 1 to 3, start 2 (3 rounds the outline most). **Radius (mm)** sets the round­ing for both, in mil­lime­tres of the real part: 0.08 to 0.2, start 0.1 – finer than the importer shows by itself (about 0.2). Studs, logos and the cham­fers Mecabricks mod­elled keep their own rounding. Chang­ing the switch makes Apply convert the parts again; a bev­elled copy has about a fifth more faces.
@@ -526,11 +561,22 @@ studs, which is then con­verted stud cell by stud cell.
 **Log File** writes the results of Apply, Check and Convert Head­less, with the full list of
 prob­lems, into `<scene>_Renderbricker.log` next to the scene.
 
+### Linked models
+
+A model linked from another file – a rig, for example – is con­verted like local parts when it has a library
+over­ride (*Object → Library Over­ride → Make*): Apply, *Convert Head­less*, the levels, F12 and the cache file work,
+and *Remove All* puts the parts back on their linked meshes. The linked file is not changed. Linked parts without
+a library over­ride stay as they are; the summary counts them. All details:
+[Ref­er­ence – Linked Models](REFERENCE.md#linked-models).
+
 ---
 
 ## Summary
 
 - The **col­lec­tion list** says which models Ren­der­bricker works on; an imported model is in it by itself.
+- The **stud icon** in the list shows a col­lec­tion's studs with their logo, plain or not at all – a back­ground
+  without studs needs less memory.
+- In *Phys­i­cal­bricks*, the **Color Shelf** gives parts any of 246 colours with a click.
 - **Apply** smooths every part once; all bricks of that part share the copy.
 - **Sub­di­vi­sion ON/OFF** com­pares with the import, **Check** finds prob­lems before you render.
 - **F12** renders at the render level; the **render camera** gives quick pic­tures without touch­ing

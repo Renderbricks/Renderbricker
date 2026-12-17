@@ -185,6 +185,8 @@ The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of
 
 **Color Shelf** (off) below the buttons, in *Phys­i­cal­bricks*: opens the Color Shelf. Every colour of the Phys­i­cal­bricks library – 246 colours, also those Mecabricks does not have – lies as a tile with its preview in a shelf below the 3D view; the sub-panel *Color Shelf* in the sidebar holds its settings. The ✕ in the sub-panel's header closes both again. In *Mecabricks* and *MMUA* the switch is greyed out. The tooltip of a tile names the colour and its LEGO number; the shelf's own search field finds a colour by its name or LEGO number, and its menu sets the size of the tiles and shows the names.
 
+![The sub-panel Color Shelf: Apply to (1), Reset Color (2), Show (3), Group (4), Search (5), the shelf following the search (6)](images/tutorial/TC_color_shelf_search.webp)
+
 - **Apply to: Selec­tion** – a click on a tile gives the selected parts that colour. Only these parts change: every other part with the same mate­rial keeps its own. A part gets a copy of its mate­rial in the new colour; parts with the same mate­rial and colour share one copy.
 - **Apply to: Same Color** – a click on a tile gives the colour to every part in the file that has the selected part's colour, and to models imported later. No copy is made: the mate­ri­als them­selves are built again. A colour chosen with *Selec­tion* stays on its part.
 - **Ctrl + click** on a tile, or a click with no part selected: then click the part in the 3D view that takes the colour (right click or Esc goes back). The view can be turned meanwhile.
@@ -417,6 +419,14 @@ off. Apply also notices an edited import and con­verts it again.
 Only the **Tab** key can be taken over by the add-on – the *Mode* menu in the header calls Blender's own operator.
 From that menu, Edit Mode works on parts whose copies are in the scene file (the add-on then switches to the import as
 well), not on parts from the cache file: use Tab there.
+
+## Linked Models
+
+Parts of a model linked from another file (*File → Link*) are con­verted when the model has a library over­ride
+(*Object → Library Over­ride → Make*), a linked rig for example: Apply, *Convert Head­less*, the levels, F12 and the
+cache file work as for local parts. The copies go into the scene or its cache file; the linked file is not
+changed. *Remove* and *Remove All* put the parts back on their linked meshes. Linked parts without a library
+over­ride are left as they are and counted in the summary.
 
 ## About
 
