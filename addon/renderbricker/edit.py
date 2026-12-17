@@ -38,7 +38,8 @@ def _settings(context):
 
 
 def on_copy(ob):
-    return ob is not None and ob.type == 'MESH' and ob.data is not None and bool(ob.data.get("rb_original"))
+    return (ob is not None and ob.type == 'MESH' and ob.data is not None and bool(ob.data.get("rb_original"))
+            and not core.is_foreign_copy(ob.data))       # a linked model's own copy: Blender's own Tab
 
 
 def begin(objs):

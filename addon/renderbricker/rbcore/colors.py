@@ -22,6 +22,7 @@ import json
 
 import bpy
 
+from . import copies
 from .scale import MB_NAME, mb_name  # noqa: F401 - part of this module's interface (the Mecabricks name)
 
 OBJECT_KEY = "rb_colors"
@@ -64,7 +65,7 @@ def original_mesh(ob):
     if ob is None or ob.type != 'MESH' or ob.data is None:
         return None
     name = ob.data.get("rb_original")
-    if name:
+    if name and not copies.is_foreign_copy(ob.data):    # a linked model's own copy is its own import
         return bpy.data.meshes.get((name, None))
     return ob.data
 

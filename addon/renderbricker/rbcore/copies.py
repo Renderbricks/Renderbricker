@@ -4,10 +4,22 @@ import numpy as np
 from . import bevel, checks, config, creases, maps, meshparts, outlines, reparam, workscene
 
 
+CACHE_TAIL = "_rbcache.blend"       # a cache file's name ends so (cache.cache_path_for)
+
+
+def is_foreign_copy(me):
+    """A copy inside a linked model that was converted in its own file: linked, marked as a copy, and its file is no
+    cache file. It is that model's - never a copy of a local import of the same name, never converted here."""
+    return (me is not None and me.library is not None and bool(me.get("rb_original"))
+            and not me.library.filepath.lower().endswith(CACHE_TAIL))
+
+
 def original_of(me):
-    """The imported mesh behind a (possibly subdivided) mesh."""
+    """The imported mesh behind a (possibly subdivided) mesh; a foreign copy (is_foreign_copy) is its own."""
     name = me.get("rb_original")
-    return bpy.data.meshes.get((name, None), me) if name else me     # the local one (run 65)
+    if not name or is_foreign_copy(me):
+        return me
+    return bpy.data.meshes.get((name, None), me)     # the local one (run 65)
 
 
 STAND_IN = "rb_linked"                 # on a local mesh: the name of the linked mesh it stands in for (linked.py)

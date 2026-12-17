@@ -157,5 +157,6 @@ def _build_render_scene(out, source):
     say(1.0, "writing the render scene")
     bpy.context.preferences.filepaths.save_version = 0          # no .blend1 of an earlier render scene
     bpy.ops.wm.save_as_mainfile(filepath=out, copy=True, compress=True)      # copies are large (run 38)
-    n_obs = sum(1 for o in obs if o.data is not None and o.data.get("rb_original"))
+    n_obs = sum(1 for o in obs if o.data is not None and o.data.get("rb_original")
+                and not copies.is_foreign_copy(o.data))
     print("RENDERSCENE DONE " + json.dumps({"objects": n_obs, "copies": n_copies}), flush=True)

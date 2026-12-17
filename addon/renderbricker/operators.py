@@ -209,6 +209,7 @@ def remove_steps(context, whole):
                and not core.is_master(o) and o.name != core.WORK_NAME]
     else:
         obs = common.targets(context)
+    obs = [o for o in obs if not core.is_foreign_copy(o.data)]     # a linked model converted in its own file
     groups = common.by_mesh(obs)
     n = 0
     for me, gobs in groups.items():
@@ -240,7 +241,7 @@ def remove_steps(context, whole):
     yield 0.15, "finding the copies"
     users, used = {}, set()                 # original's name -> objects showing it or a copy; meshes objects show
     for o in bpy.data.objects:
-        if o.type == 'MESH' and o.data is not None:
+        if o.type == 'MESH' and o.data is not None and not core.is_foreign_copy(o.data):
             used.add(o.data)
             users.setdefault(o.data.get("rb_original") or o.data.name, []).append(o)
     began = core._COPY_INDEX[0] is None
@@ -298,7 +299,7 @@ def remove_steps(context, whole):
     core.drop_unused_maps()            # bevel maps baked for copies that are gone now (UPDATES #40)
     core.drop_unused_switches()        # ... and the switches of bevelled copies (UPDATES #43)
     core.cleanup_libraries()
-    left = sum(1 for m in bpy.data.meshes if m.get("rb_original"))
+    left = sum(1 for m in bpy.data.meshes if m.get("rb_original") and not core.is_foreign_copy(m))
     return (f"Removed from {len(obs)} objects" + (" in the whole file" if whole else "")
             + f", {removed} copies deleted" + (f"; {left} copies stay (used outside the scope)" if left else "")
             + (f"; {back} linked part{'' if back == 1 else 's'} back on their linked mesh" if back else "")
@@ -574,7 +575,8 @@ class MECSUB_OT_cache_switch(bpy.types.Operator):
 
     def invoke(self, context, event):
         import os
-        n = len([m for m in bpy.data.meshes if m.get("rb_original") and m.library is None and m.get("rb_level", 1)])
+        n = len([m for m in bpy.data.meshes if m.get("rb_original") and m.library is None and m.get("rb_level", 1)
+                 and not core.is_foreign_copy(m)])
         if self.target:
             if not bpy.data.filepath:
                 self.report({'INFO'}, "Save the scene first: the cache file lies next to it - continues after saving")
@@ -714,7 +716,8 @@ class MECSUB_OT_render_scene(bpy.types.Operator):
 
     @staticmethod
     def _converted():
-        return any(m.get("rb_original") and m.get("rb_level", 1) for m in bpy.data.meshes)
+        return any(m.get("rb_original") and m.get("rb_level", 1) and not core.is_foreign_copy(m)
+                   for m in bpy.data.meshes)
 
     def execute(self, context):
         from . import edit

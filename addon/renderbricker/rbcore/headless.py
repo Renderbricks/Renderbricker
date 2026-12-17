@@ -17,10 +17,11 @@ def _copies_outside(users):
     if "--objects" not in config.args:
         return False
     inside = {o for obs in users.values() for o in obs}
-    if any(m.get("rb_original") and copies.original_of(m) not in users for m in bpy.data.meshes):
+    if any(m.get("rb_original") and copies.original_of(m) not in users and not copies.is_foreign_copy(m)
+           for m in bpy.data.meshes):
         return True
     return any(o.type == 'MESH' and o.data is not None and o.data.get("rb_original") and o not in inside
-               for o in bpy.data.objects)
+               and not copies.is_foreign_copy(o.data) for o in bpy.data.objects)
 
 
 def main():
@@ -75,18 +76,18 @@ def _worker(users, weight, total_w):
 
     def flush():
         names = set(pending)
-        copies = {m for m in bpy.data.meshes if m.get("rb_original") in names}
-        if copies:
-            for m in copies:    # written without materials: appending hundreds of materials,
+        made = {m for m in bpy.data.meshes if m.get("rb_original") in names and not copies.is_foreign_copy(m)}
+        if made:
+            for m in made:      # written without materials: appending hundreds of materials,
                 for j in range(len(m.materials)):   # images and node groups took 479 s for
                     m.materials[j] = None           # NINJAGO (run 59); the slots stay (run 66)
             base = os.path.splitext(out_blend)[0]
-            bpy.data.libraries.write(f"{base}_b{batch[0]:03d}.blend", copies, fake_user=False)
+            bpy.data.libraries.write(f"{base}_b{batch[0]:03d}.blend", made, fake_user=False)
             batch[0] += 1
             for me in [m for m in users if m.name in names]:
                 for ob in users[me]:
                     ob.data = me
-            for m in copies:
+            for m in made:
                 bpy.data.meshes.remove(m)
         pending.clear()
 
