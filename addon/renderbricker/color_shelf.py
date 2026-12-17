@@ -4,17 +4,14 @@ klein sein.“ – „Und Click auf die Vorschau.“ – „A“): a switch belo
 asset shelf below the 3D view (Blender 5.0 or newer), the controls in a sub-panel of the sidebar.
 
 The tiles are the material assets of color_shelf/colors.json's library colors.blend, which the add-on lists in the
-Preferences as the asset library "Renderbricker Colors" while it is enabled (ensure_library / remove_library). A click
-on a tile gives the colour to the selected parts (Apply to: Selection) or to every part of the selected part's
-Mecabricks colour (Apply to: Same Color); Ctrl + click, or a click with no part selected, picks: then a click on
-a part. A drag onto a part paints that part, or the selection when it is selected. Right click: Apply to Same Color,
-Reset Color (maintainer 16.12.2026: „Same Color“ - "All of This Color" was cut off in the sidebar). The asset is
-never appended: the operators read the colour from the asset's name, the work is color_overrides.py's.
+Preferences as the asset library "Renderbricker Colors" while it is enabled (ensure_library / remove_library). Click,
+Ctrl + click (pick), drag and the right-click menu as the tooltips describe them (maintainer 16.12.2026: „Same Color“
+- "All of This Color" was cut off in the sidebar). The asset is never appended: the operators read the colour from the
+asset's name, the work is color_overrides.py's.
 The colours are sorted into the website's ten classes plus Unofficial (colors.json's categories;
-maintainer 15.12.2026); the sidebar's Group row chooses one and the shelf follows at once. The library has no
-catalogs (maintainer 16.12.2026: „Kataloge ganz herausnehmen“): Blender's catalog tabs can neither be ticked nor
-renamed by an add-on (asset_shelf_settings.cc 133-192, asset_shelf.cc 856), so the shelf's menu offers nothing to
-tick and its one tab, All, shows what Group chose.
+maintainer 15.12.2026); the sidebar's Group row chooses one and the shelf follows at once. No catalogs (maintainer
+16.12.2026: „Kataloge ganz herausnehmen“): an add-on can neither tick nor rename Blender's catalog tabs
+(asset_shelf_settings.cc 133-192, asset_shelf.cc 856), so the one tab, All, shows what Group chose.
 
 The tiles run in the website's colour order (its families, then its order in them; maintainer 16.12.2026: „Nur nach
 Farbe sortieren ohne Schalter.“): Blender sorts the shelf by asset name, naturally, and the names are "<place> <name>".
@@ -111,7 +108,7 @@ def unregister_properties():
 
 
 def redraw(context=None):
-    """Redraw the 3D views of every window: the shelf is a region of its own (the Editor's colour_shelf.redraw)."""
+    """Redraw the 3D views of every window: the shelf is a region of its own."""
     wm = getattr(context or bpy.context, "window_manager", None)
     for window in getattr(wm, "windows", ()):
         for area in window.screen.areas if window.screen else ():
@@ -231,7 +228,7 @@ def remember_recent(context, colour):
 
 
 def _colour(colour):
-    return next((c for c in index() if c["id"] == int(colour)), None)
+    return _load()["by_id"].get(int(colour))
 
 
 def _name(colour):
@@ -332,7 +329,7 @@ def inside(region, x, y):
 
 def covered(regions, x, y):
     """A region other than the view itself lies over (x, y): the sidebar, the toolbar and the header overlap the 3D
-    view's WINDOW region - a click there must not paint the part behind them (the Editor's colour_shelf.py)."""
+    view's WINDOW region - a click there must not paint the part behind them."""
     return any(region.type != 'WINDOW' and region.width > 1 and region.height > 1 and inside(region, x, y)
                for region in regions)
 
@@ -407,7 +404,7 @@ def drag_event(context, kind, value, x, y):
 # ---------------------------------------------------------------- operators
 class AssetName:
     """The three operator properties Blender's shelf sets to the asset clicked or dragged
-    (editors/asset/intern/asset_menu_utils.cc, operator_asset_reference_props_set; the Editor's colour_shelf.py)."""
+    (editors/asset/intern/asset_menu_utils.cc, operator_asset_reference_props_set)."""
     asset_library_type: bpy.props.EnumProperty(
         name="Asset Library Type", options={'HIDDEN', 'SKIP_SAVE'}, default='LOCAL',
         items=[('LOCAL', "Current File", "", 1), ('ALL', "All Libraries", "", 2), ('ESSENTIALS', "Essentials", "", 3),
@@ -434,35 +431,49 @@ class _Applies:
     """The recolouring of a click, a pick and a drop (color_overrides does the work)."""
 
     def _apply(self, context, objects):
-        name = _name(self.colour)
         if self.target == 'ALL':
             ob = objects[0] if objects else None
             if ob is None:
                 self.report({'WARNING'}, "Select a part first")
                 return {'CANCELLED'}
-            source = co._first_source(ob)
-            why = co.paintable(source, self.colour) if source is not None else ""
-            x, parts, mats = co.map_colour(ob, self.colour)
-            if x is None:
-                self.report({'WARNING'}, f"{ob.name} is not a Mecabricks part – nothing changed")
-                return {'CANCELLED'}
-            if not mats:
-                self.report({'WARNING'}, f"{why} – {ob.name} left as it is" if why else f"{ob.name} is {name} already")
-                return {'CANCELLED'}
-            self._done(context)
-            self.report({'INFO'}, co.map_text(x, self.colour, parts, mats))
-            return {'FINISHED'}
+            why = _why_not(ob, self.colour)
+            return self._report_map(context, ob, *co.map_colour(ob, self.colour), why)
         parts, why = co.recolour(objects, self.colour)
         if not parts:
             self.report({'WARNING'}, why or "Select a part first")
             return {'CANCELLED'}
         self._done(context)
-        self.report({'INFO'}, f"{name}: {len(parts)} part(s)")
+        self.report({'INFO'}, f"{_name(self.colour)}: {len(parts)} part(s)")
+        return {'FINISHED'}
+
+    def _report_map(self, context, ob, x, parts, mats, why):
+        """The end of Apply to Same Color: x None - no Mecabricks part; no materials changed - why (taken before the
+        work), else the colour was there already."""
+        if x is None:
+            self.report({'WARNING'}, f"{ob.name} is not a Mecabricks part – nothing changed")
+            return {'CANCELLED'}
+        if not mats:
+            self.report({'WARNING'}, f"{why} – {ob.name} left as it is" if why
+                        else f"{ob.name} is {_name(self.colour)} already")
+            return {'CANCELLED'}
+        self._done(context)
+        self.report({'INFO'}, co.map_text(x, self.colour, parts, mats))
         return {'FINISHED'}
 
     def _done(self, context):
         forget_model()
         remember_recent(context, self.colour)
+
+    def _end(self, context):
+        """A pick or a drag ends: the cursor back, the status text off."""
+        context.window.cursor_modal_restore()
+        context.workspace.status_text_set(None)
+
+
+def _why_not(ob, colour):
+    """Why the part's main colour cannot show `colour` ('' when it can or the part has no source)."""
+    source = co._first_source(ob)
+    return co.paintable(source, colour) if source is not None else ""
 
 
 class MECSUB_OT_color_apply(AssetName, _Applies, materials_ui._Stepwise, bpy.types.Operator):
@@ -511,7 +522,7 @@ class MECSUB_OT_color_apply(AssetName, _Applies, materials_ui._Stepwise, bpy.typ
             source = co._first_source(ob) if ob is not None else None
             if source is None or co.paintable(source, self.colour):
                 return self.execute(context)             # its one line, without a bar
-            self._ob = ob
+            self._ob, self._why = ob, _why_not(ob, self.colour)
             materials_ui.begin('COLORS', co.map_colour_steps(ob, self.colour))
             self._timer = context.window_manager.event_timer_add(materials_ui.TIMER, window=context.window)
             context.window_manager.modal_handler_add(self)
@@ -519,17 +530,13 @@ class MECSUB_OT_color_apply(AssetName, _Applies, materials_ui._Stepwise, bpy.typ
             return {'RUNNING_MODAL'}
         return self.execute(context)
 
-    def _end_pick(self, context):
-        context.window.cursor_modal_restore()
-        context.workspace.status_text_set(None)
-
     def modal(self, context, event):
         if not getattr(self, "_picking", False):
             return super().modal(context, event)
         what, ob = pick_event(context, event.type, event.value, event.mouse_x, event.mouse_y)
         if what == 'PASS':
             return {'PASS_THROUGH'}
-        self._end_pick(context)
+        self._end(context)
         if what == 'CANCEL':
             return {'CANCELLED'}
         if what == 'LEAVE':
@@ -538,17 +545,13 @@ class MECSUB_OT_color_apply(AssetName, _Applies, materials_ui._Stepwise, bpy.typ
 
     def cancel(self, context):
         if getattr(self, "_picking", False):
-            self._end_pick(context)
+            self._end(context)
             return
         super().cancel(context)
 
     def _report(self, result):
         x, parts, mats = result if result else (None, 0, 0)
-        if x is None or not mats:
-            self.report({'WARNING'}, f"{getattr(self, '_ob', None) and self._ob.name} is {_name(self.colour)} already")
-            return
-        self._done(bpy.context)
-        self.report({'INFO'}, co.map_text(x, self.colour, parts, mats))
+        self._report_map(bpy.context, self._ob, x, parts, mats, self._why)
 
 
 class MECSUB_OT_color_drag(AssetName, _Applies, bpy.types.Operator):
@@ -582,10 +585,6 @@ class MECSUB_OT_color_drag(AssetName, _Applies, bpy.types.Operator):
         if what == 'CANCEL' or ob is None:
             return {'CANCELLED'}
         return self._apply(context, [ob] if self.target == 'ALL' else targets(context, ob))
-
-    def _end(self, context):
-        context.window.cursor_modal_restore()
-        context.workspace.status_text_set(None)
 
     def cancel(self, context):
         self._end(context)
