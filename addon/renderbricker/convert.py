@@ -82,14 +82,14 @@ def write_cache(context):
     """Copies into the cache file next to the scene (run 62). Returns a summary part."""
     import os
     s = context.scene.mecsub
-    core.release_unused_level0()            # the imports without logos nobody shows any more (logos.py)
     if not s.use_cache:
         n = core.uncache()                  # a scene converted with the cache before (1.9.0/1.9.1)
-        core.release_versions()             # stud logos: without a cache file nothing unused stays (logos.py)
+        core.release_unused(False)          # stud logos: without a cache file nothing unused stays (logos.py)
         return f", materials back on the meshes of {n} objects" if n else ""
     if not bpy.data.filepath:
-        core.release_versions()
+        core.release_unused(False)
         return ", copies kept in the scene (save the scene to use the cache file)"
+    core.release_unused(True)               # the imports without logos nobody shows any more (logos.py)
     path = core.cache_path_for(bpy.data.filepath)
     t = time.time()
     n = core.write_cache(path)
@@ -503,9 +503,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         core.sync_level0([(core.original_of(me), obs) for me, obs in fresh])     # viewport level 0 (logos.py)
         for me, obs in fresh:
             core.point_links(obs, me, "view")
-        core.release_unused_level0()
-        if not (s.use_cache and bpy.data.filepath):
-            core.release_versions()         # (with nothing to convert, write_cache below is never reached)
+        # (with nothing to convert, write_cache below is never reached)
+        core.release_unused(s.use_cache and bool(bpy.data.filepath))
         self.skipped = len(fresh)
         self.maps_rep = None
         only_maps = not self.items and maps_on(s) and core.maps_pending(self.map_pairs(context))

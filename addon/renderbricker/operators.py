@@ -78,7 +78,7 @@ def logos_text(name, rep, seconds):
     """The summary of a click on Studs."""
     def n_(n, one, many=None):
         return f"{n} {one if n == 1 else many or one + 's'}"
-    st = int(rep.get("state", core.PLAIN if rep["off"] else core.LOGO))
+    st = rep["state"]
     what = "studs" if st == core.OFF else "logos"
     if rep["objects"] or not rep["pending"]:
         text = f"{name}: studs {WORDS[st]} for {n_(rep['parts'], 'part')} ({n_(rep['objects'], 'object')})"

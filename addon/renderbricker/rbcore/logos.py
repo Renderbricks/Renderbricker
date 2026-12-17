@@ -416,6 +416,15 @@ def sync_level0(groups):
     return make_level0([(orig, st) for orig, obs in groups if (st := needs_level0(orig, obs))])
 
 
+def users_by_original():
+    """{import: the objects that show it or a mesh of it}, one pass over the objects."""
+    users = {}
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o.data is not None:
+            users.setdefault(copies.original_of(o.data), []).append(o)
+    return users
+
+
 def users_of(orig):
     """The objects that show the import `orig` or a mesh of it."""
     return [o for o in bpy.data.objects
@@ -435,10 +444,7 @@ def release_unused_level0():
     zs = [m for m in bpy.data.meshes if m.library is None and copies.is_level0(m)]
     if not zs:
         return 0
-    users = {}
-    for o in bpy.data.objects:
-        if o.type == 'MESH' and o.data is not None:
-            users.setdefault(copies.original_of(o.data), []).append(o)
+    users = users_by_original()
     return release_level0([(orig, users.get(orig, ())) for orig in {copies.original_of(z) for z in zs}])
 
 
@@ -530,10 +536,7 @@ def release_versions(origs=None, users=None, keep_full=False):
     if not origs:
         return 0
     if users is None:
-        users = {}
-        for o in bpy.data.objects:
-            if o.type == 'MESH' and o.data is not None:
-                users.setdefault(copies.original_of(o.data), []).append(o)
+        users = users_by_original()
     gone = []
     for orig in origs:
         obs = users.get(orig, ())
@@ -551,19 +554,19 @@ def release_versions(origs=None, users=None, keep_full=False):
     return len(gone) + release_level0([(orig, users.get(orig, ())) for orig in origs])
 
 
+def release_unused(cache_in_use):
+    """The end of Apply: release_unused_level0(), and release_versions() when no cache file holds the versions (a
+    scene without the cache file: they would only cost memory). Returns the number removed."""
+    n = release_unused_level0()
+    if not cache_in_use:
+        n += release_versions()
+    return n
+
+
 # --------------------------------------------------------------------------------------------------------- the click
-def logo_steps(coll, state, keep_full=False):
-    """Set the stud state of a collection - 0 Logo, 1 Plain (True), 2 Off: generator (fraction, text). Returns the
-    report {state; off: state above Logo; objects, parts: switched; none: parts without a logo (Off: without a stud
-    either); cut: parts that keep their logos (surface_cut); kept: parts whose studs all stay (Off); open: studs that
-    stay (no closed surface under them); hollow: hollow built-in studs that stay (sheet B);
-    shared: objects another collection keeps as they are - shared_more: they show more of their studs, shared_less:
-    less; later: parts bevelled by an older version; pending: linked imports that got no stand-in; linked: copies from
-    the cache file; baked: copies made again; short: parts skipped for memory}. Nothing is written to disk. Stopped in
-    between, the collection and the objects say what is wanted and Apply makes the rest so."""
-    state = min(max(int(state), copies.LOGO), copies.OFF)
-    off = state > copies.LOGO
-    if off:
+def _set_switch(coll, state):
+    """The collection's stud state written (Logo: the key removed); on an override collection made overridable."""
+    if state > copies.LOGO:
         coll[copies.NOLOGO] = state
         if coll.override_library is not None:       # else the switch is lost when the file is opened again
             try:
@@ -572,7 +575,11 @@ def logo_steps(coll, state, keep_full=False):
                 print(f"Studs: {coll.name} may forget its switch ({e})", flush=True)
     elif copies.NOLOGO in coll:
         del coll[copies.NOLOGO]
-    yield 0.0, "collecting the parts"
+
+
+def _changed_groups(coll):
+    """-> (groups, users, stay, obs): the objects whose state changed, by import; every object by import
+    (users_by_original); the linked imports among the groups that got no stand-in; the collection's objects."""
     obs = [o for o in coll.all_objects if o.type == 'MESH' and o.data is not None and o.library is None
            and not copies.is_master(o) and o.name != workscene.WORK_NAME]
     inside = set(obs)                   # and what left a switched-off collection with its mark (a moved duplicate)
@@ -584,20 +591,39 @@ def logo_steps(coll, state, keep_full=False):
             to_stand_in.setdefault(o.data, []).append(o)
     if to_stand_in:
         linked.stand_ins(to_stand_in)
-    groups, users = {}, {}
+    groups = {}
     for o in changed:
         groups.setdefault(copies.original_of(o.data), []).append(o)
-    for o in bpy.data.objects:
-        if o.type == 'MESH' and o.data is not None:
-            users.setdefault(copies.original_of(o.data), []).append(o)
-    todo = {orig: gobs for orig, gobs in groups.items() if orig.get("rb_view") or orig.get("rb_render")}
+    users = users_by_original()
     stay = [orig for orig in groups if orig.library is not None]     # a linked import without a stand-in
+    return groups, users, stay, obs
+
+
+def logo_steps(coll, state, keep_full=False):
+    """Set the stud state of a collection - 0 Logo, 1 Plain, 2 Off: generator (fraction, text). Returns the report:
+        state
+        objects, parts      switched
+        none                parts without a logo (Off: without a stud either)
+        cut                 parts that keep their logos (surface_cut)
+        kept                parts whose studs all stay (Off)
+        open, hollow        studs that stay: no closed surface under them; hollow built-in ones (sheet B)
+        shared_more, _less  objects another collection keeps as they are, with more / fewer of their studs
+        later               parts bevelled by an older version
+        pending             linked imports that got no stand-in
+        linked, baked       copies from the cache file, copies made again
+        short               parts skipped for memory
+    Nothing is written to disk. Stopped in between, the collection and the objects say what is wanted and Apply makes
+    the rest so."""
+    state = min(max(int(state), copies.LOGO), copies.OFF)
+    _set_switch(coll, state)
+    yield 0.0, "collecting the parts"
+    groups, users, stay, obs = _changed_groups(coll)
+    todo = {orig: gobs for orig, gobs in groups.items() if orig.get("rb_view") or orig.get("rb_render")}
     shown = [copies.stud_state(o) for o in obs]
-    rep = {"state": state, "off": off, "objects": sum(len(g) for orig, g in groups.items() if orig not in stay),
+    rep = {"state": state, "objects": sum(len(g) for orig, g in groups.items() if orig not in stay),
            "parts": len(groups) - len(stay), "none": 0, "cut": 0, "kept": 0, "open": 0, "hollow": 0,
-           "shared": sum(1 for st in shown if st != state), "shared_more": sum(1 for st in shown if st < state),
-           "shared_less": sum(1 for st in shown if st > state), "later": 0,
-           "pending": len(stay), "linked": 0, "baked": 0, "short": []}
+           "shared_more": sum(1 for st in shown if st < state), "shared_less": sum(1 for st in shown if st > state),
+           "later": 0, "pending": len(stay), "linked": 0, "baked": 0, "short": []}
     began = copies._COPY_INDEX[0] is None
     if began:
         copies.copy_index_begin()
