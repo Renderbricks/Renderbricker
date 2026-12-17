@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
-## [Unreleased]
+## [1.7.0] – 2026-12-17
 
 - **Color Shelf.** In mode *Physicalbricks*, a switch below the material buttons opens the Color Shelf: all 246 colours of the Physicalbricks library as tiles with a preview in a shelf below the 3D view – also colours Mecabricks does not have. The shelf's search finds a colour by name or LEGO number; *Show* (*All*, *In Model*, *Recent*) and *Group* in the sidebar limit the tiles. While the add-on is enabled, the Preferences list the asset library *Renderbricker Colors*; nothing of it is added to your file.
 - **Colour categories.** *Group* offers *All* and eleven categories, in the order of the Renderbricks website's colour library: *Opaque*, *Rubber*, *Speckle*, *Transparent*, *Milky*, *Opal*, *Glitter*, *Pearlescent*, *Metallic*, *Chrome* and *Unofficial* – colours no LEGO set has, today eleven rubber colours. Every colour is in exactly one category. The shelf below the 3D view shows the category chosen in the sidebar at once; there is nothing to tick in the shelf's own menu. When *Group* and *Show* together leave nothing to show, the sidebar says so.
