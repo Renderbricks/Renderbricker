@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
-## [Unreleased]
+## [1.7.1] – 2026-12-17
 
 - **Clean edges in orthographic views at real size.** With *Real Dimensions* on, a 3D view could keep a *Clip End* of 1000 m or more after Apply; Cycles then rendered orthographic views with zigzag edges and black specks. Apply and *Render Camera* now set *Clip End* to 100 m of the model, also when it was larger.
 - **Deforming parts are named after Apply.** The converted copies carry neither vertex weights nor shape keys, so a part deformed by an *Armature* modifier or by shape keys stands still while it is converted. The summary of Apply and the console of *Convert Headless* now count and name such parts; *Remove* brings their deformation back. Parts moved as a whole are not affected.
