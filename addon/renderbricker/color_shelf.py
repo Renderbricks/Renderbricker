@@ -20,6 +20,7 @@ Search finds as the website does (matches).
 The switch, the target, Show, Group, Search and Recent are window-manager properties: not saved, off by default."""
 import json
 import os
+import re
 import time
 
 import bpy
@@ -172,6 +173,49 @@ def colour_of(asset):
     return cid
 
 
+# ---------------------------------------------------------------- placeholders from the Asset Browser
+PLACEHOLDER = "rb_color_placeholder"    # on every material of colors.blend (make_color_library.py) - kept on append
+
+
+def placeholder(material):
+    """A material of colors.blend in the file: dragged from Blender's Asset Browser, which appends or links the asset
+    (asset_import.cc) - the shelf never does. It carries only a viewport colour: grey in renders (a user's report on
+    1.7.0). Known by its mark, by its library, or - appended from 1.7.0's colors.blend, which had no mark - by a name
+    of colors.json ("26 Black", Blender's .001 after it), which no Mecabricks or Physicalbricks material takes."""
+    if material is None:
+        return False
+    if PLACEHOLDER in material:
+        return True
+    lib = material.library
+    if lib is not None:
+        return _norm(bpy.path.abspath(lib.filepath)) == _load()["blend"]
+    name = material.name
+    return name[:1].isdigit() and re.sub(r"\.\d{3}$", "", name) in _load()["by_name"]
+
+
+def placeholder_parts(scene):
+    """The scene's objects that show a placeholder in a slot; [] at once when no placeholder is used."""
+    if scene is None or not any(m.users and placeholder(m) for m in bpy.data.materials):
+        return []
+    return [ob for ob in scene.objects if any(placeholder(s.material) for s in getattr(ob, "material_slots", ()))]
+
+
+def draw_placeholders(col, scene):
+    """The hint (maintainer 17.12.2026: „Hinweis in 1.7.1, Abfangen in 1.8.0“): how many parts carry a placeholder,
+    what to do, and a button that selects them."""
+    parts = placeholder_parts(scene)
+    if not parts:
+        return
+    box = col.column(align=True)
+    n = len(parts)
+    box.label(text=f"{n} part{'' if n == 1 else 's'} with a placeholder color", icon='ERROR')
+    note = box.column(align=True)
+    note.scale_y = 0.8
+    note.label(text="Asset Browser color: gray in renders", icon='BLANK1')
+    note.label(text="Undo, then use the Color Shelf", icon='BLANK1')
+    box.operator(MECSUB_OT_select_placeholders.bl_idname, icon='RESTRICT_SELECT_OFF')
+
+
 def matches(colour, text):
     """Search as the website's colour library (library.js found): every word of the text in one of the names
     (Mecabricks, BrickLink, LDraw - "trans green" finds Transparent Green), or the text the start of one of the
@@ -305,6 +349,7 @@ def row_state(scene):
 
 
 def draw_row(col, context):
+    draw_placeholders(col, context.scene)
     state, hint = row_state(context.scene)
     if state == 'HIDDEN':
         return
@@ -629,6 +674,28 @@ class MECSUB_OT_color_reset(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class MECSUB_OT_select_placeholders(bpy.types.Operator):
+    """Select the parts that show a color dragged from Blender's Asset Browser: only a placeholder without its
+    material, gray in renders. Undo the drag, then give the parts a color in the Color Shelf"""
+    bl_idname = "mecsub.select_placeholders"
+    bl_label = "Select These Parts"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        parts = [ob for ob in placeholder_parts(context.scene) if ob.visible_get()]
+        if not parts:
+            self.report({'WARNING'}, "No visible part shows a color from the Asset Browser")
+            return {'CANCELLED'}
+        for ob in context.view_layer.objects:
+            if ob.select_get():
+                ob.select_set(False)
+        for ob in parts:
+            ob.select_set(True)
+        context.view_layer.objects.active = parts[0]
+        self.report({'INFO'}, f"Selected {len(parts)} part(s) with a color from the Asset Browser")
+        return {'FINISHED'}
+
+
 # ---------------------------------------------------------------- the panel and the shelf
 def draw_group(col, wm):
     """Group: All and the eleven categories as a grid of three even columns (maintainer 16.12.2026: „B: Raster“ - three
@@ -734,5 +801,6 @@ class MECSUB_AST_color_shelf(bpy.types.AssetShelf):
             getattr(context.window_manager, TARGET, 'SELECTION')
 
 
-CLASSES = (MECSUB_OT_color_apply, MECSUB_OT_color_drag, MECSUB_OT_color_reset, MECSUB_PT_color_shelf) + (
+CLASSES = (MECSUB_OT_color_apply, MECSUB_OT_color_drag, MECSUB_OT_color_reset, MECSUB_OT_select_placeholders,
+           MECSUB_PT_color_shelf) + (
     (MECSUB_AST_color_shelf,) if bpy.app.version >= SHELF_FROM else ())

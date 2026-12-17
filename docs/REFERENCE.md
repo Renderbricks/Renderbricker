@@ -202,6 +202,7 @@ The Mecabricks mate­ri­als stay as they are: Ren­der­bricker makes a copy of
 - The colours stay through *Apply* with the cache, Sub­di­vi­sion off and on, *Convert Head­less*, *Save Render Scene* and reopen­ing the file. *Mecabricks* and *MMUA* show the colours as imported; back in *Phys­i­cal­bricks* the chosen colours return.
 - Each click and each drag is one undo step. Needs Blender 5.0 or newer, like Physicalbricks.
 - While Ren­der­bricker is enabled, *Pref­er­ences › File Paths › Asset Libraries* lists the library *Ren­der­bricker Colors*, the shelf's colours; it goes again when the add-on is dis­abled or uninstalled. Blender may write the entry into its saved pref­er­ences; the add-on then uses it again and adds no second one. Nothing of it is added to your file.
+- Blender's **Asset Browser** lists *Ren­der­bricker Colors* too, but there the colours are only place­hold­ers: dragged onto a part, they colour the view­port, and the part stays grey in renders. Use the Color Shelf. When parts carry such a place­holder, the panel says how many below the switch *Color Shelf*, and **Select These Parts** selects them; undo the drag (Ctrl + Z), then give them a colour in the Color Shelf.
 
 ## Start Guide
 
