@@ -701,9 +701,10 @@ def cleanup_libraries():
     if orphans:
         bpy.data.batch_remove(orphans)
     used = set()
-    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.objects, bpy.data.node_groups,
-                 bpy.data.images, bpy.data.collections, bpy.data.textures):
-        used |= {i.library for i in coll if i.library is not None}
+    for name in dir(bpy.data):          # every ID collection: a library may provide only actions (a linked rig)
+        coll = getattr(bpy.data, name, None)
+        if isinstance(coll, bpy.types.bpy_prop_collection):
+            used |= {i.library for i in coll if getattr(i, "library", None) is not None}
     gone = [lib for lib in bpy.data.libraries if lib not in used]
     if gone:
         bpy.data.batch_remove(gone)
