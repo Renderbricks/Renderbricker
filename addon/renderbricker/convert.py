@@ -480,8 +480,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
     def map_pairs(self, context):
         """(import mesh, render copy, world matrix of one of its objects) of the parts in scope, for the bevel maps
         (UPDATES #40)."""
-        return [(me, core.copy_of(me, "render"), obs[0].matrix_world.copy())
-                for me, obs in getattr(self, "scope_items", []) if obs]
+        return core.render_pairs(getattr(self, "scope_items", []))
 
     def prepare(self, context):
         common.object_mode(context)

@@ -143,8 +143,7 @@ def _parent(users, weight, total_w):
         for me in users:
             bevel.set_shader_radius(copies.original_of(me), bevel.shader_radius())
     if maps.SMOOTH_MAPS and not bevel.signature():      # bevel maps baked from the render copies (UPDATES #40)
-        rep = maps.fit_maps([(me, copies.copy_of(me, "render"), obs[0].matrix_world.copy())
-                             for me, obs in users.items() if obs])
+        rep = maps.fit_maps(copies.render_pairs(users.items()))
         workers.say(f"MAPS{maps.maps_text(rep).lstrip(',')} ({rep['seconds']:.0f} s)")
     _write_result()
     _log("\n")

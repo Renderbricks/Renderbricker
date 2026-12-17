@@ -139,6 +139,13 @@ def copy_of(orig, which="view"):
     return bpy.data.meshes.get((name, None)) if name else None      # local: the override, not its reference
 
 
+def render_pairs(groups):
+    """(import, its render copy, world matrix of one of its objects) of (import, objects), for the bevel maps: the
+    version in the file that keeps most of the studs (version_of) - the copy with logos has left a file whose
+    objects all show Plain or Off."""
+    return [(me, version_of(me, "render"), obs[0].matrix_world.copy()) for me, obs in groups if obs]
+
+
 # While a batch over many meshes runs (level switch, run 72) the copies are looked up in an
 # index built once: searching all 13,845 meshes of Dungeon for each of its 2,769 originals
 # took 23 s before the progress bar could even appear.
