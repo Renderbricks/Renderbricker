@@ -7,6 +7,7 @@ subdivision. They are told by the state copies.NOLOGO on the mesh (1 Plain, 2 Of
 copy with logos keeps its name and stays what rb_view / rb_render name. The state is a property of the collection
 (copies.NOLOGO, absent: Logo), the objects carry the same mark. The import is only read here."""
 import contextlib
+import json
 
 import bmesh
 import bpy
@@ -632,6 +633,61 @@ def logo_steps(coll, state, keep_full=False):
         if began:
             copies.copy_index_end()
     return rep
+
+
+# ------------------------------------------------------- library overrides: the switch through reopening (as colors.py)
+STATES_PARKED = "rb_studs_parked"   # on every local scene: JSON {collection name: stud state} of the library-override
+#                                     collections below Logo, written when the file is saved (park_states)
+
+
+def _override_collections():
+    return [c for c in bpy.data.collections if c.library is None and c.override_library is not None]
+
+
+def parked_states():
+    """{collection name: stud state}: the record of the first local scene that has one, {} without."""
+    for sc in bpy.data.scenes:
+        text = sc.get(STATES_PARKED) if sc.library is None else None
+        if not isinstance(text, str):
+            continue
+        try:
+            data = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            return {str(k): int(v) for k, v in data.items() if isinstance(v, (int, float))}
+    return {}
+
+
+def park_states():
+    """The record written anew from the states of the library-override collections, on every local scene - an
+    override collection loses its switch when the file is opened again (measured 17.12.2026, also with
+    property_overridable_library_set); none below Logo: the key removed. Returns the number of collections in it."""
+    record = {c.name: st for c in _override_collections() if (st := copies.stud_state(c))}
+    text = json.dumps(record, sort_keys=True) if record else None
+    for sc in bpy.data.scenes:
+        if sc.library is not None:
+            continue
+        if text is not None:
+            if sc.get(STATES_PARKED) != text:
+                sc[STATES_PARKED] = text
+        elif STATES_PARKED in sc:
+            del sc[STATES_PARKED]
+    return len(record)
+
+
+def restore_states():
+    """Every library-override collection without the switch gets the state of the record back (before the objects
+    take theirs: marks_on_load, sync_logo_state). A collection set back to Logo is not in the record. Local
+    collections without an override are never touched. Returns how many got a state."""
+    record = parked_states()
+    n = 0
+    for c in _override_collections():
+        st = min(max(record.get(c.name, copies.LOGO), copies.LOGO), copies.OFF)
+        if st and copies.NOLOGO not in c:
+            c[copies.NOLOGO] = st
+            n += 1
+    return n
 
 
 def back_to_linked(origs):

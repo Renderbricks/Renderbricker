@@ -142,6 +142,10 @@ def _unlock(*args):
     except Exception:
         pass
     try:
+        core.restore_states()                   # the Studs switch of library-override collections (logos.py)
+    except Exception:
+        pass
+    try:
         core.marks_on_load()                    # Stud Logos on library overrides (logos.py)
     except Exception:
         pass
@@ -166,6 +170,15 @@ def _unlock(*args):
 
 
 @persistent
+def _park_on_save(*_args):
+    """The Studs switch of library-override collections into the record on the scenes (logos.park_states)."""
+    try:
+        core.park_states()
+    except Exception as exc:  # noqa: BLE001 - saving must go on
+        print("Renderbricker: Studs of linked collections not recorded -", exc)
+
+
+@persistent
 def _engine_watch(scene, depsgraph=None):
     """While the render camera is on: EEVEE's sun lamp follows direct edits of the sky and an engine switched
     elsewhere; the camera follows a change of the parts' scale (Mecabricks panel Scale)."""
@@ -183,6 +196,7 @@ HANDLERS = ((bpy.app.handlers.depsgraph_update_post, _engine_watch),
             (bpy.app.handlers.save_post, edit._cache_on_save),
             (bpy.app.handlers.save_post, operators.cache_after_save),             # ask about the cache (#41)
             (bpy.app.handlers.save_pre, color_overrides.park_on_save),            # colours of linked parts
+            (bpy.app.handlers.save_pre, _park_on_save),                           # their collections' Studs
             (bpy.app.handlers.depsgraph_update_post, import_watch.on_depsgraph),  # an imported model goes into
             (bpy.app.handlers.load_post, import_watch.on_load),                   # the collection list (#41)
             (bpy.app.handlers.load_post, _wrap_on_load),                          # the import's load bar

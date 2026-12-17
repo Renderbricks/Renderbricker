@@ -32,6 +32,7 @@ def main():
         renderfile._build_render_scene(config.args[k + 1], config.args[k + 2])
         return
     colors.restore_entries()               # library overrides lost their Color Shelf entries on opening (colors.py)
+    logos.restore_states()                 # and their collections the Studs switch (logos.py)
     users = _users_in_scope()
     # progress for a console (headless run from the add-on, run 57): mesh i / n, weighted by
     # faces, time left
