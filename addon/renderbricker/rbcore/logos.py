@@ -215,8 +215,7 @@ def child_mask(orig, cp, state, codes=None):
     if not bevel.is_bevelled(cp):
         c = codes_of(orig, state) if codes is None else np.asarray(codes).astype(np.int8)
         return _blocks(orig, cp, (c > have) & (c <= state))
-    counts = [copies.LOGO_COUNT if s == copies.PLAIN else copies.STUD_COUNT for s in range(have + 1, state + 1)]
-    if any(k not in cp for k in counts):
+    if any(k not in cp for k in copies.count_keys(have, state)):
         return None
     if LOGO_ATTR in cp.attributes:
         v = meshparts.attribute_values(cp, LOGO_ATTR)[:, 0]
@@ -322,10 +321,10 @@ def make_versions(jobs):
         codes = None                        # the import is looked at once for all its copies (codes_of)
         for name in sorted({orig.get("rb_view", ""), orig.get("rb_render", "")} - {""}):
             for st in states:
-                if bpy.data.meshes.get((name + copies.TAILS[st], None)) is not None:
+                if copies.version_named(name, st) is not None:
                     continue
-                src = next((m for t in range(st - 1, -1, -1)
-                            if (m := bpy.data.meshes.get((name + copies.TAILS[t], None))) is not None), None)
+                src = next((m for t in range(st - 1, -1, -1) if (m := copies.version_named(name, t)) is not None),
+                           None)
                 if src is None:
                     continue
                 plain = not bevel.is_bevelled(src)
@@ -540,7 +539,7 @@ def release_versions(origs=None, users=None, keep_full=False):
         obs = users.get(orig, ())
         states = {copies.wants_state(o) for o in obs}
         for name in {orig.get("rb_view", ""), orig.get("rb_render", "")} - {""}:
-            have = [bpy.data.meshes.get((name + t, None)) for t in copies.TAILS]
+            have = [copies.version_named(name, t) for t in range(len(copies.TAILS))]
             serves = {next((t for t in range(st, -1, -1) if have[t] is not None), None) for st in states}
             for t in (copies.PLAIN, copies.OFF):
                 if have[t] is not None and t not in serves:
@@ -740,7 +739,7 @@ def _gone(groups, levels=None):
                   else {orig.get("rb_view", ""), orig.get("rb_render", "")} - {""})
         states = {copies.stud_state(o) for o in obs}
         names = [n for n in sorted(wanted) if bpy.data.meshes.get((n, None)) is None and any(
-            all(bpy.data.meshes.get((n + copies.TAILS[t], None)) is None for t in range(st + 1)) for st in states)]
+            all(copies.version_named(n, t) is None for t in range(st + 1)) for st in states)]
         if names:
             need[orig] = names
     return need

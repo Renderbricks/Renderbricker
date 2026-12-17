@@ -194,8 +194,7 @@ def keep_key(cp):
 
 def pending_copies():
     """Copies that lie in the scene file itself, not in a cache file."""
-    return any(m.get("rb_original") and m.library is None and m.override_library is None and m.get("rb_level", 1)
-               for m in bpy.data.meshes)          # the import without logos (copies.level0) never waits for a cache
+    return any(copies.is_subdivided(m) and m.library is None and m.override_library is None for m in bpy.data.meshes)
 
 
 def object_materials(ob, orig, on=True):
@@ -307,8 +306,8 @@ def _index(c):
             continue
         name = m.get("rb_original")
         if name:
-            if m.get("rb_level", 1):            # the import without logos (copies.level0) stays in the scene file:
-                copies_of.setdefault(name, []).append(m)    # never written, dropped, carried over or linked
+            if copies.is_subdivided(m):         # the import without logos stays in the scene file: never written,
+                copies_of.setdefault(name, []).append(m)    # dropped, carried over or linked
         elif m.library is None:
             local[m.name] = m
     origs = [m for n, m in local.items() if n in copies_of or m.get("rb_view") or m.get("rb_render")]
@@ -395,7 +394,7 @@ def _sort_copies(c, fresh):
         for i in range(len(cp.materials)):
             cp.materials[i] = None           # the overrides get the materials in this file
     names = ({cp.name for cp in new} | {n for ns in carry.values() for n in ns}
-             | {f"{o} L{lv}" for o, lv in fresh})
+             | {copies.copy_name(o, lv) for o, lv in fresh})
     # linked are the versions in use, and the copy with logos of a part that has no version without
     idle = {copies.copy_name(o, lv, v) for o, lv, v in keys
             if v not in c.vers.get(o, {copies.LOGO})
@@ -526,8 +525,7 @@ def _override_steps(c, refs_new):
         view = want[orig.name].get("view")
         for ob in users[orig.name]:
             lv, st = shown[ob.name]             # -1: new copies from the workers - the view copy
-            order = list(range(st, -1, -1)) + list(range(st + 1, len(copies.TAILS)))     # as copies.version_of
-            at = [(x, v) for x in (lv, view) for v in order] if lv else []
+            at = [(x, v) for x in (lv, view) for v in copies.fallback_states(st)] if lv else []
             ob.data = next((have[k] for k in at if k in have),
                            (copies.level0(orig, c.zero[ob.name]) if ob.name in c.zero else None) or orig)
 

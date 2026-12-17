@@ -575,7 +575,7 @@ class MECSUB_OT_cache_switch(bpy.types.Operator):
 
     def invoke(self, context, event):
         import os
-        n = len([m for m in bpy.data.meshes if m.get("rb_original") and m.library is None and m.get("rb_level", 1)
+        n = len([m for m in bpy.data.meshes if core.is_subdivided(m) and m.library is None
                  and not core.is_foreign_copy(m)])
         if self.target:
             if not bpy.data.filepath:
@@ -716,8 +716,7 @@ class MECSUB_OT_render_scene(bpy.types.Operator):
 
     @staticmethod
     def _converted():
-        return any(m.get("rb_original") and m.get("rb_level", 1) and not core.is_foreign_copy(m)
-                   for m in bpy.data.meshes)
+        return any(core.is_subdivided(m) and not core.is_foreign_copy(m) for m in bpy.data.meshes)
 
     def execute(self, context):
         from . import edit

@@ -1712,16 +1712,6 @@ def _restore(work, wm, rep, memo, snap):
     return dict(snap["made"])
 
 
-def _copies_of(orig):
-    """The copies of `orig` in the file (the copy index of the run if there is one) - a failed W25c trial removes those
-    it made."""
-    idx = copies._COPY_INDEX[0]
-    if idx is not None:
-        return list(idx.get(orig.name, []))
-    return [m for m in bpy.data.meshes if m.library is None and m.get("rb_original") == orig.name
-            and m.get("rb_level", 1)]              # not the import without logos (copies.level0)
-
-
 def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
     """W25c (rework 3, run 306; in place of W25): a visible bow tie of the copy of level `lv` (ties_any) - the points
     of its cage faces are held for W22 and W23 and the cage compensated again (_refit, then _shrink_back: W25b's
@@ -1744,7 +1734,7 @@ def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
             break
         trial = still | pts
         snap = _snapshot(work, wm, rep, made, memo)
-        known = {m.as_pointer() for m in _copies_of(orig)}
+        known = {m.as_pointer() for m in copies.all_copies(orig)}
         try:
             made = _refit(orig, work, wm, tv, rep, {}, levels, trial)  # the copies before stay for a restore
             if memo is not None:
@@ -1755,7 +1745,7 @@ def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
             # the trial failed: the state before comes back, and no copy of this bake is left in the file - neither
             # the trial's nor the snapshot's (the error ends the mesh's bake; branch review 15.11.)
             _restore(work, wm, rep, memo, snap)
-            for cp in _copies_of(orig):
+            for cp in copies.all_copies(orig):
                 if cp.as_pointer() not in known or any(cp is c for c in snap["made"].values()):
                     copies.discard_copy(orig, cp)
             raise
