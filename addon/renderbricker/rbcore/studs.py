@@ -186,8 +186,8 @@ def _across(up):
 
 
 def _builtin(orig, co, lv, le, ls, lt, order, first, count, knobs):
-    """[(faces of wall and cap, can go, (base, up), letters on the cap, hollow)] of the studs built into the import: tubes of
-    the stud's diameter and height with a cap on one rim, not the importer's (run 328)."""
+    """[(faces of wall and cap, can go, (base, up), letters on the cap, hollow)] of the studs built into the import:
+    tubes of the stud's diameter and height with a cap on one rim, not the importer's (run 328)."""
     cand = np.flatnonzero((count >= TUBE_SEG[0]) & (count <= TUBE_SEG[1]))
     if not len(cand):
         return []
