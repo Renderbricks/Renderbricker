@@ -28,8 +28,10 @@ EXTENT_TOL = 0.05                               # mm; run 327: no other island o
 UNDER = [(r * math.cos(a), r * math.sin(a)) for r in (0, 1.2, 2.2) for a in (.3, 1.87, 3.44, 5.0)]
 UNDER_HEIGHT, UNDER_REACH = 0.5, 0.65           # detect322.under: rays start 0.5 above the base, hit within 0.65
 NUDGE = (6.1e-4, 3.7e-4)                        # mm: a ray exactly on a corner slips through (run 327, part 3622)
-_STUDS = {}     # mesh name -> (source_hash, [faces of each stud], [can go], [(base, up)], [its letters or None])
+_STUDS = {}     # mesh name -> (source_hash, [faces of each stud], [can go], [(base, up)], [its letters or None],
+#                                [hollow: a built-in stud with a ring for a cap])
 _CALLS = [0]                                    # classify_stud() calls and built-in looks of this session (tests)
+_LOOKS = [0]                                    # stud_islands() not answered from _STUDS (tests: Plain pays nothing)
 _SEEN = {}                                      # shape key -> verdict
 
 
@@ -69,6 +71,7 @@ def stud_islands(orig):
     hit = _STUDS.get(orig.name)
     if hit is not None and hit[0] == src:
         return hit[1], hit[2]
+    _LOOKS[0] += 1
     co, ev, lv, le, ls, lt = meshparts.topology(orig)
     from .logos import _face_islands
     order, first, count = _face_islands(lt, le)
@@ -85,12 +88,14 @@ def stud_islands(orig):
     frames = [_frame(co, ev, le, ls, lt, f) for f in studs]
     go = _can_go(orig, co, lt, studs, frames) if studs else []
     letters = [None] * len(studs)       # the importer's: the letters are found by the frame (logos.removal)
-    for faces, g, frame, on_cap in _builtin(orig, co, lv, le, ls, lt, order, first, count, studs):
+    hollow = [False] * len(studs)
+    for faces, g, frame, on_cap, ring in _builtin(orig, co, lv, le, ls, lt, order, first, count, studs):
         studs.append(faces)
         go.append(g)
         frames.append(frame)
         letters.append(on_cap)
-    _STUDS[orig.name] = (src, studs, go, frames, letters)
+        hollow.append(ring)
+    _STUDS[orig.name] = (src, studs, go, frames, letters, hollow)
     return studs, go
 
 
@@ -105,6 +110,13 @@ def stud_letters(orig):
     (logos.removal finds those by the frame)."""
     stud_islands(orig)
     return _STUDS[orig.name][4]
+
+
+def stud_hollow(orig):
+    """Per stud of stud_islands(orig): a hollow stud built into the part - a ring for a cap (sheet B: it stays under
+    Off); False for the importer's and the full ones."""
+    stud_islands(orig)
+    return _STUDS[orig.name][5]
 
 
 # ------------------------------------------------------------------------------- studs built into the part (run 328)
@@ -174,7 +186,7 @@ def _across(up):
 
 
 def _builtin(orig, co, lv, le, ls, lt, order, first, count, knobs):
-    """[(faces of wall and cap, can go, (base, up), letters on the cap)] of the studs built into the import: tubes of
+    """[(faces of wall and cap, can go, (base, up), letters on the cap, hollow)] of the studs built into the import: tubes of
     the stud's diameter and height with a cap on one rim, not the importer's (run 328)."""
     cand = np.flatnonzero((count >= TUBE_SEG[0]) & (count <= TUBE_SEG[1]))
     if not len(cand):
@@ -255,7 +267,7 @@ def _builtin(orig, co, lv, le, ls, lt, order, first, count, knobs):
             q = c + up * (base + UNDER_HEIGHT) + a * (x + NUDGE[0]) + b * (y + NUDGE[1])
             hits += _hits_own_surface(bvh, kept, tf, own, q, -up)
         go = (full or not HOLLOW_STAYS) and (hits == len(UNDER) or not OPEN_STAYS)
-        out.append((np.sort(np.concatenate([wall, cap])), bool(go), (c + up * base, up), on_cap))
+        out.append((np.sort(np.concatenate([wall, cap])), bool(go), (c + up * base, up), on_cap, not full))
     return out
 
 

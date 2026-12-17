@@ -243,8 +243,11 @@ def count_marks(cp, vals):
 
 # ---------------------------------------------------------------------------------- the versions without logos or studs
 def _reason(orig, state, known=False):
-    """Why a copy gets no version of `state` though it was asked: "cut" (Plain: no surface under the letters), else
-    "none" (nothing to take: no logo, for Off no stud either). known: logo_faces was just asked (no second look)."""
+    """Why a copy gets no version of `state` though it was asked: "cut" (Plain: no surface under the letters), "kept"
+    (Off: the part has studs, none can go - logo_steps counts them as hollow or open), else "none" (nothing to take: no
+    logo, for Off no stud either). known: logo_faces was just asked (no second look)."""
+    if state == copies.OFF and studs.stud_islands(orig)[0]:
+        return "kept"
     return "cut" if state == copies.PLAIN and (_MASKS[orig.name][2] if known else surface_cut(orig)) else "none"
 
 
@@ -347,8 +350,11 @@ def make_versions(jobs):
 
 
 def studs_kept(orig):
-    """The studs of the importer on the import that stay under Off: no closed surface under them (studs.py)."""
-    return sum(1 for g in studs.stud_islands(orig)[1] if not g)
+    """(hollow, open): the studs of the import that stay under Off - built-in ones with a ring for a cap, and those with
+    no closed surface under them (studs.py, sheet B)."""
+    go, hollow = studs.stud_islands(orig)[1], studs.stud_hollow(orig)
+    ring = sum(1 for g, h in zip(go, hollow, strict=True) if not g and h)
+    return ring, sum(1 for g in go if not g) - ring
 
 
 def _runs(faces):
@@ -557,7 +563,8 @@ def release_versions(origs=None, users=None, keep_full=False):
 def logo_steps(coll, state, keep_full=False):
     """Set the stud state of a collection - 0 Logo, 1 Plain (True), 2 Off: generator (fraction, text). Returns the
     report {state; off: state above Logo; objects, parts: switched; none: parts without a logo (Off: without a stud
-    either); cut: parts that keep their logos (surface_cut); open: studs that stay (no closed surface under them);
+    either); cut: parts that keep their logos (surface_cut); kept: parts whose studs all stay (Off); open: studs that
+    stay (no closed surface under them); hollow: hollow built-in studs that stay (sheet B);
     shared: objects another collection keeps as they are - shared_more: they show more of their studs, shared_less:
     less; later: parts bevelled by an older version; pending: linked imports that got no stand-in; linked: copies from
     the cache file; baked: copies made again; short: parts skipped for memory}. Nothing is written to disk. Stopped in
@@ -595,7 +602,7 @@ def logo_steps(coll, state, keep_full=False):
     stay = [orig for orig in groups if orig.library is not None]     # a linked import without a stand-in
     shown = [copies.stud_state(o) for o in obs]
     rep = {"state": state, "off": off, "objects": sum(len(g) for orig, g in groups.items() if orig not in stay),
-           "parts": len(groups) - len(stay), "none": 0, "cut": 0, "open": 0,
+           "parts": len(groups) - len(stay), "none": 0, "cut": 0, "kept": 0, "open": 0, "hollow": 0,
            "shared": sum(1 for st in shown if st != state), "shared_more": sum(1 for st in shown if st < state),
            "shared_less": sum(1 for st in shown if st > state), "later": 0,
            "pending": len(stay), "linked": 0, "baked": 0, "short": []}
@@ -612,7 +619,11 @@ def logo_steps(coll, state, keep_full=False):
             why.update(make_versions([(orig, asked(gobs)) for orig, gobs in some if orig in todo]))
             for reason in why.values():
                 rep[reason] += 1
-            rep["open"] += sum(studs_kept(orig) for orig, gobs in some if copies.OFF in asked(gobs))
+            for orig, gobs in some:
+                if copies.OFF in asked(gobs):
+                    ring, open_ = studs_kept(orig)
+                    rep["hollow"] += ring
+                    rep["open"] += open_
             for orig, gobs in parts[i:i + STEP]:
                 copies.point_links([o for o in gobs if not o.get("rb_off")], orig, "view")
         release_versions([orig for orig, _gobs in parts], users, keep_full)

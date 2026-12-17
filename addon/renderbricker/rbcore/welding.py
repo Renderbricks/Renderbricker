@@ -1948,7 +1948,7 @@ def set_levels(orig, view, render, obs=None):
     copies of other levels that nothing uses. Returns the number of copies baked."""
     if obs is None:
         obs = [o for o in bpy.data.objects if o.type == 'MESH' and copies.original_of(o.data) == orig]
-    had = {st for st in (copies.PLAIN, copies.OFF) if copies.copies_by_level(orig, st)}
+    had = {st for st in (copies.PLAIN, copies.OFF) if copies.copies_by_level(orig, st)} | logos.asked(obs)
     missing = copies.missing_levels(orig, view, render, obs)
     if missing:
         bake_levels(orig, missing)

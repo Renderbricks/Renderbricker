@@ -89,6 +89,8 @@ def logos_text(name, rep, seconds):
     if rep["cut"] and st == core.PLAIN:
         text += (f", {n_(rep['cut'], 'part keeps its logos', 'parts keep their logos')} (imported with Studs for Random "
                  f"Walk: no surface under the letters)")
+    if rep.get("hollow"):
+        text += (", 1 hollow stud stays" if rep["hollow"] == 1 else f", {rep['hollow']} hollow studs stay")
     if rep.get("open"):
         text += (", 1 stud stays (no closed surface under it)" if rep["open"] == 1 else
                  f", {rep['open']} studs stay (no closed surface under them)")
