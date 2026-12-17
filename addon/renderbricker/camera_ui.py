@@ -104,8 +104,15 @@ class MECSUB_OT_render_camera(bpy.types.Operator):
 CLIP_START = 0.001        # 1 mm of the model at real size (a stud is 1.6 mm): not cut when zooming in (UPDATES #19)
 CLIP_RANGE = 1e6          # clip end / clip start beyond this: the depth buffer too coarse, z-fighting speckles
 CLIP_FAR = 1e5            # clip end in clip starts: 100 m of the model - pulling the view back cuts nothing (maintainer
-                          # 28.11.2026: „Far Clipping war noch zu kurz“; Blender's 1000 is 1 m of a model at scale 1)
+                          # 28.11.2026: „Far Clipping war noch zu kurz“; Blender's 1000 is 1 m of a model at scale 1);
+                          # no further either: an orthographic view starts Cycles' rays at clip end / 2, 5000 m gave
+                          # zigzag edges and black specks at real size (UPDATES #76)
+CLIP_TOL = 1e-5           # relative: a value stored as float32 is the value (0.001 is 0.0010000000475)
 CLIP_KEY = "rb_clip_prev"
+
+
+def _clip_same(a, b):
+    return abs(a - b) <= CLIP_TOL * max(abs(a), abs(b))
 
 
 def clip_target(scene):
@@ -118,23 +125,25 @@ def clip_target(scene):
 
 def viewport_clip(context, on, keep=True):
     """3D views of all screens: Clip Start down to 1 mm of the model (on) - and up to it where an earlier version left
-    it too small for the depth buffer -, Clip End up to 100 m of the model (CLIP_FAR), the values from before back
-    (off). keep=False (Apply) sets it without remembering."""
+    it too small for the depth buffer -, Clip End to 100 m of the model (CLIP_FAR, up or down), the values from before
+    back (off). keep=False (Apply) sets it without remembering."""
     import json
     sc = context.scene
     if on:
         prev = []
         target = clip_target(sc)
+        far = CLIP_FAR * target
         for scr in bpy.data.screens:
             for i, a in enumerate(scr.areas):
                 if a.type == 'VIEW_3D':
                     sp = a.spaces.active
-                    far = CLIP_FAR * target
-                    coarse = sp.clip_start < target and sp.clip_end / max(sp.clip_start, 1e-12) > CLIP_RANGE
-                    if sp.clip_start > target or coarse or sp.clip_end < far:
-                        prev.append([scr.name, i, sp.clip_start, sp.clip_end])
+                    start, end = sp.clip_start, sp.clip_end
+                    larger = start > target and not _clip_same(start, target)
+                    coarse = start < target and far / max(start, 1e-12) > CLIP_RANGE
+                    if larger or coarse or not _clip_same(end, far):
+                        prev.append([scr.name, i, start, end])
                         sp.clip_start = target
-                        sp.clip_end = min(max(sp.clip_end, far), CLIP_RANGE * target)
+                        sp.clip_end = far
         if keep and prev and CLIP_KEY not in sc:
             sc[CLIP_KEY] = json.dumps(prev)
     else:

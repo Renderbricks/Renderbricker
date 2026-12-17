@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
+## [Unreleased]
+
+- **Clean edges in orthographic views at real size.** With *Real Dimensions* on, a 3D view could keep a *Clip End* of 1000 m or more after Apply; Cycles then rendered orthographic views with zigzag edges and black specks. Apply and *Render Camera* now set *Clip End* to 100 m of the model, also when it was larger.
+
 ## [1.7.0] – 2026-12-17
 
 - **Color Shelf.** In mode *Physicalbricks*, a switch below the material buttons opens the Color Shelf: all 246 colours of the Physicalbricks library as tiles with a preview in a shelf below the 3D view – also colours Mecabricks does not have. The shelf's search finds a colour by name or LEGO number; *Show* (*All*, *In Model*, *Recent*) and *Group* in the sidebar limit the tiles. While the add-on is enabled, the Preferences list the asset library *Renderbricker Colors*; nothing of it is added to your file.
