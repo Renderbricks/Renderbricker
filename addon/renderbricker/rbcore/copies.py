@@ -381,6 +381,38 @@ def real_users(m):
     return m.users - (1 if m.use_fake_user else 0)
 
 
+def deforming(groups):
+    """Names of the objects of (mesh, objects) pairs that deform: shape keys on the import mesh, or an enabled
+    Armature modifier and vertex weights in the import mesh (the group names belong to the mesh: an object showing a
+    copy lists none). The copies carry neither weights nor shape keys - such a part stands still while converted
+    (UPDATES #85)."""
+    out = []
+    for me, obs in groups:
+        orig = original_of(me)
+        keys = orig.shape_keys
+        shaped = keys is not None and len(keys.key_blocks) > 1
+        weighted = None                         # looked at only for an object with an armature
+        for ob in obs:
+            rig = any(m.type == 'ARMATURE' and m.object is not None and (m.show_viewport or m.show_render)
+                      for m in ob.modifiers)
+            if rig and weighted is None:
+                weighted = any(v.groups for v in orig.vertices)
+            if shaped or (rig and weighted):
+                out.append(ob.name)
+    return out
+
+
+def deforming_text(names):
+    """The summary's point about deforming parts (deforming); "" for none. Without ", ": the panel draws a point per
+    ", "."""
+    if not names:
+        return ""
+    n = len(names)
+    shown = " / ".join(names[:3]) + (" ..." if n > 3 else "")
+    return (f"{n} part{'s deform' if n > 1 else ' deforms'} (Armature or Shape Keys) and stand{'' if n > 1 else 's'} "
+            f"still while converted - Remove brings {'them' if n > 1 else 'it'} back ({shown})")
+
+
 def point_links(obs, orig, which="view"):
     """Let the objects use the viewport (or render) copy of their original. They are marked as converted (rb_on): at
     viewport level 0 they show the original like an object of the same mesh outside the scope, and only the marked

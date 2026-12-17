@@ -118,6 +118,13 @@ GUIDE = (
         "There is no \"all\": other models in the scene are never converted by accident.",
         "The camera icon of a collection marks it for the render camera: with the camera on, only the "
         "marked collections are shown and rendered.",
+        "The stud icon of a row shows the studs of its parts: Logo with their logo, as imported; Plain without; "
+        "Off not at all, together with their letters - for collections in the background: less memory, a faster "
+        "viewport. A click steps on; the row Studs below the list sets the selected collection. It works at once, "
+        "without Apply.",
+        "A model linked from another file is converted like your own parts when it has a library override "
+        "(Object > Library Override > Make); the linked file is not changed. Linked parts without one stay as "
+        "they are.",
         "Parts outside the choice stay as imported.")),
     ("Settings", _g_settings, (
         "The defaults suit most scenes.",
@@ -177,6 +184,10 @@ GUIDE = (
         "time. Physicalbricks: materials matched to photos of real bricks (Blender 5.0 or newer). MMUA: your "
         "installed MecaMatUpgrader Advanced by Bricksane and LegoCrow, for models imported with Mecabricks "
         "Advanced. Physicalbricks Colors puts the measured colours into the Mecabricks and MMUA materials.",
+        "In Physicalbricks, the switch Color Shelf below the material buttons shows all 246 colours as tiles in a "
+        "shelf below the 3D view, also colours Mecabricks does not have. Click a tile to colour the selected "
+        "parts, or drag it onto a part. Apply to: Selection, or Same Color for every part of that colour. Show, "
+        "Group and Search in the sidebar narrow the tiles; right click on a tile: Reset Color.",
         "In MMUA, SSS Depth sets how deep light goes into the plastic of all solid parts at once (10 % at first).",
         "Remove takes the scene back to the plain import.",
         "Save As under another name or folder: Renderbricker asks whether to move or copy the cache file, so "
