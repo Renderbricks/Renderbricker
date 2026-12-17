@@ -3,10 +3,11 @@
 blender -b --factory-startup --python make_color_library.py -- <colors.json> <previews dir> <materials.json> <out.blend>
 An empty file with one plain material per colour: named as colors.json's "asset", viewport colour = the Physicalbricks
 record's colour, marked as an asset in no catalog (the sidebar's Group filters the shelf), tagged rb_color:<id>,
-described with both numbers, the WebP as its preview - premultiplied, as Blender draws preview images ("Preview images
-use premultiplied alpha.", editors/interface/interface_icons.cc): a colour under a fully transparent pixel of the
-WebP was added to the shelf as bars and blocks (a user's report on 1.7.0). Nothing else is saved (the loaded images
-are removed again).
+described with both numbers and a note for the Asset Browser, marked rb_color_placeholder (a material dragged from
+the Asset Browser is appended: color_shelf.placeholder() finds it), the WebP as its preview - premultiplied, as
+Blender draws preview images ("Preview images use premultiplied alpha.", editors/interface/interface_icons.cc): a
+colour under a fully transparent pixel of the WebP was added to the shelf as bars and blocks (a user's report on
+1.7.0). Nothing else is saved (the loaded images are removed again).
 Called by build_color_shelf.py --blend; Blender 5.2 LTS only, so the file opens from 4.5 on (BLENDER_FILE_MIN_VERSION
 405)."""
 import json
@@ -17,6 +18,7 @@ import bpy
 import numpy as np
 
 TAG = "rb_color:"
+PLACEHOLDER = "rb_color_placeholder"     # = color_shelf.PLACEHOLDER
 
 
 def main(colors_json, previews, materials_json, out):
@@ -37,7 +39,9 @@ def main(colors_json, previews, materials_json, out):
         mat.asset_mark()
         meta = mat.asset_data
         meta.tags.new(f"{TAG}{c['id']}")
-        meta.description = f"LEGO {c['lego'] or '-'} · Mecabricks {c['id']}"
+        meta.description = (f"LEGO {c['lego'] or '-'} · Mecabricks {c['id']}. Use it from the Color Shelf: dragged "
+                            "from the Asset Browser, it is a placeholder, gray in renders")
+        mat[PLACEHOLDER] = int(c["id"])     # color_shelf.placeholder() knows it in a file after an append
         meta.author = "Renderbricks"
         img = bpy.data.images.load(os.path.join(previews, f"{c['id']}.webp"))
         prv = mat.preview_ensure()

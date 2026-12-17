@@ -10,6 +10,8 @@ documentation changes are not.
 - **Clean edges in orthographic views at real size.** With *Real Dimensions* on, a 3D view could keep a *Clip End* of 1000 m or more after Apply; Cycles then rendered orthographic views with zigzag edges and black specks. Apply and *Render Camera* now set *Clip End* to 100 m of the model, also when it was larger.
 - **Deforming parts are named after Apply.** The converted copies carry neither vertex weights nor shape keys, so a part deformed by an *Armature* modifier or by shape keys stands still while it is converted. The summary of Apply and the console of *Convert Headless* now count and name such parts; *Remove* brings their deformation back. Parts moved as a whole are not affected.
 - **The Start Guide explains the features of 1.7.0.** Step 2 *Choose the parts* explains the stud icon of the collection list and the row *Studs*, and how linked models with a library override are converted; the last step explains the Color Shelf.
+- **Clean tiles in the Color Shelf.** The previews carried colour under their fully transparent pixels, which Blender added to the shelf: bars and blocks appeared next to the bricks. The previews are clean now.
+- **Colours dragged from the Asset Browser are pointed out.** Blender's Asset Browser lists the colours of the Color Shelf too, but there they are only placeholders: dragged onto a part, they colour the viewport and stay grey in renders. The panel now counts the parts that carry one, below the switch *Color Shelf*, and **Select These Parts** selects them; in the Asset Browser, the tooltip of each colour says to use the Color Shelf.
 
 ## [1.7.0] – 2026-12-17
 
