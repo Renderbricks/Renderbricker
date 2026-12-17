@@ -766,6 +766,21 @@ class MECSUB_OT_render_scene(bpy.types.Operator):
         return {'CANCELLED'} if self.fail is not None else {'FINISHED'}
 
 
+def _copy_file(job):
+    """Copy Cache's thread: a plain file copy, no Blender data and no operator - only `job` (src, tmp, done, failed,
+    stop), which the operator's timer reads."""
+    try:
+        with open(job.src, "rb") as fi, open(job.tmp, "wb") as fo:
+            while not job.stop:
+                b = fi.read(16 << 20)
+                if not b:
+                    break
+                fo.write(b)
+                job.done += len(b)
+    except Exception as e:
+        job.failed = e
+
+
 class MECSUB_OT_copy_cache(bpy.types.Operator):
     bl_idname = "mecsub.copy_cache"
     bl_label = "Copy cache to this scene"
@@ -789,26 +804,14 @@ class MECSUB_OT_copy_cache(bpy.types.Operator):
             message=f"Copy {os.path.basename(st[1])} ({size:.1f} GB) next to this scene?{extra}")
 
     def execute(self, context):
-        import threading
+        import os, threading, types
         st = core.cache_state()
-        self.lib, self.src, self.dst = st[0], st[1], st[2]
-        self.tmp = self.dst + ".copying"
-        self.total = max(1, __import__("os").path.getsize(self.src))
-        self.done_bytes, self.failed, self.stop = 0, None, False
-
-        def copy():                              # plain file copy in a thread, no Blender data
-            try:
-                with open(self.src, "rb") as fi, open(self.tmp, "wb") as fo:
-                    while not self.stop:
-                        b = fi.read(16 << 20)
-                        if not b:
-                            break
-                        fo.write(b)
-                        self.done_bytes += len(b)
-            except Exception as e:
-                self.failed = e
-
-        self.thread = threading.Thread(target=copy, daemon=True)
+        self.lib = st[0]
+        # the thread's state in a plain object: the thread never touches the operator, which Blender frees when it
+        # ends - when Blender quits during the copy, the thread failed with "StructRNA ... has been removed"
+        self.job = types.SimpleNamespace(src=st[1], dst=st[2], tmp=st[2] + ".copying",
+                                         total=max(1, os.path.getsize(st[1])), done=0, failed=None, stop=False)
+        self.thread = threading.Thread(target=_copy_file, args=(self.job,), daemon=True)
         self.thread.start()
         s = context.scene.mecsub
         s.running, s.progress, s.progress_text = True, 0.0, "copying the cache file"
@@ -820,37 +823,38 @@ class MECSUB_OT_copy_cache(bpy.types.Operator):
     def modal(self, context, event):
         import os
         s = context.scene.mecsub
+        job = self.job
         if event.type == 'ESC':
-            self.stop = True
+            job.stop = True
             self.thread.join()
-            if os.path.exists(self.tmp):
-                os.remove(self.tmp)
+            if os.path.exists(job.tmp):
+                os.remove(job.tmp)
             return self._end(context, "Copy of the cache cancelled")
         if event.type != 'TIMER':
             return {'RUNNING_MODAL'}
         if not getattr(self, "linking", False):      # the link text stays for its tick
-            s.progress = self.done_bytes / self.total
-            s.progress_text = f"copying the cache file {self.done_bytes / 1e9:.1f} / {self.total / 1e9:.1f} GB"
+            s.progress = job.done / job.total
+            s.progress_text = f"copying the cache file {job.done / 1e9:.1f} / {job.total / 1e9:.1f} GB"
             context.workspace.status_text_set(f"Renderbricker: {s.progress_text}   (Esc: cancel)")
             convert.redraw(context)
         if self.thread.is_alive():
             return {'RUNNING_MODAL'}
-        if self.failed is not None:
-            if os.path.exists(self.tmp):
-                os.remove(self.tmp)
-            return self._end(context, f"Copy of the cache failed: {self.failed}", error=True)
+        if job.failed is not None:
+            if os.path.exists(job.tmp):
+                os.remove(job.tmp)
+            return self._end(context, f"Copy of the cache failed: {job.failed}", error=True)
         if not getattr(self, "linking", False):      # one tick with the text on screen first
             self.linking = True
             s.progress = 0.99
-            s.progress_text = convert.link_text(self.tmp) + " ..."
+            s.progress_text = convert.link_text(job.tmp) + " ..."
             context.workspace.status_text_set(f"Renderbricker: {s.progress_text}")
             convert.redraw(context)
             return {'RUNNING_MODAL'}
-        os.replace(self.tmp, self.dst)
-        core.relink_cache(self.lib, self.dst)
+        os.replace(job.tmp, job.dst)
+        core.relink_cache(self.lib, job.dst)
         bpy.ops.wm.save_mainfile()
-        return self._end(context, f"Cache copied: {os.path.basename(self.src)} -> {os.path.basename(self.dst)}, "
-                                  f"scene saved (the other scene keeps {os.path.basename(self.src)})")
+        return self._end(context, f"Cache copied: {os.path.basename(job.src)} -> {os.path.basename(job.dst)}, "
+                                  f"scene saved (the other scene keeps {os.path.basename(job.src)})")
 
     def _end(self, context, text, error=False):
         s = context.scene.mecsub
