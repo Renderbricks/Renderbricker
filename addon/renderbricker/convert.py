@@ -461,7 +461,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         items = list(core.stand_ins(common.by_mesh(common.targets(context))).items())
         if s.edges == 'SHADER' or core.SHADER_TOO:     # the Radius reaches the importer's Bevel value at once: no new copies
             core.set_shader_radius_of([core.original_of(me) for me, _obs in items], core.shader_radius())
-        core.sync_logo_state([o for _me, obs in items for o in obs])   # the collections' Stud Logos (UPDATES #84)
+        core.sync_stud_state([o for _me, obs in items for o in obs])
         common.shader_too(context)              # copies made before take the test switch Bevel shader too (#52)
         self.scope_items = items
         if self.force:
@@ -502,7 +502,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             for ob in obs:
                 ob.pop("rb_off", None)
         core.make_versions([(core.original_of(me), st) for me, obs in fresh if (st := core.asked(obs))])
-        core.sync_level0([(core.original_of(me), obs) for me, obs in fresh])     # viewport level 0 (logos.py)
+        core.sync_level0([(core.original_of(me), obs) for me, obs in fresh])
         for me, obs in fresh:
             core.point_links(obs, me, "view")
         # (with nothing to convert, write_cache below is never reached)
@@ -863,7 +863,7 @@ class MECSUB_OT_levels(_Stepped, bpy.types.Operator):
         common.object_mode(context)
         s = context.scene.mecsub
         self.items = props._processed_groups(context)         # builds the copy index (run 72)
-        core.sync_logo_state([o for _me, obs in self.items for o in obs])
+        core.sync_stud_state([o for _me, obs in self.items for o in obs])
         self.view, self.render = s.view_level, s.render_level
         core.link_parked([(core.original_of(me), obs) for me, obs in self.items], (self.view, self.render))
         self.baked = 0

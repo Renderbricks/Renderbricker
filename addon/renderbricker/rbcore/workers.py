@@ -295,7 +295,7 @@ class _Merging:
         except StopIteration as e:
             n = e.value
         logos.make_versions([(orig, logos.asked(obs)) for orig, obs in without])    # here: a worker loads no objects
-        logos.sync_level0(without)                                  # viewport level 0 (logos.py)
+        logos.sync_level0(without)
         for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
         logos.release_unused_level0()

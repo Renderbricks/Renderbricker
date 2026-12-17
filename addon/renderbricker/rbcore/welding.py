@@ -1947,7 +1947,7 @@ def set_levels(orig, view, render, obs=None):
     orig["rb_render"] = (full[render].name if render in full else copies.copy_name(orig.name, render)) if render else ""
     if had:                                     # the new levels get the versions the old ones had (logos.py)
         logos.make_versions([(orig, had)])
-    logos.sync_level0([(orig, obs)])            # viewport level 0: the import without logos (logos.py)
+    logos.sync_level0([(orig, obs)])
     copies.point_links([o for o in obs if not o.get("rb_off")], orig, "view")
     levels = set(config.PRE_LEVELS) | {view, render}
     keep = {have[lv] for have in copies.copy_versions(orig) for lv in levels if lv in have}
@@ -2028,7 +2028,7 @@ def finish(orig, obs, made, rep, check=True):
     orig["rb_view"] = made[config.VIEW_LEVEL].name if config.VIEW_LEVEL else ""
     orig["rb_render"] = made[config.RENDER_LEVEL].name if config.RENDER_LEVEL else ""
     orig.use_fake_user = True
-    logos.sync_level0([(orig, obs)])          # viewport level 0: the import without logos (logos.py)
+    logos.sync_level0([(orig, obs)])
     copies.point_links(obs, orig, "view")
     logos.settle_level0(orig, obs)
     rc = made.get(config.RENDER_LEVEL) or made.get(config.VIEW_LEVEL)

@@ -58,7 +58,7 @@ def _users_in_scope():
     # parts on linked meshes (a linked rig with a library override) go through local stand-ins (linked.py); in a
     # worker it changes nothing: the parent's scene already holds them
     users = linked.stand_ins(users)
-    logos.sync_logo_state([o for obs in users.values() for o in obs])      # the collections' Stud Logos (UPDATES #84)
+    logos.sync_stud_state([o for obs in users.values() for o in obs])
     return users
 
 

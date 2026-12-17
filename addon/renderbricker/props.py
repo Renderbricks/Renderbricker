@@ -89,7 +89,7 @@ def _levels_update(self, context):
         return
     groups = _processed_groups(context)
     core.copy_index_end()
-    core.sync_logo_state([o for _me, obs in groups for o in obs])
+    core.sync_stud_state([o for _me, obs in groups for o in obs])
     if any(core.missing_levels(me, self.view_level, self.render_level, obs) for me, obs in groups):
         bpy.ops.mecsub.levels()
     else:

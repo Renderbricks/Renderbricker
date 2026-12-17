@@ -142,7 +142,7 @@ def _build_render_scene(out, source):
         if not cps:
             continue
         rc = copies.version_of(orig, "render")
-        if any(copies.is_nologo(cp) and cp in used for cp in cps):      # rendered without stud logos (logos.py): the
+        if any(copies.is_cut_version(cp) and cp in used for cp in cps):   # rendered without stud logos (logos.py): the
             rc = None                                                   # copy with them stays only when it is used too
         for cp in cps:
             if cp != rc and cp not in used:

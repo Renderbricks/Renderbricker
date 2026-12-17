@@ -70,7 +70,7 @@ def finish_one(context, name):
         return ""
     # the links switched by Tab; none when the import was edited with Subdivision OFF - they stay OFF
     obs = [bpy.data.objects[n] for n in names if n in bpy.data.objects and bpy.data.objects[n].data == me]
-    core.sync_logo_state(obs)
+    core.sync_stud_state(obs)
     s = context.scene.mecsub
     _settings(context)          # before the check: a new session's core holds its defaults (UPDATES #64)
     if not (me.get("rb_view") or me.get("rb_render") or core.all_copies(me)):
@@ -105,7 +105,7 @@ def uncached(context=None):
 
 def uncached_word():
     """What the parts of uncached() are called: edited - or changed, when a switch of Stud Logos is among them."""
-    return "changed" if any(m.get(core.NOLOGO) and m.users and m.library is None and m.override_library is None
+    return "changed" if any(m.get(core.STUD_STATE) and m.users and m.library is None and m.override_library is None
                             for m in bpy.data.meshes) else "edited"
 
 

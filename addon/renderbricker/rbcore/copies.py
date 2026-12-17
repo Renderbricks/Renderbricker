@@ -30,7 +30,7 @@ def is_stand_in(me):
     return me is not None and bool(me.get(STAND_IN)) and not me.get("rb_original")
 
 
-NOLOGO = "rb_nologo"        # the stud state (UPDATES #84, studs-off): absent / 0 Logo, 1 Plain (no stud logos),
+STUD_STATE = "rb_nologo"        # the stud state (UPDATES #84, studs-off): absent / 0 Logo, 1 Plain (no stud logos),
 #                             2 Off (no studs, no logos). On a copy: the version of its level in that state; on an
 #                             object: it shows that version; on a collection: its switch. A scene saved before Off
 #                             holds 1: Plain.
@@ -48,15 +48,15 @@ def stud_state(x):
     if x is None:
         return LOGO
     try:
-        v = int(x.get(NOLOGO, 0) or 0)
+        v = int(x.get(STUD_STATE, 0) or 0)
     except (TypeError, ValueError):
         v = PLAIN
     return min(max(v, LOGO), OFF)
 
 
-def is_nologo(me):
+def is_cut_version(me):
     """A version without stud logos - Plain or Off."""
-    return me is not None and bool(me.get(NOLOGO))
+    return me is not None and bool(me.get(STUD_STATE))
 
 
 def wants_state(ob):
@@ -79,8 +79,8 @@ def base_name(name):
 def level0(orig, state=PLAIN):
     """The import without its stud logos ("<original> L0 NL", state Plain) or without studs and logos ("... L0 NS",
     Off), logos.make_level0, or None: what an object of that state shows where the viewport shows the import itself -
-    a part not converted, or viewport level 0. It carries rb_original, rb_level 0 and NOLOGO, but it is no subdivided
-    copy: all_copies leaves it out."""
+    a part not converted, or viewport level 0. It carries rb_original, rb_level 0 and STUD_STATE, but it is no
+    subdivided copy: all_copies leaves it out."""
     return bpy.data.meshes.get((copy_name(orig.name, 0, state), None))
 
 
@@ -90,7 +90,7 @@ def level0s(orig):
 
 
 def is_level0(me):
-    return me is not None and bool(me.get(NOLOGO)) and bool(me.get("rb_original")) and not me.get("rb_level", 1)
+    return me is not None and bool(me.get(STUD_STATE)) and bool(me.get("rb_original")) and not me.get("rb_level", 1)
 
 
 def is_subdivided(me):

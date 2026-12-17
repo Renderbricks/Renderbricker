@@ -3,9 +3,9 @@ them, and which objects show them.
 
 A copy can have two more versions: Plain, the same mesh less the children of the import's logo faces, and Off, less
 the studs that can go and their letters too - cut out of the finished copy, or out of the Plain version - no rules, no
-subdivision. They are told by the state copies.NOLOGO on the mesh (1 Plain, 2 Off) and copies.TAILS on the name; the
+subdivision. They are told by the state copies.STUD_STATE on the mesh (1 Plain, 2 Off) and copies.TAILS on the name; the
 copy with logos keeps its name and stays what rb_view / rb_render name. The state is a property of the collection
-(copies.NOLOGO, absent: Logo), the objects carry the same mark. The import is only read here."""
+(copies.STUD_STATE, absent: Logo), the objects carry the same mark. The import is only read here."""
 import contextlib
 import json
 
@@ -231,7 +231,7 @@ def count_marks(cp, vals):
 # ---------------------------------------------------------------------------------- the versions without logos or studs
 def _reason(orig, state, known=False):
     """Why a copy gets no version of `state` though it was asked: "cut" (Plain: no surface under the letters), "kept"
-    (Off: the part has studs, none can go - logo_steps counts them as hollow or open), else "none" (nothing to take: no
+    (Off: the part has studs, none can go - stud_steps counts them as hollow or open), else "none" (nothing to take: no
     logo, for Off no stud either). known: logo_faces was just asked (no second look)."""
     if state == copies.OFF and studs.stud_islands(orig)[0]:
         return "kept"
@@ -246,13 +246,13 @@ def _lost(codes, state):
 def _finish(orig, src, mask, state, cut, codes):
     """Marks and notes of the new version `cut` of state `state`, cut from the copy `src` (the copy with logos or a
     lower version). codes: codes_of (None for a bevelled source, where they are not read)."""
-    cut[copies.NOLOGO] = state
+    cut[copies.STUD_STATE] = state
     cut.use_fake_user = True                        # the render version has no user (as copies.bake_copy)
     if LOGO_ATTR in cut.attributes and (state >= copies.OFF
                                         or not (meshparts.attribute_values(cut, LOGO_ATTR)[:, 0] > state).any()):
         cut.attributes.remove(cut.attributes[LOGO_ATTR])    # a Plain version keeps the marks Off still needs
     if not bevel.is_bevelled(src):                  # what Check needs (a bevelled copy carries its verdicts)
-        cut[checks.NOLOGO_FACES] = _runs(_lost(codes, state))   # every face of the import it lost
+        cut[checks.LOST_FACES] = _runs(_lost(codes, state))   # every face of the import it lost
         flat, tv = list(src.get("rb_tv", [])), []   # the T points: (point of the copy, face of the import)
         kept = np.zeros(len(src.vertices) if flat else 0, bool)
         if flat:
@@ -337,7 +337,7 @@ def studs_kept(orig):
 
 
 def _runs(faces):
-    """A mask of the import's faces as runs (first, count, ...): what checks.NOLOGO_FACES holds."""
+    """A mask of the import's faces as runs (first, count, ...): what checks.LOST_FACES holds."""
     edge = np.flatnonzero(np.diff(np.concatenate(([0], faces.view(np.int8), [0]))))
     return np.column_stack([edge[0::2], edge[1::2] - edge[0::2]]).ravel().tolist()
 
@@ -378,8 +378,8 @@ def make_level0(jobs):
     for (orig, st, faces, src, old), cut in zip(work, cuts, strict=True):
         for key in [k for k in cut.keys() if k.startswith("rb_")]:
             del cut[key]                                # the import's own: rb_view, rb_render, the cache's holds
-        cut["rb_original"], cut["rb_level"], cut[copies.NOLOGO], cut["rb_src"] = orig.name, 0, st, src
-        cut[checks.NOLOGO_FACES] = _runs(faces)
+        cut["rb_original"], cut["rb_level"], cut[copies.STUD_STATE], cut["rb_src"] = orig.name, 0, st, src
+        cut[checks.LOST_FACES] = _runs(faces)
         cut.use_fake_user = True
         copies.strip_copy(cut)
         if old is not None:
@@ -457,7 +457,7 @@ def collection_states():
     """{collection: its stud state} of the collections whose parts show less than Logo: the higher of its own state
     and the lowest of its parents' - as Blender hides what lies in a hidden collection (two states: off when switched
     off itself or all its parents are)."""
-    own = {c: copies.stud_state(c) for c in bpy.data.collections if c.get(copies.NOLOGO)}
+    own = {c: copies.stud_state(c) for c in bpy.data.collections if c.get(copies.STUD_STATE)}
     if not own:
         return {}
     parents = {}
@@ -475,7 +475,7 @@ def collection_states():
     return {c: st for c in bpy.data.collections if (st := state_of(c))}
 
 
-def sync_logo_state(obs):
+def sync_stud_state(obs):
     """Write the collections' states on the objects: an object shows the lowest state of its collections.
     Collections outside the scenes (Blender's RigidBodyWorld) count only for an object that lies in no other.
     Returns the objects whose state changed - an override object may have lost its mark and still show a version."""
@@ -494,9 +494,9 @@ def sync_logo_state(obs):
         marked = copies.stud_state(ob)
         if want != marked:
             if want:
-                ob[copies.NOLOGO] = want
+                ob[copies.STUD_STATE] = want
             else:
-                del ob[copies.NOLOGO]
+                del ob[copies.STUD_STATE]
             changed.append(ob)
         elif want != copies.wants_state(ob):
             changed.append(ob)
@@ -505,8 +505,8 @@ def sync_logo_state(obs):
 
 def marks_on_load():
     """A file was opened: the objects of library overrides lost their mark (copies.wants_state)."""
-    if any(c.get(copies.NOLOGO) for c in bpy.data.collections):
-        sync_logo_state([o for o in bpy.data.objects if o.type == 'MESH' and o.library is None and o.data is not None
+    if any(c.get(copies.STUD_STATE) for c in bpy.data.collections):
+        sync_stud_state([o for o in bpy.data.objects if o.type == 'MESH' and o.library is None and o.data is not None
                          and not copies.is_master(o)])
 
 
@@ -517,7 +517,7 @@ def release_versions(origs=None, users=None, keep_full=False):
     objects}. Returns the number removed."""
     if origs is None:
         origs = {copies.original_of(m) for m in bpy.data.meshes
-                 if m.get(copies.NOLOGO) and m.library is None and m.override_library is None}
+                 if m.get(copies.STUD_STATE) and m.library is None and m.override_library is None}
     if not origs:
         return 0
     if users is None:
@@ -552,14 +552,14 @@ def release_unused(cache_in_use):
 def _set_switch(coll, state):
     """The collection's stud state written (Logo: the key removed); on an override collection made overridable."""
     if state > copies.LOGO:
-        coll[copies.NOLOGO] = state
+        coll[copies.STUD_STATE] = state
         if coll.override_library is not None:       # else the switch is lost when the file is opened again
             try:
-                coll.property_overridable_library_set(f'["{copies.NOLOGO}"]', True)
+                coll.property_overridable_library_set(f'["{copies.STUD_STATE}"]', True)
             except (TypeError, RuntimeError, AttributeError) as e:
                 print(f"Studs: {coll.name} may forget its switch ({e})", flush=True)
-    elif copies.NOLOGO in coll:
-        del coll[copies.NOLOGO]
+    elif copies.STUD_STATE in coll:
+        del coll[copies.STUD_STATE]
 
 
 def _changed_groups(coll):
@@ -568,7 +568,7 @@ def _changed_groups(coll):
     obs = [o for o in coll.all_objects if o.type == 'MESH' and o.data is not None and o.library is None
            and not copies.is_master(o) and o.name != workscene.WORK_NAME]
     inside = set(obs)                   # and what left a switched-off collection with its mark (a moved duplicate)
-    changed = sync_logo_state(obs + [o for o in bpy.data.objects if o.get(copies.NOLOGO) and o not in inside
+    changed = sync_stud_state(obs + [o for o in bpy.data.objects if o.get(copies.STUD_STATE) and o not in inside
                                      and o.type == 'MESH' and o.data is not None and o.library is None])
     to_stand_in = {}                    # a linked import gets its stand-in the way Apply makes it (linked.py)
     for o in changed:
@@ -584,7 +584,7 @@ def _changed_groups(coll):
     return groups, users, stay, obs
 
 
-def logo_steps(coll, state, keep_full=False):
+def stud_steps(coll, state, keep_full=False):
     """Set the stud state of a collection - 0 Logo, 1 Plain, 2 Off: generator (fraction, text). Returns the report:
         state
         objects, parts      switched
@@ -680,14 +680,14 @@ def park_states():
 
 def restore_states():
     """Every library-override collection without the switch gets the state of the record back (before the objects
-    take theirs: marks_on_load, sync_logo_state). A collection set back to Logo is not in the record. Local
+    take theirs: marks_on_load, sync_stud_state). A collection set back to Logo is not in the record. Local
     collections without an override are never touched. Returns how many got a state."""
     record = parked_states()
     n = 0
     for c in _override_collections():
         st = min(max(record.get(c.name, copies.LOGO), copies.LOGO), copies.OFF)
-        if st and copies.NOLOGO not in c:
-            c[copies.NOLOGO] = st
+        if st and copies.STUD_STATE not in c:
+            c[copies.STUD_STATE] = st
             n += 1
     return n
 
@@ -760,6 +760,6 @@ def link_parked(groups, levels):
     """Before Apply and a level change bake: copies with logos of these levels that lie in the cache file only
     (cache.link_parked_steps). Only parts shown without logos can have any: nothing is read without such a copy."""
     from . import cache
-    groups = [(orig, obs) for orig, obs in groups if any(copies.is_nologo(m) for m in copies.all_copies(orig))]
+    groups = [(orig, obs) for orig, obs in groups if any(copies.is_cut_version(m) for m in copies.all_copies(orig))]
     need = _gone(groups, levels)
     return cache.run_steps(cache.link_parked_steps([n for names in need.values() for n in names])) if need else {}

@@ -19,7 +19,7 @@ def toggle_steps(context):
         groups = [(me, obs) for me, obs in common.by_mesh(common.targets(context)).items() if core.all_copies(me)]
         if not groups:
             return "No subdivided meshes in scope", None
-        core.sync_logo_state([o for _me, obs in groups for o in obs])
+        core.sync_stud_state([o for _me, obs in groups for o in obs])
         on = any(o.get("rb_off") for _, obs in groups for o in obs)      # something is off: switch all on
         total = sum(len(obs) for _, obs in groups)
         n = 0
@@ -66,7 +66,7 @@ class MECSUB_OT_toggle(convert._Phased, bpy.types.Operator):
         return {'FINISHED'}
 
 
-def logos_text(name, rep, seconds):
+def studs_text(name, rep, seconds):
     """The summary of a click on Studs."""
     n_ = common.plural
     st = rep["state"]
@@ -109,7 +109,7 @@ def logos_text(name, rep, seconds):
 STATES = {st.identifier: value for value, st in enumerate(props.STUDS)}     # 'LOGO': core.LOGO, ...
 
 
-def logos_steps(context, index, state='NEXT'):
+def studs_work(context, index, state='NEXT'):
     """The stud state of one row of the collection list as steps (fraction, text): NEXT steps on Logo -> Plain -> Off
     -> Logo, LOGO / PLAIN / OFF set it - the state already set runs all the same (it finishes a stopped click).
     Returns (text, level) - level None: a warning, nothing was changed."""
@@ -125,9 +125,9 @@ def logos_steps(context, index, state='NEXT'):
     common.edge_settings(s)
     t0 = time.time()
     st = (core.stud_state(coll) + 1) % 3 if state == 'NEXT' else STATES[state]
-    rep = yield from core.logo_steps(coll, st, keep_full=s.use_cache and bool(bpy.data.filepath))
+    rep = yield from core.stud_steps(coll, st, keep_full=s.use_cache and bool(bpy.data.filepath))
     props.refresh_state(context)
-    return logos_text(coll.name, rep, time.time() - t0), 'INFO'
+    return studs_text(coll.name, rep, time.time() - t0), 'INFO'
 
 
 class MECSUB_OT_studs(convert._Phased, bpy.types.Operator):
@@ -154,7 +154,7 @@ class MECSUB_OT_studs(convert._Phased, bpy.types.Operator):
         return cls.TIPS.get(properties.state, cls.TIPS['NEXT'])
 
     def work(self, context):
-        return logos_steps(context, self.index, self.state)
+        return studs_work(context, self.index, self.state)
 
     def phased_end(self, context, result, cancelled=False):
         s = context.scene.mecsub
@@ -198,7 +198,7 @@ def remove_steps(context, whole):
             core.unlink_instance(o)
             o.pop("rb_off", None)
             o.pop("rb_on", None)
-            o.pop(core.NOLOGO, None)        # the collection keeps its switch: the next Apply follows it again
+            o.pop(core.STUD_STATE, None)        # the collection keeps its switch: the next Apply follows it again
             o.data = me
             n += 1
             if n % 100 == 0:
