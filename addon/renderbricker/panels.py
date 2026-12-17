@@ -12,6 +12,16 @@ def logo_icon(name="logo"):
     return pc[name].icon_id if pc and name in pc else 0
 
 
+STUD_ICONS = ("stud_logo", "stud_plain", "stud_off")          # icons/<name>.png, by stud state
+STUD_FALLBACK = ('OUTLINER_OB_FONT', 'FONT_DATA', 'X')         # built-in icons when a PNG is missing
+
+
+def stud_icon(state):
+    """The icon of a stud state (0 Logo, 1 Plain, 2 Off) as keyword arguments of a layout call."""
+    icon = logo_icon(STUD_ICONS[state])
+    return {"icon_value": icon} if icon else {"icon": STUD_FALLBACK[state]}
+
+
 class MECSUB_PT_panel(bpy.types.Panel):
     bl_label = ""                           # the name is drawn in draw_header, beside the logo; version in the header (runs 41/42); the rules version stays internal (user, 2026-09-28)
     bl_space_type = 'VIEW_3D'

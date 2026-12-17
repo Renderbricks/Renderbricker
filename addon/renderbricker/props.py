@@ -224,6 +224,11 @@ class MECSUB_CollectionItem(bpy.types.PropertyGroup):
                                                "shown and rendered (none marked: everything)")
 
 
+def studs_of(item):
+    """The stud state of an entry of the collection list: 0 Logo, 1 Plain, 2 Off."""
+    return core.stud_state(item.collection)
+
+
 class MECSUB_UL_collections(bpy.types.UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index=0):
         row = layout.row(align=True)
@@ -231,10 +236,9 @@ class MECSUB_UL_collections(bpy.types.UIList):
             row.label(text=item.collection.name, icon='OUTLINER_COLLECTION')
         else:                               # an empty entry: choose a collection
             row.prop(item, "collection", text="", icon='OUTLINER_COLLECTION')
-        if item.collection is not None:     # Stud Logos (UPDATES #84): an operator - it needs the bar and one undo step
-            off = bool(item.collection.get(core.NOLOGO))
-            row.operator("mecsub.logos", text="", emboss=False,
-                         icon='FONT_DATA' if off else 'OUTLINER_OB_FONT').index = index
+        if item.collection is not None:     # Studs (UPDATES #84): an operator - it needs the bar and one undo step;
+            from .panels import stud_icon   # each click steps on: Logo, Plain, Off
+            row.operator("mecsub.studs", text="", emboss=False, **stud_icon(studs_of(item))).index = index
         row.prop(item, "render", text="", emboss=False,
                  icon='OUTLINER_OB_CAMERA' if item.render else 'CAMERA_DATA')
 
@@ -412,6 +416,14 @@ def draw_scope(L, s):
         sub.operator("mecsub.collection_add", text="", icon='ADD')
         sub.operator("mecsub.collection_remove", text="", icon='REMOVE')
         sub.operator("mecsub.collection_clear", text="", icon='TRASH')
+        i = s.collections_index
+        if 0 <= i < len(s.collections) and s.collections[i].collection is not None:
+            st = studs_of(s.collections[i])            # Studs of the selected row, set directly (run 326, variant C)
+            row = L.row(align=True)
+            row.label(text="Studs")
+            for value, text in ((core.LOGO, "Logo"), (core.PLAIN, "Plain"), (core.OFF, "Off")):
+                op = row.operator("mecsub.studs", text=text, depress=st == value)
+                op.index, op.state = i, ('LOGO', 'PLAIN', 'OFF')[value]
         if not scope_collections(s):                    # what to do with an empty list
             col = L.column(align=True)
             col.scale_y = 0.8

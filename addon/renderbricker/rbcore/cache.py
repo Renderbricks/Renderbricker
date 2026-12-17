@@ -34,7 +34,7 @@ def cache_library():
     for m in bpy.data.meshes:
         # a copy's name ends in " L<level>"; a linked asset's mesh named by its part number alone ("3070") is none
         if m.library is not None and (m.get("rb_original")
-                                      or _level_of(m.name.removesuffix(copies.NOLOGO_TAIL)) is not None):
+                                      or _level_of(copies.base_name(m.name)) is not None):
             return m.library
     return None
 
@@ -165,8 +165,9 @@ def cached(orig):
 
 
 def keep_key(cp):
-    """The property of an original that holds this copy of the cache in the file (CACHE_KEEP)."""
-    return f"{CACHE_KEEP}{int(cp['rb_level'])}{'N' if copies.is_nologo(cp) else ''}"
+    """The property of an original that holds this copy of the cache in the file (CACHE_KEEP): its level, then N for
+    the Plain version (as before Off), S for the Off version."""
+    return f"{CACHE_KEEP}{int(cp['rb_level'])}{('', 'N', 'S')[copies.stud_state(cp)]}"
 
 
 def pending_copies():
@@ -249,13 +250,12 @@ def write_cache_steps(path, files=(), fresh=()):
 
 
 def _back_on_level0(c):
-    """The objects that showed the import without logos show it again (_objects_to_originals put them on the import)."""
+    """The objects that showed the import without logos or studs show it again (_objects_to_originals put them on
+    the import)."""
     for orig in c.origs:
-        z = copies.level0(orig)
-        if z is not None:
-            for ob in c.users[orig.name]:
-                if ob.name in c.zero:
-                    ob.data = z
+        for ob in c.users[orig.name]:
+            if ob.name in c.zero and (z := copies.level0(orig, c.zero[ob.name])) is not None:
+                ob.data = z
 
 
 def _mark(c, what):
@@ -274,9 +274,9 @@ def _level_of(name):
 def _index(c):
     """Phase 1 of write_cache_steps: reads the scene, changes nothing. Adds copies_of {original name: its
     copies}, origs (the processed originals), users {original name: its objects}, shown {object name: (the
-    level it shows now, without stud logos)}, want {original name: {'view' / 'render': level}} and vers {original
-    name: the versions in use - False with stud logos, True without (logos.py)}, zero (the objects that show the
-    import without logos, copies.level0 - it stays in the scene file)."""
+    level it shows now, its stud state)}, want {original name: {'view' / 'render': level}} and vers {original
+    name: the versions in use - their stud states, 0 Logo, 1 Plain, 2 Off (logos.py)}, zero {object name: the state
+    of the import without logos or studs it shows (copies.level0) - that mesh stays in the scene file}."""
     # indexes: copies and objects per original (local data-blocks; linked ones are references)
     copies_of, local = {}, {}
     for m in bpy.data.meshes:
@@ -294,13 +294,14 @@ def _index(c):
             if key in users and (ob.data.get("rb_original") or ob.data == local.get(key)):
                 users[key].append(ob)
     # what every object shows now: its original (0) or a copy of a level - kept as it is
-    shown = {ob.name: ((int(ob.data["rb_level"]), copies.is_nologo(ob.data)) if ob.data.get("rb_original") else
-                       (-1 if ob.get("rb_show_view") else 0, bool(ob.get(copies.NOLOGO))))
+    shown = {ob.name: ((int(ob.data["rb_level"]), copies.stud_state(ob.data)) if ob.data.get("rb_original") else
+                       (-1 if ob.get("rb_show_view") else 0, copies.stud_state(ob)))
              for obs in users.values() for ob in obs}
     vers = {}
-    for name, obs in users.items():
-        there = any(copies.is_nologo(cp) for cp in copies_of.get(name, ()))
-        vers[name] = {there and shown[ob.name][1] for ob in obs} or {False}
+    for name, obs in users.items():             # the version that serves each object: its state or the next lower
+        there = {copies.stud_state(cp) for cp in copies_of.get(name, ())}
+        vers[name] = {max((t for t in there if t <= shown[ob.name][1]), default=copies.LOGO) for ob in obs} \
+            or {copies.LOGO}
     want = {}
     for orig in origs:
         want[orig.name] = {}
@@ -310,7 +311,8 @@ def _index(c):
             if lv:
                 want[orig.name][w] = lv
     c.copies_of, c.origs, c.users, c.shown, c.want, c.vers = copies_of, origs, users, shown, want, vers
-    c.zero = {ob.name for obs in users.values() for ob in obs if copies.is_level0(ob.data)}
+    c.zero = {ob.name: copies.stud_state(ob.data) for obs in users.values() for ob in obs
+              if copies.is_level0(ob.data)}
 
 
 def _objects_to_originals(c):
@@ -343,9 +345,9 @@ def _sort_copies(c, fresh):
             else:
                 old.append(cp)
     def ver(cp):
-        return cp["rb_original"], int(cp["rb_level"]), copies.is_nologo(cp)
+        return cp["rb_original"], int(cp["rb_level"]), copies.stud_state(cp)
 
-    have_new = {ver(cp) for cp in new} | {(o, lv, False) for o, lv in fresh}
+    have_new = {ver(cp) for cp in new} | {(o, lv, copies.LOGO) for o, lv in fresh}
     carry, keys = {}, set(have_new)
     carried = []
     for cp in old:
@@ -359,9 +361,9 @@ def _sort_copies(c, fresh):
             carried.append((key, ref))
     # a copy with stud logos nobody shows lies in the earlier file only, not linked: it goes along with its version
     # without (both are of one bake) - with the weld method it costs minutes to make again, not seconds
-    for (o, lv, without), ref in carried:
-        if without and (o, lv, False) not in keys:
-            keys.add((o, lv, False))
+    for (o, lv, st), ref in carried:
+        if st and (o, lv, copies.LOGO) not in keys:
+            keys.add((o, lv, copies.LOGO))
             carry[bpy.path.abspath(ref.library.filepath)].append(copies.copy_name(o, lv))
     for cp in new:
         cp.name = copies.copy_name(*ver(cp))
@@ -371,7 +373,8 @@ def _sort_copies(c, fresh):
              | {f"{o} L{lv}" for o, lv in fresh})
     # linked are the versions in use, and the copy with logos of a part that has no version without
     idle = {copies.copy_name(o, lv, v) for o, lv, v in keys
-            if v not in c.vers.get(o, {False}) and (v or (o, lv, True) in keys)}
+            if v not in c.vers.get(o, {copies.LOGO})
+            and (v or any((o, lv, t) in keys for t in (copies.PLAIN, copies.OFF)))}
     c.new, c.drop, c.old, c.carry, c.names, c.link = new, drop, old, carry, names, names - idle
 
 
@@ -483,7 +486,7 @@ def _override_steps(c, refs_new):
     by_orig = {}
     for i, ref in enumerate(refs_new):
         ov = _override(ref)
-        by_orig.setdefault(ov["rb_original"], {})[int(ov["rb_level"]), copies.is_nologo(ov)] = ov
+        by_orig.setdefault(ov["rb_original"], {})[int(ov["rb_level"]), copies.stud_state(ov)] = ov
         if i % 200 == 0:
             yield (0.9 + 0.05 * i / len(refs_new), "linking the copies")
     for k, orig in enumerate(origs):
@@ -493,14 +496,15 @@ def _override_steps(c, refs_new):
         for cp in have.values():
             _hold(orig, cp)
         for w, lv in want[orig.name].items():
-            if (lv, False) in have:             # always the copy with logos, also when it stays in the cache file only
-                orig[f"rb_{w}"] = have[lv, False].name
+            if (lv, copies.LOGO) in have:       # always the copy with logos, also when it stays in the cache file only
+                orig[f"rb_{w}"] = have[lv, copies.LOGO].name
         view = want[orig.name].get("view")
         for ob in users[orig.name]:
-            lv, nologo = shown[ob.name]         # -1: new copies from the workers - the view copy
-            at = [(x, v) for x in (lv, view) for v in (nologo, not nologo)] if lv else []
+            lv, st = shown[ob.name]             # -1: new copies from the workers - the view copy
+            order = list(range(st, -1, -1)) + list(range(st + 1, len(copies.TAILS)))     # as copies.version_of
+            at = [(x, v) for x in (lv, view) for v in order] if lv else []
             ob.data = next((have[k] for k in at if k in have),
-                           (copies.level0(orig) if ob.name in c.zero else None) or orig)
+                           (copies.level0(orig, c.zero[ob.name]) if ob.name in c.zero else None) or orig)
 
 
 def link_parked_steps(names):

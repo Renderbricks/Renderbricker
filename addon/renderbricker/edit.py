@@ -51,7 +51,7 @@ def begin(objs):
             if orig is not ob.data:
                 origs[orig.name] = orig
     for name, orig in origs.items():
-        copies = set(core.all_copies(orig)) | ({core.level0(orig)} - {None})     # and the import without logos
+        copies = set(core.all_copies(orig)) | set(core.level0s(orig))     # and the imports without logos or studs
         links = [o for o in bpy.data.objects if o.type == 'MESH' and o.data in copies]
         for o in links:
             o.data = orig

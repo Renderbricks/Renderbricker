@@ -772,8 +772,8 @@ def _bake_steps(orig, levels, forced):
                                   passive))
     shared = {k: m[0] for k, m in moves.items()}
     quality = copies.bake_quality(orig)
-    # the stud logos are told on the whole import and go along as a face attribute (logos.mark_children)
-    logo = logos.logo_faces(orig).astype(np.int32) if bevel.signature() else None
+    # the stud logos and the studs are told on the whole import and go along as a face attribute (logos.mark_children)
+    logo = logos.codes_of(orig, copies.OFF).astype(np.int32) if bevel.signature() else None
     _guard(orig, levels, fulls, [i for i in range(len(islands)) if i not in shared], quality)
     yield 0.02, f"{len(islands):,} pieces of {len(islands) - len(shared):,} shapes"
     ACTIVE[0] = True
@@ -1014,9 +1014,9 @@ def join_copies(orig, arr, islands, moves, parts, level, passive, is_cell=None):
         maps.mark_copy(joined, orig)
     if bevelled:
         marked = logos.LOGO_ATTR in joined.attributes
-        n = int((meshparts.attribute_values(joined, logos.LOGO_ATTR) > 0).sum()) if marked else 0
-        joined[copies.LOGO_COUNT] = n
-        if marked and not n:
+        vals = meshparts.attribute_values(joined, logos.LOGO_ATTR)[:, 0] if marked else np.zeros(0, np.int32)
+        logos.count_marks(joined, vals)
+        if marked and not vals.any():
             joined.attributes.remove(joined.attributes[logos.LOGO_ATTR])
     joined.use_fake_user = True
     if copies._COPY_INDEX[0] is not None:

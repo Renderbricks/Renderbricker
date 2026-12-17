@@ -467,7 +467,7 @@ class SegmentWorkers:
                     ob.pop("rb_off", None)
                     ob["rb_show_view"] = 1          # write_cache puts them on the view copy
                     ob["rb_on"] = 1                 # converted in scope - F12 takes it to the render copy
-                if any(ob.get(copies.NOLOGO) for ob in obs + held):
+                if logos.asked(obs + held):
                     without.append((orig, obs + held))
                 fresh |= {(orig.name, lv) for lv in levels}
                 if on_mesh:
@@ -481,7 +481,7 @@ class SegmentWorkers:
                 yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
         except StopIteration as e:
             n = e.value
-        logos.make_versions([orig for orig, _obs in without])       # made here: a worker loads no objects
+        logos.make_versions([(orig, logos.asked(obs)) for orig, obs in without])    # here: a worker loads no objects
         logos.sync_level0(without)                                  # viewport level 0 (logos.py)
         for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
@@ -708,7 +708,7 @@ class LedgerWorkers:
                     ob.pop("rb_off", None)
                     ob["rb_show_view"] = 1          # write_cache puts them on the view copy
                     ob["rb_on"] = 1                 # converted in scope - F12 takes it to the render copy
-                if any(ob.get(copies.NOLOGO) for ob in obs + held):
+                if logos.asked(obs + held):
                     without.append((orig, obs + held))
                 fresh |= {(orig.name, lv) for lv in levels}
                 if on_mesh:
@@ -722,7 +722,7 @@ class LedgerWorkers:
                 yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
         except StopIteration as e:
             n = e.value
-        logos.make_versions([orig for orig, _obs in without])       # made here: a worker loads no objects
+        logos.make_versions([(orig, logos.asked(obs)) for orig, obs in without])    # here: a worker loads no objects
         logos.sync_level0(without)                                  # viewport level 0 (logos.py)
         for orig, obs in without:
             copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")

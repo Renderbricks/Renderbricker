@@ -423,6 +423,12 @@ piece, and other models in the scene are never con­verted by accident.
 3. The **camera icon** marks a col­lec­tion for the render camera: with the camera on, only the marked
    col­lec­tions are shown and rendered.
 
+The **stud icon** in each row shows how the studs of that col­lec­tion's parts appear: with their logo, plain, or not
+at all. A click steps on – Logo, Plain, Off – and the row **Studs** below the list sets the selected col­lec­tion
+directly. Put the parts far from the camera into a col­lec­tion of their own and set it to *Plain* or *Off*: the scene
+needs less memory and the view­port gets faster. A stud that would leave a hole stays. Details in the ref­er­ence,
+section *Studs*.
+
 Parts outside the choice stay as imported; Apply con­verts only what is not up to date.
 
 ### Physicalbricks materials

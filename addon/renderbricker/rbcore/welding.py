@@ -1913,7 +1913,7 @@ def _bake_weld(orig, levels, method_rep=None):
 def bake_levels(orig, levels):
     """Bake further copies of an already processed mesh - the creases are on the original,
     so no rules run: only the subdivision (variant of the existing copies)."""
-    have = copies.copies_by_level(orig) or copies.copies_by_level(orig, True)     # (only the one without logos left)
+    have = next((h for h in copies.copy_versions(orig) if h), {})     # (only a version without logos or studs left)
     variant = next((m.get("rb_variant") for m in have.values() if m.get("rb_variant")), config.SHADING)
     if config.METHOD == "weld" and (not have or any(m.get("rb_method") == "weld" for m in have.values())):
         keep, config.SHADING = config.SHADING, variant       # weld copies: the creases live only in the welded copy
@@ -1948,15 +1948,15 @@ def set_levels(orig, view, render, obs=None):
     copies of other levels that nothing uses. Returns the number of copies baked."""
     if obs is None:
         obs = [o for o in bpy.data.objects if o.type == 'MESH' and copies.original_of(o.data) == orig]
-    had_nologo = bool(copies.copies_by_level(orig, True))
+    had = {st for st in (copies.PLAIN, copies.OFF) if copies.copies_by_level(orig, st)} | logos.asked(obs)
     missing = copies.missing_levels(orig, view, render, obs)
     if missing:
         bake_levels(orig, missing)
     full = copies.copies_by_level(orig)         # a level can be there without logos only: its name all the same
     orig["rb_view"] = (full[view].name if view in full else copies.copy_name(orig.name, view)) if view else ""
     orig["rb_render"] = (full[render].name if render in full else copies.copy_name(orig.name, render)) if render else ""
-    if had_nologo:                              # the new levels get the version the old ones had (logos.py)
-        logos.make_versions([orig])
+    if had:                                     # the new levels get the versions the old ones had (logos.py)
+        logos.make_versions([(orig, had)])
     logos.sync_level0([(orig, obs)])            # viewport level 0: the import without logos (logos.py)
     copies.point_links([o for o in obs if not o.get("rb_off")], orig, "view")
     levels = set(config.PRE_LEVELS) | {view, render}
@@ -2024,16 +2024,17 @@ def finish(orig, obs, made, rep, check=True):
     view = made.get(config.VIEW_LEVEL, orig)
     new = set(made.values())      # by data-block: a copy in the cache file has the same name (run 62)
     old = [m for m in copies.all_copies(orig) if m not in new]
-    without = {}                  # asked for by an object in scope, or by the links of an old version (logos.py)
-    if any(ob.get(copies.NOLOGO) for ob in obs) or any(copies.is_nologo(m) for m in old):
-        without = logos.nologo_of(orig, made)
+    # the versions asked for by an object in scope, or by the links of an old version (logos.py)
+    states = logos.asked(obs) | {copies.stud_state(m) for m in old} - {copies.LOGO}
+    without = logos.cut_of(orig, made, states) if states else {}
     for m in old:
-        m.user_remap(without.get(config.VIEW_LEVEL, view) if copies.is_nologo(m) else view)
+        st = copies.stud_state(m)
+        m.user_remap(next((without[k] for s in range(st, 0, -1) if (k := (config.VIEW_LEVEL, s)) in without), view))
         bpy.data.meshes.remove(m)
     for lv, cp in made.items():
         cp.name = copies.copy_name(orig.name, lv)
-    for lv, cp in without.items():
-        cp.name = copies.copy_name(orig.name, lv, True)
+    for (lv, st), cp in without.items():
+        cp.name = copies.copy_name(orig.name, lv, st)
     orig["rb_view"] = made[config.VIEW_LEVEL].name if config.VIEW_LEVEL else ""
     orig["rb_render"] = made[config.RENDER_LEVEL].name if config.RENDER_LEVEL else ""
     orig.use_fake_user = True

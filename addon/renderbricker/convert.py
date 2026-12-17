@@ -500,7 +500,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         for me, obs in fresh:                  # up to date: only new or switched-off links join the copy
             for ob in obs:
                 ob.pop("rb_off", None)
-        core.make_versions([core.original_of(me) for me, obs in fresh if any(ob.get(core.NOLOGO) for ob in obs)])
+        core.make_versions([(core.original_of(me), st) for me, obs in fresh if (st := core.asked(obs))])
         core.sync_level0([(core.original_of(me), obs) for me, obs in fresh])     # viewport level 0 (logos.py)
         for me, obs in fresh:
             core.point_links(obs, me, "view")

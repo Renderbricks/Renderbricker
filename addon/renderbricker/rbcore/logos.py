@@ -1,24 +1,27 @@
-"""Stud logos per collection (UPDATES #84): which faces of an import are a logo, the copy without them, and which
-objects show it.
+"""Studs per collection (UPDATES #84, studs-off): which faces of an import are a logo or a stud, the versions without
+them, and which objects show them.
 
-A copy can have a second version: the same mesh less the children of the import's logo faces, cut out of the finished
-copy - no rules, no subdivision. It is told by copies.NOLOGO on the mesh and copies.NOLOGO_TAIL on the name; the copy
-with logos keeps its name and stays what rb_view / rb_render name. The switch is a property of the collection
-(copies.NOLOGO, absent: logos on), the objects carry the same mark. The import is only read here."""
+A copy can have two more versions: Plain, the same mesh less the children of the import's logo faces, and Off, less
+the studs that can go and their letters too - cut out of the finished copy, or out of the Plain version - no rules, no
+subdivision. They are told by the state copies.NOLOGO on the mesh (1 Plain, 2 Off) and copies.TAILS on the name; the
+copy with logos keeps its name and stays what rb_view / rb_render name. The state is a property of the collection
+(copies.NOLOGO, absent: Logo), the objects carry the same mark. The import is only read here."""
 import contextlib
 
 import bmesh
 import bpy
 import numpy as np
 
-from . import bevel, checks, config, copies, creases, cutting, linked, meshparts, workscene
+from . import bevel, checks, config, copies, creases, cutting, linked, meshparts, studs, workscene
 
-LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy: 1 on the children of a logo face
+LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy, per child: codes_of (1 logo, 2 Off)
 GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
 GATE_SIZE = 2 * 3 ** .5 * (GATE_RADIUS + GATE_BASE)      # no island with a larger bounding box can be one
 STEP = 50                               # parts per step of the progress bar; their versions are cut together
 SEAM = 0.01                             # two open borders this close are one seam (letters sit 0-0.003 off the stud)
 _MASKS = {}                             # mesh name -> (source_hash, mask, cut): the answers of this session
+_LETTERS = {}                           # mesh name -> (source_hash, letters and gate marks, also on a cut surface)
+_CODES = {}                             # mesh name -> (source_hash, removal codes)
 _SHAPES = {}                            # shape of an island, wherever it lies -> the normal of a letter or None
 
 
@@ -54,10 +57,56 @@ def logo_faces(orig):
         return hit[1]
     mask = np.zeros(len(orig.polygons), bool)
     cut = bool(len(mask)) and _find_logos(orig, mask)
+    _LETTERS[orig.name] = (src, mask.copy())
     if cut:
         mask[:] = False
     _MASKS[orig.name] = (src, mask, cut)
     return mask
+
+
+def removal(orig):
+    """Per face of the import (int8): 0 stays, 1 a stud logo - Plain and Off take it (logo_faces) -, 2 only Off takes
+    it:
+    a stud of the importer or one built into the part with a closed surface under it (studs.py) and the letters on that
+    stud, also letters on a cut surface, which go only with their stud. A stud over an open surface stays and keeps
+    what Plain leaves it."""
+    src = copies.source_hash(orig)
+    hit = _CODES.get(orig.name)
+    if hit is not None and hit[0] == src and len(hit[1]) == len(orig.polygons):
+        return hit[1]
+    codes = logo_faces(orig).astype(np.int8)
+    isl, go = studs.stud_islands(orig)
+    if any(go):
+        letters = np.flatnonzero(_LETTERS[orig.name][1])
+        centre = None
+        if len(letters):
+            co, _ev, lv, _le, ls, lt = meshparts.topology(orig)
+            loops = meshparts.face_loops(ls, lt, letters)
+            first = np.concatenate(([0], np.cumsum(lt[letters])[:-1]))
+            centre = np.add.reduceat(co[lv[loops]].astype(np.float64), first)
+            centre /= lt[letters][:, None]
+        for f, g, (base, up), own in zip(isl, go, studs.stud_frames(orig), studs.stud_letters(orig), strict=True):
+            if not g:
+                continue
+            codes[f] = 2
+            if own is not None:                         # a stud built into the part: the letters on its cap
+                codes[own] = 2
+            elif centre is not None:
+                d = centre - base
+                h = d @ up
+                r = np.linalg.norm(d - h[:, None] * up, axis=1)
+                codes[letters[(h > 0) & (h < studs.HEIGHT + 0.5) & (r < studs.DIAMETER / 2)]] = 2
+    _CODES[orig.name] = (src, codes)
+    return codes
+
+
+def state_faces(orig, state):
+    """The faces of the import a version of `state` (0 Logo, 1 Plain, 2 Off) lacks, as a mask."""
+    if state <= 0:
+        return np.zeros(len(orig.polygons), bool)
+    if state == 1:
+        return logo_faces(orig).copy()
+    return removal(orig) > 0
 
 
 def surface_cut(orig):
@@ -142,61 +191,86 @@ def _blocks(orig, cp, faces=None):
     return np.repeat((logo_faces(orig) if faces is None else faces)[owner], kids)
 
 
-def child_mask(orig, cp, faces=None):
-    """The faces of the copy that belong to a logo, as a mask; None when the copy does not say it (bevelled by an
-    older version)."""
+def codes_of(orig, state=copies.OFF):
+    """Per face of the import (int8), what the versions take: 1 Plain and Off (the logo faces, logo_faces), 2 Off only
+    (the studs that can go and the letters on a cut surface that go with them) - the faces a version of state s lacks
+    are those with 0 < code <= s (state_faces). Up to Plain the stud detector is never started."""
+    logo = logo_faces(orig)
+    if int(state) <= copies.PLAIN:
+        return logo.astype(np.int8)
+    return np.where(logo, 1, np.where(removal(orig) > 0, 2, 0)).astype(np.int8)
+
+
+def child_mask(orig, cp, state=copies.PLAIN, codes=None):
+    """The faces of the copy `cp` to take out for the version of `state` (True: Plain), as a mask: the children of
+    the import's faces whose code (codes_of) lies above the state of `cp` and up to `state`. None when a bevelled copy
+    does not say it (bevelled by an older version: no LOGO_COUNT for Plain, no STUD_COUNT for Off). codes: codes_of,
+    where the caller has them (a mask of the logo faces counts as codes 1)."""
+    if isinstance(state, np.ndarray):           # (orig, cp, logo faces) as before the states
+        state, codes = copies.PLAIN, state
+    state, have = int(state), copies.stud_state(cp)
     if not bevel.is_bevelled(cp):
-        return _blocks(orig, cp, faces)
+        c = codes_of(orig, state) if codes is None else np.asarray(codes).astype(np.int8)
+        return _blocks(orig, cp, (c > have) & (c <= state))
+    counts = [copies.LOGO_COUNT if s == copies.PLAIN else copies.STUD_COUNT for s in range(have + 1, state + 1)]
+    if any(k not in cp for k in counts):
+        return None
     if LOGO_ATTR in cp.attributes:
-        return meshparts.attribute_values(cp, LOGO_ATTR)[:, 0] > 0
-    return np.zeros(len(cp.polygons), bool) if copies.LOGO_COUNT in cp else None
+        v = meshparts.attribute_values(cp, LOGO_ATTR)[:, 0]
+        return (v > have) & (v <= state)
+    return np.zeros(len(cp.polygons), bool)
 
 
 def mark_children(orig, cp):
-    """Mark the children of the logo faces on a copy that is about to be bevelled: the bevel changes the layout the
-    faces are told by."""
+    """Mark the children of the logo and stud faces on a copy that is about to be bevelled (codes_of: 1 Plain and
+    Off take it, 2 Off only), with both counts: the bevel changes the layout the faces are told by. Only with Edges:
+    Bevel - the stud detector runs here for every part, so that Off never waits for the next Apply."""
     if LOGO_ATTR in orig.attributes or LOGO_ATTR in cp.attributes:
         return                          # a batch of a large mesh: the whole mesh's answer came with it (batches.py)
-    mask = _blocks(orig, cp)
-    if mask is None:
+    vals = _blocks(orig, cp, codes_of(orig, copies.OFF))
+    if vals is None:
         return
-    cp[copies.LOGO_COUNT] = int(mask.sum())
-    if mask.any():
-        cp.attributes.new(LOGO_ATTR, 'INT', 'FACE').data.foreach_set("value", mask.astype(np.intc))
+    count_marks(cp, vals)
+    if vals.any():
+        cp.attributes.new(LOGO_ATTR, 'INT', 'FACE').data.foreach_set("value", vals.astype(np.intc))
 
 
-# ------------------------------------------------------------------------------------------- the version without logos
-def _plan(orig, fulls):
-    """Which of the copies `fulls` {key: copy} get a version without the children of the logo faces: ({key: (copy,
-    mask of those children, logo faces)}, {key: why not}) - "none", the part has no logo, "cut", it has no surface
-    under them, "later", the copy does not say which faces are one. The import is looked at once for all of them."""
-    todo, why, faces = {}, {}, None
-    for key, full in fulls.items():
-        plain = not bevel.is_bevelled(full)
-        if plain and faces is None:
-            faces = logo_faces(orig)
-        mask = child_mask(orig, full, faces if plain else None)
-        if mask is None:
-            why[key] = "later"
-        elif mask.any():
-            todo[key] = full, mask, faces if plain else None
-        else:
-            why[key] = "cut" if (_MASKS[orig.name][2] if faces is not None else surface_cut(orig)) else "none"
-    return todo, why
+def count_marks(cp, vals):
+    """LOGO_COUNT and STUD_COUNT of a copy from the codes of its faces."""
+    cp[copies.LOGO_COUNT] = int(np.count_nonzero(vals == 1))
+    cp[copies.STUD_COUNT] = int(np.count_nonzero(vals == 2))
 
 
-def _finish(orig, full, mask, faces, cut):
-    """Marks and notes of the new version `cut` of the copy `full`."""
-    cut[copies.NOLOGO] = 1
+# ---------------------------------------------------------------------------------- the versions without logos or studs
+def _reason(orig, state, known=False):
+    """Why a copy gets no version of `state` though it was asked: "cut" (Plain: no surface under the letters), "kept"
+    (Off: the part has studs, none can go - logo_steps counts them as hollow or open), else "none" (nothing to take: no
+    logo, for Off no stud either). known: logo_faces was just asked (no second look)."""
+    if state == copies.OFF and studs.stud_islands(orig)[0]:
+        return "kept"
+    return "cut" if state == copies.PLAIN and (_MASKS[orig.name][2] if known else surface_cut(orig)) else "none"
+
+
+def _lost(codes, state):
+    """The faces of the import a version of `state` lacks, from codes_of."""
+    return (codes > 0) & (codes <= state)
+
+
+def _finish(orig, src, mask, state, cut, codes=None):
+    """Marks and notes of the new version `cut` of state `state`, cut from the copy `src` (the copy with logos or a
+    lower version). codes: codes_of, where the caller has them."""
+    cut[copies.NOLOGO] = state
     cut.use_fake_user = True                        # the render version has no user (as copies.bake_copy)
-    if LOGO_ATTR in cut.attributes:
-        cut.attributes.remove(cut.attributes[LOGO_ATTR])
-    if faces is not None:                           # what Check needs (a bevelled copy carries its verdicts)
-        cut[checks.NOLOGO_FACES] = _runs(faces)
-        flat, tv = list(full.get("rb_tv", [])), []  # the T points: (point of the copy, face of the import)
-        kept = np.zeros(len(full.vertices) if flat else 0, bool)
+    if LOGO_ATTR in cut.attributes and (state >= copies.OFF
+                                        or not (meshparts.attribute_values(cut, LOGO_ATTR)[:, 0] > state).any()):
+        cut.attributes.remove(cut.attributes[LOGO_ATTR])    # a Plain version keeps the marks Off still needs
+    if not bevel.is_bevelled(src):                  # what Check needs (a bevelled copy carries its verdicts)
+        lost = state_faces(orig, state) if codes is None else _lost(codes, state)
+        cut[checks.NOLOGO_FACES] = _runs(lost)      # every face of the import it lost
+        flat, tv = list(src.get("rb_tv", [])), []   # the T points: (point of the copy, face of the import)
+        kept = np.zeros(len(src.vertices) if flat else 0, bool)
         if flat:
-            kept[meshparts.corner_verts(full)[np.repeat(~mask, meshparts.face_sizes(full))]] = True
+            kept[meshparts.corner_verts(src)[np.repeat(~mask, meshparts.face_sizes(src))]] = True
         verts = np.flatnonzero(kept)
         for v, host in zip(flat[0::2], flat[1::2], strict=True):
             j = int(np.searchsorted(verts, v))
@@ -207,33 +281,80 @@ def _finish(orig, full, mask, faces, cut):
         copies._COPY_INDEX[0].setdefault(orig.name, []).append(cut)
 
 
+def asked(obs):
+    """The cut states (1 Plain, 2 Off) the objects `obs` carry."""
+    return {copies.stud_state(o) for o in obs} - {copies.LOGO}
+
+
+def _job(job):
+    """(original, states) of a job; a bare original asks for Plain (as before the states)."""
+    if isinstance(job, tuple):
+        return job[0], sorted({int(s) for s in job[1]} - {copies.LOGO})
+    return job, [copies.PLAIN]
+
+
+def cut_of(orig, made, states):
+    """{(level, state): version} of freshly baked copies {level: mesh}, for the viewport and the render level and the
+    cut states `states`, all cut from the copies with logos."""
+    work, states, codes = [], sorted({int(s) for s in states} - {copies.LOGO}), None
+    for st in states:
+        for lv in sorted({config.VIEW_LEVEL, config.RENDER_LEVEL} - {0}):
+            if lv in made:
+                if codes is None and not bevel.is_bevelled(made[lv]):
+                    codes = codes_of(orig, states[-1])      # the import is looked at once for all of them
+                mask = child_mask(orig, made[lv], st, None if bevel.is_bevelled(made[lv]) else codes)
+                if mask is not None and mask.any():
+                    work.append(((lv, st), made[lv], mask, st))
+    cuts = cutting.without_faces([(full, mask, f"{full.name}~{st}") for _k, full, mask, st in work])
+    for (_k, full, mask, st), cut in zip(work, cuts, strict=True):
+        _finish(orig, full, mask, st, cut, codes)
+    return {k: cut for (k, *_rest), cut in zip(work, cuts, strict=True)}
+
+
 def nologo_of(orig, made):
-    """{level: version without logos} of freshly baked copies {level: mesh}, for the viewport and the render level."""
-    todo, _why = _plan(orig, {lv: made[lv] for lv in {config.VIEW_LEVEL, config.RENDER_LEVEL} - {0} if lv in made})
-    cuts = cutting.without_faces([(full, mask, full.name + "~nl") for full, mask, _f in todo.values()])
-    for (full, mask, faces), cut in zip(todo.values(), cuts, strict=True):
-        _finish(orig, full, mask, faces, cut)
-    return dict(zip(todo, cuts, strict=True))
+    """{level: Plain version} of freshly baked copies {level: mesh} (cut_of for Plain, as before the states)."""
+    return {lv: cut for (lv, _st), cut in cut_of(orig, made, [copies.PLAIN]).items()}
 
 
-def make_versions(origs):
-    """The missing versions without logos of the viewport and the render copies of `origs`, cut together (cutting.py).
-    Returns {original: why one of its copies has none: "none", "cut" or "later"} - an original not in it has them."""
-    out, jobs = {}, []
-    for orig in origs:
-        fulls = {}
+def make_versions(jobs):
+    """The missing versions of the viewport and the render copies of jobs [(original, states)] (a bare original: Plain),
+    cut together (cutting.py), each from the nearest lower version of its level in the file: Off from Plain bakes
+    nothing. Returns {original: why one of its copies has none: "none", "cut" or "later"} - an original not in it has
+    them. A copy with logos that left the file is brought back before (_bring_back, Apply)."""
+    out, work = {}, []
+    for job in jobs:
+        orig, states = _job(job)
+        codes = None                        # the import is looked at once for all its copies (codes_of)
         for name in sorted({orig.get("rb_view", ""), orig.get("rb_render", "")} - {""}):
-            full = bpy.data.meshes.get((name, None))
-            if full is not None and bpy.data.meshes.get((name + copies.NOLOGO_TAIL, None)) is None:
-                fulls[name] = full
-        todo, why = _plan(orig, fulls)
-        jobs += [(orig, *job) for job in todo.values()]
-        if why:
-            out[orig] = list(why.values())[-1]
-    cuts = cutting.without_faces([(full, mask, full.name + copies.NOLOGO_TAIL) for _o, full, mask, _f in jobs])
-    for (orig, full, mask, faces), cut in zip(jobs, cuts, strict=True):
-        _finish(orig, full, mask, faces, cut)
+            for st in states:
+                if bpy.data.meshes.get((name + copies.TAILS[st], None)) is not None:
+                    continue
+                src = next((m for t in range(st - 1, -1, -1)
+                            if (m := bpy.data.meshes.get((name + copies.TAILS[t], None))) is not None), None)
+                if src is None:
+                    continue
+                plain = not bevel.is_bevelled(src)
+                if plain and codes is None:
+                    codes = codes_of(orig, states[-1])
+                mask = child_mask(orig, src, st, codes if plain else None)
+                if mask is None:
+                    out[orig] = "later"
+                elif mask.any():
+                    work.append((orig, src, mask, st, name + copies.TAILS[st], codes if plain else None))
+                else:
+                    out[orig] = _reason(orig, st, codes is not None)
+    cuts = cutting.without_faces([(src, mask, name) for _o, src, mask, _st, name, _c in work])
+    for (orig, src, mask, st, _name, codes), cut in zip(work, cuts, strict=True):
+        _finish(orig, src, mask, st, cut, codes)
     return out
+
+
+def studs_kept(orig):
+    """(hollow, open): the studs of the import that stay under Off - built-in ones with a ring for a cap, and those with
+    no closed surface under them (studs.py, sheet B)."""
+    go, hollow = studs.stud_islands(orig)[1], studs.stud_hollow(orig)
+    ring = sum(1 for g, h in zip(go, hollow, strict=True) if not g and h)
+    return ring, sum(1 for g in go if not g) - ring
 
 
 def _runs(faces):
@@ -244,53 +365,63 @@ def _runs(faces):
 
 # -------------------------------------------------------------------------------------- the import without logos
 def needs_level0(orig, obs):
-    """The viewport shows the import itself - the part is not converted, or viewport level 0 - and one of its
-    objects `obs` is to show no stud logos: the part needs its import without them (copies.level0). A linked import
-    gets its stand-in first (linked.py)."""
-    return orig.library is None and not orig.get("rb_view") and any(o.get(copies.NOLOGO) for o in obs)
+    """The states whose import without logos or studs (copies.level0) the part needs: the viewport shows the import
+    itself - the part is not converted, or viewport level 0 - and objects of `obs` ask for those states. A linked
+    import gets its stand-in first (linked.py)."""
+    if orig.library is not None or orig.get("rb_view"):
+        return set()
+    return asked(obs)
 
 
-def make_level0(origs):
-    """The imports without their logo faces of `origs` that are missing or come from an import edited since
-    (rb_src), cut together (cutting.py). The import is only read; what showed an old mesh shows the new one.
-    Returns {original: why it has none: "none" or "cut"}."""
-    out, jobs = {}, []
-    for orig in origs:
-        faces = logo_faces(orig)
-        src, _mask, holes = _MASKS[orig.name]
-        old = copies.level0(orig)
-        if faces is None or not faces.any():
-            out[orig] = "cut" if holes else "none"
-            if old is not None:                         # the edit took the logos away
-                old.user_remap(orig)
-                bpy.data.meshes.remove(old)
-                if not (orig.get("rb_view") or orig.get("rb_render")):
-                    orig.use_fake_user = False
-        elif old is None or old.get("rb_src") != src:
-            jobs.append((orig, faces, src, old))
-    cuts = cutting.without_faces([(orig, faces, orig.name + "~L0") for orig, faces, _src, _old in jobs])
-    for (orig, faces, src, old), cut in zip(jobs, cuts, strict=True):
+def make_level0(jobs):
+    """The imports without their logo faces (Plain) or without studs and logos (Off) of jobs [(original, states)] (a
+    bare original: Plain) that are missing or come from an import edited since (rb_src), cut together (cutting.py) from
+    the import. The import is only read; what showed an old mesh shows the new one. Returns {original: why it has
+    none: "none" or "cut"}."""
+    out, work, emptied = {}, [], set()
+    for job in jobs:
+        orig, states = _job(job)
+        if not states:
+            continue
+        codes = codes_of(orig, states[-1])
+        src = _MASKS[orig.name][0]                      # the fingerprint logo_faces just took
+        for st in states:
+            faces = _lost(codes, st)
+            old = copies.level0(orig, st)
+            if not faces.any():
+                out[orig] = _reason(orig, st, True)
+                if old is not None:                     # the edit took the logos away
+                    old.user_remap(orig)
+                    bpy.data.meshes.remove(old)
+                    emptied.add(orig)
+            elif old is None or old.get("rb_src") != src:
+                work.append((orig, st, faces, src, old))
+    cuts = cutting.without_faces([(orig, faces, f"{orig.name}~L0~{st}") for orig, st, faces, _src, _old in work])
+    for (orig, st, faces, src, old), cut in zip(work, cuts, strict=True):
         for key in [k for k in cut.keys() if k.startswith("rb_")]:
             del cut[key]                                # the import's own: rb_view, rb_render, the cache's holds
-        cut["rb_original"], cut["rb_level"], cut[copies.NOLOGO], cut["rb_src"] = orig.name, 0, 1, src
+        cut["rb_original"], cut["rb_level"], cut[copies.NOLOGO], cut["rb_src"] = orig.name, 0, st, src
         cut[checks.NOLOGO_FACES] = _runs(faces)
         cut.use_fake_user = True
         copies.strip_copy(cut)
         if old is not None:
             old.user_remap(cut)
             bpy.data.meshes.remove(old)
-        cut.name = copies.copy_name(orig.name, 0, True)
-    for orig in origs:
-        if copies.level0(orig) is not None:
-            orig.use_fake_user = True       # its objects all show the mesh without logos: unused, the import would
-    return out                              # not be saved (as Apply keeps a converted import, welding.finish)
+        cut.name = copies.copy_name(orig.name, 0, st)
+    for job in jobs:
+        orig = _job(job)[0]
+        if copies.level0s(orig):
+            orig.use_fake_user = True       # its objects all show a mesh without logos: unused, the import would
+        elif orig in emptied and not (orig.get("rb_view") or orig.get("rb_render")):   # not be saved (as Apply
+            orig.use_fake_user = False      # keeps a converted import, welding.finish)
+    return out
 
 
 def sync_level0(groups):
     """Before the objects of (original, its objects) are pointed at their meshes - Apply, a level change, an edited
-    import: the imports without logos they need are made, or made again. Those nobody needs any more go with
+    import: the imports without logos or studs they need are made, or made again. Those nobody needs any more go with
     release_versions / release_level0, once the objects have left them."""
-    return make_level0([orig for orig, obs in groups if needs_level0(orig, obs)])
+    return make_level0([(orig, st) for orig, obs in groups if (st := needs_level0(orig, obs))])
 
 
 def users_of(orig):
@@ -302,7 +433,7 @@ def users_of(orig):
 def settle_level0(orig, obs):
     """After the objects `obs` of `orig` were pointed at their meshes: the import without logos goes when nothing
     shows it and the part does not need it (every object of the part is asked, not only `obs`)."""
-    if copies.level0(orig) is None:
+    if not copies.level0s(orig):
         return 0
     return release_level0([(orig, users_of(orig))])
 
@@ -320,45 +451,54 @@ def release_unused_level0():
 
 
 def release_level0(groups):
-    """Remove the imports without logos of (original, its objects) that no object shows and no part needs."""
-    gone = [(orig, z) for orig, obs in groups if (z := copies.level0(orig)) is not None and copies.real_users(z) == 0
-            and not needs_level0(orig, obs)]
-    for orig, _z in gone:
-        if not (orig.get("rb_view") or orig.get("rb_render")):
+    """Remove the imports without logos or studs of (original, its objects) that no object shows and no part needs."""
+    gone, left = [], {}
+    for orig, obs in groups:
+        zs = copies.level0s(orig)
+        if not zs:
+            continue
+        need = needs_level0(orig, obs)
+        go = [z for z in zs if copies.real_users(z) == 0 and copies.stud_state(z) not in need]
+        gone += go
+        left[orig] = len(zs) - len(go)
+    for orig, n in left.items():
+        if not n and not (orig.get("rb_view") or orig.get("rb_render")):
             orig.use_fake_user = False      # make_level0 kept it; a converted import keeps Apply's
     if gone:
-        bpy.data.batch_remove([z for _orig, z in gone])
+        bpy.data.batch_remove(gone)
     return len(gone)
 
 
 # --------------------------------------------------------------------------------------------- collections and objects
-def off_collections():
-    """The collections whose parts lose their logos: switched off themselves, or all their parents are - as Blender
-    hides what lies in a hidden collection."""
-    flagged = {c for c in bpy.data.collections if c.get(copies.NOLOGO)}
-    if not flagged:
-        return set()
+def collection_states():
+    """{collection: its stud state} of the collections whose parts show less than Logo: the higher of its own state
+    and the lowest of its parents' - as Blender hides what lies in a hidden collection (two states: off when switched
+    off itself or all its parents are)."""
+    own = {c: copies.stud_state(c) for c in bpy.data.collections if c.get(copies.NOLOGO)}
+    if not own:
+        return {}
     parents = {}
     for c in list(bpy.data.collections) + [sc.collection for sc in bpy.data.scenes]:
         for ch in c.children:
             parents.setdefault(ch, []).append(c)
     memo = {}
 
-    def is_off(c):
+    def state_of(c):
         if c not in memo:
-            memo[c] = False
-            memo[c] = c in flagged or (c in parents and all(is_off(p) for p in parents[c]))
+            memo[c] = copies.LOGO                   # a circle counts as Logo
+            up = min((state_of(p) for p in parents[c]), default=copies.LOGO) if c in parents else copies.LOGO
+            memo[c] = max(own.get(c, copies.LOGO), up)
         return memo[c]
-    return {c for c in bpy.data.collections if is_off(c)}
+    return {c: st for c in bpy.data.collections if (st := state_of(c))}
 
 
 def sync_logo_state(obs):
-    """Write the collections' switches on the objects: without logos is an object whose collections are all off.
+    """Write the collections' states on the objects: an object shows the lowest state of its collections.
     Collections outside the scenes (Blender's RigidBodyWorld) count only for an object that lies in no other.
-    Returns the objects whose state changed - an override object may have lost its mark and still show no logos."""
-    off = off_collections()
+    Returns the objects whose state changed - an override object may have lost its mark and still show a version."""
+    states = collection_states()
     inside, outside = {}, {}
-    if off:                                         # one pass over the collections, not users_collection per object
+    if states:                                      # one pass over the collections, not users_collection per object
         scenes = {c for sc in bpy.data.scenes for c in [sc.collection, *sc.collection.children_recursive]}
         for c in scenes | set(bpy.data.collections):
             where = inside if c in scenes else outside
@@ -367,14 +507,15 @@ def sync_logo_state(obs):
     changed = []
     for ob in obs:
         colls = inside.get(ob) or outside.get(ob)
-        want = bool(colls) and all(c in off for c in colls)
-        marked = bool(ob.get(copies.NOLOGO))
-        if want and not marked:
-            ob[copies.NOLOGO] = 1
-            changed.append(ob)
-        elif not want and copies.wants_nologo(ob):
-            if marked:
+        want = min(states.get(c, copies.LOGO) for c in colls) if colls else copies.LOGO
+        marked = copies.stud_state(ob)
+        if want != marked:
+            if want:
+                ob[copies.NOLOGO] = want
+            else:
                 del ob[copies.NOLOGO]
+            changed.append(ob)
+        elif want != copies.wants_state(ob):
             changed.append(ob)
     return changed
 
@@ -387,9 +528,10 @@ def marks_on_load():
 
 
 def release_versions(origs=None, users=None, keep_full=False):
-    """Remove the versions no object asks for (a scene without the cache file: they would only cost memory). The copy
-    with logos goes when all objects of the part are without and that version is there, the version without when none
-    is. `users`: {original: its objects}. keep_full: the copies with logos stay. Returns the number removed."""
+    """Remove the versions no object asks for (a scene without the cache file: they would only cost memory). A version
+    goes when no object of the part shows it - asks for its state, or for a higher one whose version is not there; the
+    copy with logos also only when every object's version is there and not keep_full. `users`: {original: its
+    objects}. Returns the number removed."""
     if origs is None:
         origs = {copies.original_of(m) for m in bpy.data.meshes
                  if m.get(copies.NOLOGO) and m.library is None and m.override_library is None}
@@ -403,35 +545,39 @@ def release_versions(origs=None, users=None, keep_full=False):
     gone = []
     for orig in origs:
         obs = users.get(orig, ())
-        wants_nl = any(copies.wants_nologo(o) for o in obs)
-        wants_full = not obs or any(not copies.wants_nologo(o) for o in obs)
+        states = {copies.wants_state(o) for o in obs}
         for name in {orig.get("rb_view", ""), orig.get("rb_render", "")} - {""}:
-            full = bpy.data.meshes.get((name, None))
-            cut = bpy.data.meshes.get((name + copies.NOLOGO_TAIL, None))
-            if full is not None and cut is not None and not wants_full and not keep_full:
-                gone.append(full)
-            if cut is not None and not wants_nl:
-                gone.append(cut)
+            have = [bpy.data.meshes.get((name + t, None)) for t in copies.TAILS]
+            serves = {next((t for t in range(st, -1, -1) if have[t] is not None), None) for st in states}
+            for t in (copies.PLAIN, copies.OFF):
+                if have[t] is not None and t not in serves:
+                    gone.append(have[t])
+            if have[copies.LOGO] is not None and obs and copies.LOGO not in serves and not keep_full:
+                gone.append(have[copies.LOGO])
     gone = [m for m in gone if m.library is None and m.override_library is None and copies.real_users(m) == 0]
     bpy.data.batch_remove(gone)
     return len(gone) + release_level0([(orig, users.get(orig, ())) for orig in origs])
 
 
 # --------------------------------------------------------------------------------------------------------- the click
-def logo_steps(coll, off, keep_full=False):
-    """Switch the stud logos of a collection off or on: generator (fraction, text). Returns the report {off, objects,
-    parts: switched; none: parts without a logo; cut: parts that keep theirs (surface_cut); shared: objects another
-    collection keeps as they are; later: parts bevelled by an older version; pending: linked imports that got no
-    stand-in; linked: copies from the cache file; baked: copies made again; short: parts skipped for memory}.
-    Nothing is written to disk. Stopped in between, the collection and the objects say what is wanted and Apply
-    makes the rest so."""
+def logo_steps(coll, state, keep_full=False):
+    """Set the stud state of a collection - 0 Logo, 1 Plain (True), 2 Off: generator (fraction, text). Returns the
+    report {state; off: state above Logo; objects, parts: switched; none: parts without a logo (Off: without a stud
+    either); cut: parts that keep their logos (surface_cut); kept: parts whose studs all stay (Off); open: studs that
+    stay (no closed surface under them); hollow: hollow built-in studs that stay (sheet B);
+    shared: objects another collection keeps as they are - shared_more: they show more of their studs, shared_less:
+    less; later: parts bevelled by an older version; pending: linked imports that got no stand-in; linked: copies from
+    the cache file; baked: copies made again; short: parts skipped for memory}. Nothing is written to disk. Stopped in
+    between, the collection and the objects say what is wanted and Apply makes the rest so."""
+    state = min(max(int(state), copies.LOGO), copies.OFF)
+    off = state > copies.LOGO
     if off:
-        coll[copies.NOLOGO] = 1
+        coll[copies.NOLOGO] = state
         if coll.override_library is not None:       # else the switch is lost when the file is opened again
             try:
                 coll.property_overridable_library_set(f'["{copies.NOLOGO}"]', True)
             except (TypeError, RuntimeError, AttributeError) as e:
-                print(f"Stud Logos: {coll.name} may forget its switch ({e})", flush=True)
+                print(f"Studs: {coll.name} may forget its switch ({e})", flush=True)
     elif copies.NOLOGO in coll:
         del coll[copies.NOLOGO]
     yield 0.0, "collecting the parts"
@@ -442,7 +588,7 @@ def logo_steps(coll, off, keep_full=False):
                                      and o.type == 'MESH' and o.data is not None and o.library is None])
     to_stand_in = {}                    # a linked import gets its stand-in the way Apply makes it (linked.py)
     for o in changed:
-        if o.get(copies.NOLOGO) and o.data.library is not None:
+        if copies.stud_state(o) and o.data.library is not None:
             to_stand_in.setdefault(o.data, []).append(o)
     if to_stand_in:
         linked.stand_ins(to_stand_in)
@@ -454,9 +600,11 @@ def logo_steps(coll, off, keep_full=False):
             users.setdefault(copies.original_of(o.data), []).append(o)
     todo = {orig: gobs for orig, gobs in groups.items() if orig.get("rb_view") or orig.get("rb_render")}
     stay = [orig for orig in groups if orig.library is not None]     # a linked import without a stand-in
-    rep = {"off": off, "objects": sum(len(g) for orig, g in groups.items() if orig not in stay),
-           "parts": len(groups) - len(stay), "none": 0, "cut": 0,
-           "shared": sum(1 for o in obs if bool(o.get(copies.NOLOGO)) != off), "later": 0,
+    shown = [copies.stud_state(o) for o in obs]
+    rep = {"state": state, "off": off, "objects": sum(len(g) for orig, g in groups.items() if orig not in stay),
+           "parts": len(groups) - len(stay), "none": 0, "cut": 0, "kept": 0, "open": 0, "hollow": 0,
+           "shared": sum(1 for st in shown if st != state), "shared_more": sum(1 for st in shown if st < state),
+           "shared_less": sum(1 for st in shown if st > state), "later": 0,
            "pending": len(stay), "linked": 0, "baked": 0, "short": []}
     began = copies._COPY_INDEX[0] is None
     if began:
@@ -465,12 +613,17 @@ def logo_steps(coll, off, keep_full=False):
         yield from _bring_back({orig: users[orig] for orig in todo}, rep)
         parts = [(orig, gobs) for orig, gobs in groups.items() if orig not in stay]
         for i in range(0, len(parts), STEP):
-            yield 0.7 + 0.25 * i / len(parts), f"stud logos {'off' if off else 'on'} {i} / {len(parts)}"
-            asked = [(orig, gobs) for orig, gobs in parts[i:i + STEP] if any(o.get(copies.NOLOGO) for o in gobs)]
-            why = sync_level0(asked)
-            why.update(make_versions([orig for orig, _gobs in asked if orig in todo]))
+            yield 0.7 + 0.25 * i / len(parts), f"studs {('with logo', 'plain', 'off')[state]} {i} / {len(parts)}"
+            some = [(orig, gobs) for orig, gobs in parts[i:i + STEP] if asked(gobs)]
+            why = sync_level0(some)
+            why.update(make_versions([(orig, asked(gobs)) for orig, gobs in some if orig in todo]))
             for reason in why.values():
                 rep[reason] += 1
+            for orig, gobs in some:
+                if copies.OFF in asked(gobs):
+                    ring, open_ = studs_kept(orig)
+                    rep["hollow"] += ring
+                    rep["open"] += open_
             for orig, gobs in parts[i:i + STEP]:
                 copies.point_links([o for o in gobs if not o.get("rb_off")], orig, "view")
         release_versions([orig for orig, _gobs in parts], users, keep_full)
@@ -487,7 +640,7 @@ def back_to_linked(origs):
     gone = []
     for orig in origs:
         if copies.is_stand_in(orig) and not (orig.get("rb_view") or orig.get("rb_render")) \
-                and copies.level0(orig) is None:
+                and not copies.level0s(orig):
             linked.restore_linked(orig, [o for o in users_of(orig) if o.data == orig])
             if copies.real_users(orig) == 0:
                 gone.append(orig)
@@ -531,13 +684,16 @@ def _bring_back(users, rep):
 
 def _gone(groups, levels=None):
     """{original: names of its copies with logos that one of its objects needs and this file does not have} of
-    (original, objects). levels: instead of those rb_view / rb_render name."""
+    (original, objects): an object asks for Logo, or for a state with no version of it and no lower one in the file
+    to be cut from. levels: instead of those rb_view / rb_render name."""
     need = {}
     for orig, obs in groups:
         wanted = ({copies.copy_name(orig.name, lv) for lv in levels if lv} if levels is not None
                   else {orig.get("rb_view", ""), orig.get("rb_render", "")} - {""})
-        names = [n for n in sorted(wanted) if bpy.data.meshes.get((n, None)) is None]
-        if names and any(not o.get(copies.NOLOGO) for o in obs):
+        states = {copies.stud_state(o) for o in obs}
+        names = [n for n in sorted(wanted) if bpy.data.meshes.get((n, None)) is None and any(
+            all(bpy.data.meshes.get((n + copies.TAILS[t], None)) is None for t in range(st + 1)) for st in states)]
+        if names:
             need[orig] = names
     return need
 

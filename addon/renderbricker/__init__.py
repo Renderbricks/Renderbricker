@@ -78,7 +78,7 @@ _sys.modules[__name__].__class__ = _Package
 classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Settings, props.MECSUB_UL_collections,
            props.MECSUB_OT_collection_add, props.MECSUB_OT_collection_remove, props.MECSUB_OT_collection_clear,
            props.MECSUB_MT_collection_add, props.MECSUB_MT_collection_remove, logfile.MECSUB_OT_open_log, convert.MECSUB_OT_apply, convert.MECSUB_OT_check, convert.MECSUB_OT_levels, operators.MECSUB_OT_toggle,
-           operators.MECSUB_OT_logos,
+           operators.MECSUB_OT_studs,
            operators.MECSUB_OT_remove, operators.MECSUB_OT_clear_scene, operators.MECSUB_OT_select,
            operators.MECSUB_OT_headless,
            materials_ui.MECSUB_OT_material_system, materials_ui.MECSUB_OT_materials_reconcile,
@@ -204,6 +204,10 @@ def register():
     logo = os.path.join(os.path.dirname(__file__), "icons", "renderbricks_logo.png")
     if os.path.isfile(logo):
         pc.load("logo", logo, 'IMAGE')
+    for name in panels.STUD_ICONS:              # the row icon of the collection list: Logo, Plain, Off (32 px: the
+        png = os.path.join(os.path.dirname(__file__), "icons", name + ".png")   # size of a previews icon)
+        if os.path.isfile(png):
+            pc.load(name, png, 'IMAGE')
     panels._icons["main"] = pc
     for c in classes:
         bpy.utils.register_class(c)

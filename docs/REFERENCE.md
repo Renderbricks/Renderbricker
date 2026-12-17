@@ -234,25 +234,35 @@ header work any time.
 | **Check** | Looks for folded faces and seam gaps in the render copies and lists the objects with problems, and every part in scope that is *not converted* (skipped for memory, or added after the last Apply); the arrow button next to an entry selects and frames that object. |
 | **Subdivision: ON / OFF** | Switches every link between the subdivided copy and the original mesh (viewport and render). The button shows the state: *ON* (pressed), *OFF*, or *partly on* when objects differ. |
 | **Update Cache** | Shown below the edge settings when parts were edited and converted again while the scene uses a cache file: their new copies are still in the scene file. Writes them into the cache – the other copies are carried over unchanged, nothing is converted again. Saving the scene does the same by itself. |
-| **Stud Logos** (letter icon in a row of the collection list) | Shows and renders the parts of that collection with or without the logos on their studs, see *Stud Logos* below. |
+| **Studs** (stud icon in a row of the collection list, and the row *Studs* below the list) | Shows and renders the studs of that collection's parts with their logo, plain, or not at all, see *Studs* below. |
 | **Remove** / **Remove All** | *Remove* points the links of the parts in scope back to the original meshes and removes their copies – these parts are the plain import again; parts of a linked model go back to their linked meshes. *Remove All* does the same for the whole file, after a question: every model in every scene, and copies of parts deleted in the meantime. |
 | **Convert Headless** | Convert Headless does the same as Apply, but outside Blender in a console window – for large scenes. It writes a new scene file with the converted parts; the open scene stays as it is. It does not render. In detail: the button saves the scene, writes a start script next to it (`.bat` on Windows, `.command` on macOS, `.sh` on Linux) and runs it in a terminal. There Blender converts the parts in scope without a window, on several cores, and saves the result as `<scene>_subdiv_<version>.blend`. If no terminal is found (Linux), the panel names the script to start by hand. **Close Blender now and open the result when it is done** (a tick in its question): Blender saves and quits, the terminal waits until it has closed, converts, and opens the result in the same Blender; after a failure the terminal keeps the message and nothing is opened. The tick is set by default: the open scene leaves its memory to the conversion, and the result opens by itself. Untick it to keep working in Blender meanwhile. |
 | **Move Cache Here / Copy Cache Here** | Right after *Save As* under another name or in another folder, Renderbricker asks what to do with the cache file: **Move Cache Here**, **Copy Cache Here** or **Not now** (*Save Copy* asks nothing – the open scene keeps its cache). The two buttons stay in the panel, and in the last step of the Start Guide, as long as the scene still links the cache of the old scene file. *Move* renames the cache to belong to this scene (the old scene file then shows its original meshes); *Copy* gives this scene a cache of its own. |
 | **Support Renderbricks** | The last row of the panel, under *Tutorial* and *Documentation*: opens Stripe's payment page in your web browser, where you can support the work on Renderbricks with a tip – any amount. |
 
-## Stud Logos
+## Studs
 
-The letter icon in each row of the col­lec­tion list switches the logos on the studs off and on again for the parts of that col­lec­tion and its child collections. A filled letter means the logos are on, an out­lined one that they are off. The view­port and the render follow, and no new import is needed. The switch works at once, also on parts that are not con­verted yet and at view­port level 0 – no Apply is needed first.
+The stud icon in each row of the col­lec­tion list shows how the studs of the parts in that col­lec­tion and its child col­lec­tions are shown and ren­dered:
 
-![One model, the logos switched off for the collection on the right](images/tutorial/TL_stud_logos.webp)
+| Icon | State | What the parts show |
+|---|---|---|
+| a stud with its logo | **Logo** | the studs with their logo, as imported |
+| a plain stud | **Plain** | the studs without the logo |
+| a dashed ring | **Off** | no studs and no logos – for collections in the background |
 
-In a large scene the logos are close to half of all faces. Put the parts far from the camera into a col­lec­tion of their own and switch its logos off: the scene needs less memory and the view­port gets faster. The render time stays the same.
+Each click on the icon steps on: Logo, Plain, Off, then Logo again. The row **Studs** below the list sets the state of the selected col­lec­tion directly with its buttons *Logo*, *Plain* and *Off*. The view­port and the render follow, and no new import is needed. The switch works at once, also on parts that are not con­verted yet and at view­port level 0 – no Apply is needed first.
 
-- A part that also lies in a col­lec­tion with logos keeps them. Links of the same part can differ: with logos in the fore­ground, without them in the background.
-- The switch belongs to the col­lec­tion and is saved with the scene. Apply, the levels, the cache file, *Convert Head­less* and *Save Render Scene* follow it. Each click is one undo step.
+![One model in three collections: studs with their logo (1), Plain (2), Off (3)](images/tutorial/TL_studs.webp)
+
+In a large scene the logos are close to half of all faces, and the studs with them many more. Put the parts far from the camera into a col­lec­tion of their own and set it to *Plain* or *Off*: the scene needs less memory and the view­port gets faster. The render time changes little.
+
+- A part that also lies in a col­lec­tion that shows more of its studs keeps them. Links of the same part can differ: with logos in the fore­ground, plain or without studs in the background.
+- A child col­lec­tion shows at most what its parent shows: under a parent set to *Off* it is *Off* as well.
+- The state belongs to the col­lec­tion and is saved with the scene. Apply, the levels, the cache file, *Convert Head­less* and *Save Render Scene* follow it. Each click is one undo step. A scene saved with the earlier switch opens with *Plain*.
 - With the cache file the new ver­sions stay in the scene file until you save, as after *Editing a part*; **Update Cache** writes them at once.
 - Only raised letters on studs are left out. Prints and other let­ter­ing stay.
 - A part whose import has no surface under its letters keeps its logos, because its studs would have holes without them. The message after the click names the number of these parts.
+- *Off* never opens a part: a stud stays where the part has no closed surface under it, and the message after the click says how many studs stay.
 
 ## Render Camera
 
