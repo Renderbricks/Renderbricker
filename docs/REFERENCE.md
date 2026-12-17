@@ -250,7 +250,7 @@ The stud icon in each row of the col­lec­tion list shows how the studs of the 
 | a plain stud | **Plain** | the studs without the logo |
 | a dashed ring | **Off** | no studs and no logos – for collections in the background |
 
-Each click on the icon steps on: Logo, Plain, Off, then Logo again. The row **Studs** below the list sets the state of the selected col­lec­tion directly with its buttons *Logo*, *Plain* and *Off*. The view­port and the render follow, and no new import is needed. The switch works at once, also on parts that are not con­verted yet and at view­port level 0 – no Apply is needed first.
+Each click on the icon steps on: Logo, Plain, Off, then Logo again. The row **Studs** below the list sets the state of the selected col­lec­tion directly with its buttons *Logo*, *Plain* and *Off*. While it switches, a bar stands in place of that row; Esc stops it. The view­port and the render follow, and no new import is needed. The switch works at once, also on parts that are not con­verted yet and at view­port level 0 – no Apply is needed first.
 
 ![One model in three collections: studs with their logo (1), Plain (2), Off (3)](images/tutorial/TL_studs.webp)
 
