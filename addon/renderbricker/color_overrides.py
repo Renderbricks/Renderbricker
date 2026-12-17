@@ -20,7 +20,7 @@ import sys
 import bpy
 
 from . import mmua
-from .rbcore import cache, colors
+from .rbcore import colors
 
 _COUNTER = [0]              # raised by every change: in_model's cache key
 _MAP_TEXT = [None, {}]      # the map's last parsed text and its dict
@@ -263,8 +263,7 @@ def _make_copies(pairs):
 
 def apply_objects(objects):
     """The copies the objects' entries want and that are missing, made in one rebuild; then every object's slots
-    (rbcore.colors.apply_slots; with the cache's object materials when its original is cached). Returns the number
-    of slots that carry a copy. Outside Physicalbricks: nothing."""
+    (rbcore.colors.apply_slots). Returns the number of slots that carry a copy. Outside Physicalbricks: nothing."""
     if not physical():
         return 0
     wanted = {}
@@ -286,12 +285,8 @@ def apply_objects(objects):
     _make_copies(list(wanted.values()))
     n = 0
     for ob, orig in work:
-        n += colors.apply_slots(ob, orig, cache.cached(orig))
+        n += colors.apply_slots(ob, orig)
     return n
-
-
-def apply_object_colours(ob):
-    return apply_objects([ob])
 
 
 def recolour(objects, colour):
@@ -303,24 +298,22 @@ def recolour(objects, colour):
     for ob in objects:
         if ob is None or ob.library is not None:
             continue
-        _orig, sources = _sources(ob)
-        sources = sources[:1]                  # the part's main colour: its first slot (design, as Same Color)
-        if not sources:
+        source = _first_source(ob)            # the part's main colour: its first slot (design, as Same Color)
+        if source is None:
             why = f"{ob.name} is not a Mecabricks part – nothing changed"
             continue
-        refused = next((paintable(m, colour) for m in sources if paintable(m, colour)), "")
+        refused = paintable(source, colour)
         if refused:
             why = f"{refused} – {ob.name} left as it is" if "transparent" in refused else refused
             continue
         values = colors.entries(ob)
         new = dict(values)
-        for m in sources:
-            ids = raw_ids(m)
-            x = ids[0] if ids else None
-            if x is not None and colour == cmap.get(x, x):
-                new.pop(colors.mb_name(m), None)
-            else:
-                new[colors.mb_name(m)] = colour
+        ids = raw_ids(source)
+        x = ids[0] if ids else None
+        if x is not None and colour == cmap.get(x, x):
+            new.pop(colors.mb_name(source), None)
+        else:
+            new[colors.mb_name(source)] = colour
         if new == values:
             why = f"{ob.name} is {colour_name(colour)} already"
             continue
@@ -341,7 +334,7 @@ def reset(objects):
             continue
         colors.set_entries(ob, {})
         orig = colors.original_mesh(ob)
-        colors.apply_slots(ob, orig, cache.cached(orig))
+        colors.apply_slots(ob, orig)
         n += 1
     if n:
         purge()
@@ -355,7 +348,6 @@ def purge():
     for m in gone:
         bpy.data.materials.remove(m)
     if gone:
-        colors.find_copy("", 0)          # the name index rebuilt
         _bump()
     return len(gone)
 
@@ -452,14 +444,13 @@ def before_switch(mode):
     for ob in bpy.data.objects:
         if ob.library is None and any(s.link == 'OBJECT' and colors.is_copy(s.material) for s in ob.material_slots):
             orig = colors.original_mesh(ob)
-            colors.apply_slots(ob, orig, cache.cached(orig), keep=False)
+            colors.apply_slots(ob, orig, keep=False)
     sources = {colors.mb_name(m): m for m in bpy.data.materials if not colors.is_copy(m) and m.get(colors.MB_NAME)}
     for m in [m for m in bpy.data.materials if colors.is_copy(m)]:
         source = sources.get(colors.mb_name(m))
         if source is not None and m.users:
             m.user_remap(source)       # a copy the user put on another slot by hand: that slot shows the source
         bpy.data.materials.remove(m)
-    colors.find_copy("", 0)
     _bump()
 
 

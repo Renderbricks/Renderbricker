@@ -8,9 +8,10 @@ from . import colors, config, copies, workscene
 # live in a .blend next to the scene, linked as a library (relative path): the scene file stays
 # about as large as the import and saves fast; render memory stays one copy per mesh.
 # Linked meshes are read-only and would bring their own copies of the materials, so the copies
-# are written with empty material slots and the objects carry the materials of the original
-# on object level (same materials, so Off / viewport 0 look unchanged). A linked mesh nobody
-# uses is not kept when the scene is saved: the original holds it by an ID property.
+# are written with empty material slots, and a library override per linked copy carries the
+# materials of the original (write_cache_steps); the objects keep the materials on their mesh.
+# A linked mesh nobody uses is not kept when the scene is saved: the original holds it by an
+# ID property.
 CACHE_KEEP = "rb_keep_L"
 
 
@@ -181,11 +182,6 @@ def _users_of(orig):
             and (o.data == orig or (o.data.get("rb_original") == orig.name and not copies.is_foreign_copy(o.data)))]
 
 
-def cached(orig):
-    """The original holds cache copies (CACHE_KEEP)."""
-    return orig is not None and any(k.startswith(CACHE_KEEP) for k in orig.keys())
-
-
 def keep_key(cp):
     """The property of an original that holds this copy of the cache in the file (CACHE_KEEP): its level, then N for
     the Plain version, S for the Off version."""
@@ -197,21 +193,10 @@ def pending_copies():
     return any(copies.is_subdivided(m) and m.library is None and m.override_library is None for m in bpy.data.meshes)
 
 
-def object_materials(ob, orig, on=True):
-    """Materials of the original on the object's slots (on) or back on the mesh (off). A slot with a Color Shelf
-    copy (colors.slot_copies) keeps the copy on the object in both states (UPDATES #82)."""
-    keep = colors.slot_copies(ob, orig)
-    for i, slot in enumerate(ob.material_slots):
-        if i in keep:
-            slot.link = 'OBJECT'
-            slot.material = keep[i]
-        elif on:
-            mt = orig.materials[i] if i < len(orig.materials) else None
-            slot.link = 'OBJECT'
-            slot.material = mt
-        elif slot.link == 'OBJECT':
-            slot.material = None
-            slot.link = 'DATA'
+def materials_to_mesh(ob, orig):
+    """The object's slots take the materials from the mesh again; a slot with a Color Shelf copy
+    (colors.slot_copies) keeps the copy on the object (UPDATES #82)."""
+    colors.apply_slots(ob, orig, others=True)
 
 
 def run_steps(gen, wait=0.2):
@@ -345,7 +330,7 @@ def _objects_to_originals(c):
     origs, users = c.origs, c.users
     for orig in origs:
         for ob in users[orig.name]:
-            object_materials(ob, orig, False)    # materials on the mesh (also 1.9.0/1.9.1 scenes)
+            materials_to_mesh(ob, orig)         # also 1.9.0/1.9.1 scenes
             ob.data = orig
         for k in [k for k in orig.keys() if k.startswith(CACHE_KEEP)]:
             del orig[k]
@@ -602,7 +587,7 @@ def drop_cache_links(orig, users=None):
     showing orig or one of its copies when the caller knows them (Remove of many parts: one pass over the objects
     instead of one per part - 2.8 s of Italian Riviera's 26 s)."""
     for ob in (_users_of(orig) if users is None else users):
-        object_materials(ob, orig, False)
+        materials_to_mesh(ob, orig)
     for k in [k for k in orig.keys() if k.startswith(CACHE_KEEP)]:
         del orig[k]
 
@@ -625,7 +610,7 @@ def uncache():
         orig = bpy.data.meshes.get((name, None))
         if orig is None or any(c.library or c.override_library for c in copies_of.get(name, [])):
             continue
-        object_materials(ob, orig, False)
+        materials_to_mesh(ob, orig)
         n += 1
     for orig in [bpy.data.meshes.get((k, None)) for k in copies_of]:
         if orig is not None and not any(c.library or c.override_library for c in copies_of[orig.name]):
@@ -681,7 +666,7 @@ def embed_cache_steps():
             orig = bpy.data.meshes.get((ob.data["rb_original"], None))
             ob.data = new[ob.data][0]
             if orig is not None:
-                object_materials(ob, orig, False)      # 1.9.0/1.9.1 scenes: materials back on the mesh
+                materials_to_mesh(ob, orig)            # also 1.9.0/1.9.1 scenes
     for me in [m for m in bpy.data.meshes if m.library is None and not m.get("rb_original")]:
         for k in [k for k in me.keys() if k.startswith(CACHE_KEEP)]:
             del me[k]

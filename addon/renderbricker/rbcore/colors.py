@@ -4,7 +4,7 @@ verwenden, die man z.B. in Mecabricks nicht findet.“).
 A part recoloured with the Color Shelf (target Selection) stores on its object which of its materials shows which
 library colour; the add-on (color_overrides.py) makes one copy material per (source material, colour) and this module
 puts it on the object's slot with link 'OBJECT' - only that object changes, every other part of the mesh keeps the
-mesh's material. Pure bpy, no Physicalbricks import: the cache (cache.object_materials), the batch and the headless
+mesh's material. Pure bpy, no Physicalbricks import: the cache (cache.materials_to_mesh), the batch and the headless
 conversion obey it without the add-on's UI.
 
     OBJECT_KEY      on an object: JSON {Mecabricks name of a slot's material: library colour id}
@@ -104,11 +104,10 @@ def slot_copies(ob, orig):
     return out
 
 
-def apply_slots(ob, orig, on, keep=True):
-    """A slot of slot_copies gets link 'OBJECT' and its copy. Any other slot that carries a copy (every one with
-    keep=False) goes back to link 'DATA': the mesh's material - the cache keeps the materials on its copies' meshes
-    too (cache.py, _link_steps / override_materials), so `on` changes nothing (kept for the callers). Other slots
-    stay as they are. Returns the number of slots that carry a copy afterwards."""
+def apply_slots(ob, orig, *, keep=True, others=False):
+    """A slot of slot_copies gets link 'OBJECT' and its copy (none with keep=False). Any other slot with link 'OBJECT'
+    goes back to the mesh's material when it carries a copy - or, with others=True, whatever it carries (the cache
+    keeps the materials on the meshes). Returns the number of slots that carry a copy afterwards."""
     wanted = slot_copies(ob, orig) if keep else {}
     n = 0
     for i, slot in enumerate(ob.material_slots):
@@ -118,7 +117,7 @@ def apply_slots(ob, orig, on, keep=True):
             if slot.material != wanted[i]:
                 slot.material = wanted[i]
             n += 1
-        elif slot.link == 'OBJECT' and is_copy(slot.material):
+        elif slot.link == 'OBJECT' and (others or is_copy(slot.material)):
             slot.material = None
             slot.link = 'DATA'
     return n
@@ -184,6 +183,6 @@ def restore_entries():
         values = {**record.get(ob.name, {}), **slot_entries(ob)}
         if values:
             set_entries(ob, values)
-            apply_slots(ob, original_mesh(ob), False)  # on a cache copy the slot lost its copy, which is still there
+            apply_slots(ob, original_mesh(ob))  # on a cache copy the slot lost its copy, which is still there
             n += 1
     return n
