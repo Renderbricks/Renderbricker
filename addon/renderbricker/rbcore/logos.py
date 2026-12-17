@@ -16,7 +16,7 @@ import numpy as np
 from . import bevel, checks, config, copies, creases, cutting, linked, meshparts, studs, workscene
 
 LOGO_ATTR = "rb_logo"                   # face attribute (INT) of a bevelled copy, per child: codes_of (1 logo, 2 Off)
-GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319, detect2.py)
+GATE_NEAR, GATE_BASE, GATE_RADIUS = 2.2, 0.02, 1.9      # the gate mark between the letters (run 319)
 GATE_SIZE = 2 * 3 ** .5 * (GATE_RADIUS + GATE_BASE)      # no island with a larger bounding box can be one
 STEP = 50                               # parts per step of the progress bar; their versions are cut together
 SEAM = 0.01                             # two open borders this close are one seam (letters sit 0-0.003 off the stud)
@@ -25,27 +25,6 @@ _SHAPES = {}                            # shape of an island, wherever it lies -
 
 
 # ---------------------------------------------------------------------------------------------- which faces are a logo
-def _face_islands(lt, le):
-    """The islands of a mesh, faces joined by shared edges: (faces island by island, first place, number)."""
-    face = np.repeat(np.arange(len(lt)), lt)
-    by_edge = np.argsort(le, kind="stable")             # two corners in a row with the same edge join their faces
-    same = le[by_edge][1:] == le[by_edge][:-1]
-    a, b = face[by_edge][:-1][same], face[by_edge][1:][same]
-    lab = np.arange(len(lt))
-    while True:                                         # the smallest face of each island (as meshparts.point_islands)
-        low = np.minimum(lab[a], lab[b])
-        new = lab.copy()
-        np.minimum.at(new, a, low)
-        np.minimum.at(new, b, low)
-        new = new[new]
-        if np.array_equal(new, lab):
-            break
-        lab = new
-    order = np.argsort(lab, kind="stable")
-    first = np.flatnonzero(np.concatenate(([True], np.diff(lab[order]) != 0)))
-    return order, first, np.diff(np.concatenate((first, [len(order)])))
-
-
 class _Facts:
     """What this session knows of an import, valid for one fingerprint: src (source_hash), mask (the logo faces, all
     False on a cut surface), cut (the surface under the letters is cut away), letters (letters and gate marks, also on
@@ -77,6 +56,12 @@ def logo_faces(orig):
     between them - another island on the letters' ground, lower than a letter may be, close to them and small. None
     where the import has no surface under the letters (surface_cut): without them the studs would have holes."""
     return _facts(orig).mask
+
+
+def letter_faces(orig):
+    """The letters and gate marks of the import as a mask, also on a cut surface (where logo_faces has none): they go
+    only with their stud."""
+    return _facts(orig).letters
 
 
 def removal(orig):
@@ -136,7 +121,7 @@ def _on_a_hole(co, ev, le, lt, mask):
 def _find_logos(orig, mask):
     """Fills the mask; returns whether the surface under the letters is cut away."""
     co, ev, lv, le, ls, lt = meshparts.topology(orig)
-    order, first, count = _face_islands(lt, le)
+    order, first, count = meshparts.face_islands(lt, le)
     loops = meshparts.face_loops(ls, lt, order)         # the corners, island by island
     pts = co[lv[loops]].astype(np.float64)
     at = np.add.reduceat(lt[order], first)              # corners per island
@@ -149,7 +134,7 @@ def _find_logos(orig, mask):
         for i in np.flatnonzero(size <= max(config.LOGO_MAX_SIZE, GATE_SIZE) + 1e-3):
             faces, p = order[first[i]:first[i] + count[i]], pts[start[i]:start[i] + at[i]]
             # every letter lies in a large scene thousands of times: its shape is looked at once a session
-            key = (np.round(p - p[0], 3) + 0.0).astype(np.float32).tobytes() + lt[faces].tobytes()
+            key = meshparts.shape_key(p, lt[faces])
             if key not in _SHAPES:
                 if bm is None:
                     bm = bmesh.new()
