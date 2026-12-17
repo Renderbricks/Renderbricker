@@ -223,7 +223,129 @@ SEGMENT_BIG_GB = 6.0         # a part needing more than this is a segment of its
 SEGMENT_TRIES = 2            # a segment whose process stopped or crashed is queued again this often
 
 
-class SegmentWorkers:
+class _Merging:
+    """The merge of the workers' copies, the same for both worker classes. The class that inherits it provides
+    procs (the worker processes), part(i, ext) (the path of worker i's result), redone (workers started again),
+    errors, users ({mesh: its objects}), by_name ({name: mesh}), skipped (names not converted) and tmp (the
+    folder of the part files)."""
+
+    def merge_to_cache(self, path, on_mesh=None):
+        return cache_mod.run_steps(self.merge_to_cache_steps(path, on_mesh))
+
+    def merge_to_cache_steps(self, path, on_mesh=None):
+        """With the cache on: the workers' part files go straight into the cache (a helper
+        Blender joins them), this file only links the result - the copies are never loaded here
+        (run 66: Dungeon 134 s loading + 65 s writing). Returns (reports, meshes without a
+        worker result)."""
+        import os, json, glob, shutil
+        reps, files = {}, []
+        for i in range(len(self.procs)):
+            pj = self.part(i, "json")
+            if not os.path.exists(pj):
+                if i not in self.redone:
+                    self.errors.append(f"Error: worker {i} wrote no result (exit {self.procs[i].returncode})")
+                continue
+            reps.update(json.load(open(pj, encoding="utf-8")))
+            files += sorted(glob.glob(glob.escape(os.path.splitext(self.part(i, "blend"))[0]) + "_b*.blend"))
+        levels = welding.bake_levels_wanted()
+        fresh, rest, without = set(), [], []
+        on_copies = {}                      # objects on a copy, by original - also those outside the scope
+        for ob in bpy.data.objects:
+            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original") \
+                    and not copies.is_level0(ob.data) and not copies.is_foreign_copy(ob.data):
+                # the import without logos is not a copy: it stays; a linked model's own copy is not this scene's
+                on_copies.setdefault(ob.data["rb_original"], []).append(ob)
+        for k, (me, obs) in enumerate(self.users.items()):
+            if k % 200 == 0:
+                yield (0.05 * k / max(1, len(self.users)), "taking over the copies of the workers")
+            if me.name in reps:
+                orig = welding.prepare(me, obs)
+                # outside the scope on an old copy (UPDATES #24): they get the new view copy as welding.finish gives
+                # it, instead of losing their mesh when the old copies are removed below
+                inside = set(obs)
+                held = [o for o in on_copies.get(orig.name, []) if o not in inside]
+                for ob in obs + held:       # off the old copies; the cache links the new ones
+                    ob.data = orig
+                for ob in held:
+                    ob["rb_show_view"] = 1
+                old = copies.all_copies(orig)
+                refs = [c.override_library.reference for c in old
+                        if c.override_library is not None and c.override_library.reference is not None]
+                if old or refs:
+                    bpy.data.batch_remove(list({*old, *refs}))
+                orig["rb_view"] = f"{orig.name} L{config.VIEW_LEVEL}" if config.VIEW_LEVEL else ""
+                orig["rb_render"] = f"{orig.name} L{config.RENDER_LEVEL}" if config.RENDER_LEVEL else ""
+                orig.use_fake_user = True
+                for ob in obs:
+                    ob.pop("rb_off", None)
+                    ob["rb_show_view"] = 1          # write_cache puts them on the view copy
+                    ob["rb_on"] = 1                 # converted in scope - F12 takes it to the render copy
+                if logos.asked(obs + held):
+                    without.append((orig, obs + held))
+                fresh |= {(orig.name, lv) for lv in levels}
+                if on_mesh:
+                    on_mesh(me, obs, reps[me.name])
+            elif me.name not in self.skipped:
+                rest.append(me)
+        steps = cache_mod.write_cache_steps(path, files=files, fresh=fresh)
+        try:
+            while True:
+                st = next(steps)
+                yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
+        except StopIteration as e:
+            n = e.value
+        logos.make_versions([(orig, logos.asked(obs)) for orig, obs in without])    # here: a worker loads no objects
+        logos.sync_level0(without)
+        for orig, obs in without:
+            copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
+        logos.release_unused_level0()
+        for ob in bpy.data.objects:
+            ob.pop("rb_show_view", None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        return reps, rest, n
+
+    def merge(self, on_mesh=None):
+        """Load the workers' copies, give them the materials of their originals and link them
+        as process() does. Returns (reports by mesh name, meshes without a worker result)."""
+        import os, json, glob, shutil
+        made, reps = {}, {}
+        loaded = []
+        for i in range(len(self.procs)):
+            pj = self.part(i, "json")
+            if not os.path.exists(pj):
+                if i not in self.redone:
+                    self.errors.append(f"Error: worker {i} wrote no result (exit {self.procs[i].returncode})")
+                continue
+            reps.update(json.load(open(pj, encoding="utf-8")))
+            for pb in sorted(glob.glob(glob.escape(os.path.splitext(self.part(i, "blend"))[0]) + "_b*.blend")):
+                with bpy.data.libraries.load(pb, link=False) as (src, dst):
+                    dst.meshes = list(src.meshes)
+                loaded += list(dst.meshes)
+        for cp in loaded:
+            if cp is None or cp.get("rb_original") not in self.by_name:
+                continue
+            orig = self.by_name[cp["rb_original"]]
+            cp.use_fake_user = True          # not kept by the append - the render copy has no user
+            for j, mt in enumerate(orig.materials):     # the worker wrote empty slots
+                if j < len(cp.materials):
+                    cp.materials[j] = mt
+                else:
+                    cp.materials.append(mt)
+            made.setdefault(orig.name, {})[int(cp["rb_level"])] = cp
+        rest = []
+        for me, obs in self.users.items():
+            if me.name in made and me.name in reps:
+                orig = welding.prepare(me, obs)
+                welding.finish(orig, obs, made[me.name], reps[me.name], check=False)
+                if on_mesh:
+                    on_mesh(me, obs, reps[me.name])
+            elif me.name not in self.skipped:
+                rest.append(me)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        return reps, rest
+
+
+class SegmentWorkers(_Merging):
     """Several Blender processes (run 59/60; segments since run 124, the maintainer's idea). The meshes
     are cut into many small segments - every large part a segment of its own, the small ones bundled.
     Up to `jobs` segments run at the same time, each in a fresh Blender that loads only its meshes from
@@ -417,122 +539,8 @@ class SegmentWorkers:
                 pr.kill()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def merge_to_cache(self, path, on_mesh=None):
-        return cache_mod.run_steps(self.merge_to_cache_steps(path, on_mesh))
 
-    def merge_to_cache_steps(self, path, on_mesh=None):
-        """With the cache on: the workers' part files go straight into the cache (a helper
-        Blender joins them), this file only links the result - the copies are never loaded here
-        (run 66: Dungeon 134 s loading + 65 s writing). Returns (reports, meshes without a
-        worker result)."""
-        import os, json, glob, shutil
-        reps, files = {}, []
-        for i in range(len(self.procs)):
-            pj = self.part(i, "json")
-            if not os.path.exists(pj):
-                if i not in self.redone:
-                    self.errors.append(f"Error: worker {i} wrote no result (exit {self.procs[i].returncode})")
-                continue
-            reps.update(json.load(open(pj, encoding="utf-8")))
-            files += sorted(glob.glob(glob.escape(os.path.splitext(self.part(i, "blend"))[0]) + "_b*.blend"))
-        levels = welding.bake_levels_wanted()
-        fresh, rest, without = set(), [], []
-        on_copies = {}                      # objects on a copy, by original - also those outside the scope
-        for ob in bpy.data.objects:
-            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original") \
-                    and not copies.is_level0(ob.data):    # the import without logos is not a copy: it stays
-                on_copies.setdefault(ob.data["rb_original"], []).append(ob)
-        for k, (me, obs) in enumerate(self.users.items()):
-            if k % 200 == 0:
-                yield (0.05 * k / max(1, len(self.users)), "taking over the copies of the workers")
-            if me.name in reps:
-                orig = welding.prepare(me, obs)
-                # outside the scope on an old copy (UPDATES #24): they get the new view copy as welding.finish gives
-                # it, instead of losing their mesh when the old copies are removed below
-                inside = set(obs)
-                held = [o for o in on_copies.get(orig.name, []) if o not in inside]
-                for ob in obs + held:       # off the old copies; the cache links the new ones
-                    ob.data = orig
-                for ob in held:
-                    ob["rb_show_view"] = 1
-                old = copies.all_copies(orig)
-                refs = [c.override_library.reference for c in old
-                        if c.override_library is not None and c.override_library.reference is not None]
-                if old or refs:
-                    bpy.data.batch_remove(list({*old, *refs}))
-                orig["rb_view"] = f"{orig.name} L{config.VIEW_LEVEL}" if config.VIEW_LEVEL else ""
-                orig["rb_render"] = f"{orig.name} L{config.RENDER_LEVEL}" if config.RENDER_LEVEL else ""
-                orig.use_fake_user = True
-                for ob in obs:
-                    ob.pop("rb_off", None)
-                    ob["rb_show_view"] = 1          # write_cache puts them on the view copy
-                    ob["rb_on"] = 1                 # converted in scope - F12 takes it to the render copy
-                if logos.asked(obs + held):
-                    without.append((orig, obs + held))
-                fresh |= {(orig.name, lv) for lv in levels}
-                if on_mesh:
-                    on_mesh(me, obs, reps[me.name])
-            elif me.name not in self.skipped:
-                rest.append(me)
-        steps = cache_mod.write_cache_steps(path, files=files, fresh=fresh)
-        try:
-            while True:
-                st = next(steps)
-                yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
-        except StopIteration as e:
-            n = e.value
-        logos.make_versions([(orig, logos.asked(obs)) for orig, obs in without])    # here: a worker loads no objects
-        logos.sync_level0(without)                                  # viewport level 0 (logos.py)
-        for orig, obs in without:
-            copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
-        logos.release_unused_level0()
-        for ob in bpy.data.objects:
-            ob.pop("rb_show_view", None)
-        shutil.rmtree(self.tmp, ignore_errors=True)
-        return reps, rest, n
-
-    def merge(self, on_mesh=None):
-        """Load the workers' copies, give them the materials of their originals and link them
-        as process() does. Returns (reports by mesh name, meshes without a worker result)."""
-        import os, json, glob, shutil
-        made, reps = {}, {}
-        loaded = []
-        for i in range(len(self.procs)):
-            pj = self.part(i, "json")
-            if not os.path.exists(pj):
-                if i not in self.redone:
-                    self.errors.append(f"Error: worker {i} wrote no result (exit {self.procs[i].returncode})")
-                continue
-            reps.update(json.load(open(pj, encoding="utf-8")))
-            for pb in sorted(glob.glob(glob.escape(os.path.splitext(self.part(i, "blend"))[0]) + "_b*.blend")):
-                with bpy.data.libraries.load(pb, link=False) as (src, dst):
-                    dst.meshes = list(src.meshes)
-                loaded += list(dst.meshes)
-        for cp in loaded:
-            if cp is None or cp.get("rb_original") not in self.by_name:
-                continue
-            orig = self.by_name[cp["rb_original"]]
-            cp.use_fake_user = True          # not kept by the append - the render copy has no user
-            for j, mt in enumerate(orig.materials):     # the worker wrote empty slots
-                if j < len(cp.materials):
-                    cp.materials[j] = mt
-                else:
-                    cp.materials.append(mt)
-            made.setdefault(orig.name, {})[int(cp["rb_level"])] = cp
-        rest = []
-        for me, obs in self.users.items():
-            if me.name in made and me.name in reps:
-                orig = welding.prepare(me, obs)
-                welding.finish(orig, obs, made[me.name], reps[me.name], check=False)
-                if on_mesh:
-                    on_mesh(me, obs, reps[me.name])
-            elif me.name not in self.skipped:
-                rest.append(me)
-        shutil.rmtree(self.tmp, ignore_errors=True)
-        return reps, rest
-
-
-class LedgerWorkers:
+class LedgerWorkers(_Merging):
     """Several Blender processes with the ledger (run 59/60, 121): the saved scene is opened by `jobs` worker Blenders, each
     bakes its share of the meshes and writes only the copies (without materials) to a
     temporary .blend plus a JSON of the reports. Used by the headless run (main) and by the
@@ -657,120 +665,6 @@ class LedgerWorkers:
             if pr.poll() is None:
                 pr.kill()
         shutil.rmtree(self.tmp, ignore_errors=True)
-
-    def merge_to_cache(self, path, on_mesh=None):
-        return cache_mod.run_steps(self.merge_to_cache_steps(path, on_mesh))
-
-    def merge_to_cache_steps(self, path, on_mesh=None):
-        """With the cache on: the workers' part files go straight into the cache (a helper
-        Blender joins them), this file only links the result - the copies are never loaded here
-        (run 66: Dungeon 134 s loading + 65 s writing). Returns (reports, meshes without a
-        worker result)."""
-        import os, json, glob, shutil
-        reps, files = {}, []
-        for i in range(len(self.procs)):
-            pj = self.part(i, "json")
-            if not os.path.exists(pj):
-                if i not in self.redone:
-                    self.errors.append(f"Error: worker {i} wrote no result (exit {self.procs[i].returncode})")
-                continue
-            reps.update(json.load(open(pj, encoding="utf-8")))
-            files += sorted(glob.glob(glob.escape(os.path.splitext(self.part(i, "blend"))[0]) + "_b*.blend"))
-        levels = welding.bake_levels_wanted()
-        fresh, rest, without = set(), [], []
-        on_copies = {}                      # objects on a copy, by original - also those outside the scope
-        for ob in bpy.data.objects:
-            if ob.type == 'MESH' and ob.data is not None and ob.data.get("rb_original") \
-                    and not copies.is_level0(ob.data):    # the import without logos is not a copy: it stays
-                on_copies.setdefault(ob.data["rb_original"], []).append(ob)
-        for k, (me, obs) in enumerate(self.users.items()):
-            if k % 200 == 0:
-                yield (0.05 * k / max(1, len(self.users)), "taking over the copies of the workers")
-            if me.name in reps:
-                orig = welding.prepare(me, obs)
-                # outside the scope on an old copy (UPDATES #24): they get the new view copy as welding.finish gives
-                # it, instead of losing their mesh when the old copies are removed below
-                inside = set(obs)
-                held = [o for o in on_copies.get(orig.name, []) if o not in inside]
-                for ob in obs + held:       # off the old copies; the cache links the new ones
-                    ob.data = orig
-                for ob in held:
-                    ob["rb_show_view"] = 1
-                old = copies.all_copies(orig)
-                refs = [c.override_library.reference for c in old
-                        if c.override_library is not None and c.override_library.reference is not None]
-                if old or refs:
-                    bpy.data.batch_remove(list({*old, *refs}))
-                orig["rb_view"] = f"{orig.name} L{config.VIEW_LEVEL}" if config.VIEW_LEVEL else ""
-                orig["rb_render"] = f"{orig.name} L{config.RENDER_LEVEL}" if config.RENDER_LEVEL else ""
-                orig.use_fake_user = True
-                for ob in obs:
-                    ob.pop("rb_off", None)
-                    ob["rb_show_view"] = 1          # write_cache puts them on the view copy
-                    ob["rb_on"] = 1                 # converted in scope - F12 takes it to the render copy
-                if logos.asked(obs + held):
-                    without.append((orig, obs + held))
-                fresh |= {(orig.name, lv) for lv in levels}
-                if on_mesh:
-                    on_mesh(me, obs, reps[me.name])
-            elif me.name not in self.skipped:
-                rest.append(me)
-        steps = cache_mod.write_cache_steps(path, files=files, fresh=fresh)
-        try:
-            while True:
-                st = next(steps)
-                yield (0.05 + 0.95 * st[0],) + tuple(st[1:])
-        except StopIteration as e:
-            n = e.value
-        logos.make_versions([(orig, logos.asked(obs)) for orig, obs in without])    # here: a worker loads no objects
-        logos.sync_level0(without)                                  # viewport level 0 (logos.py)
-        for orig, obs in without:
-            copies.point_links([ob for ob in obs if not ob.get("rb_off")], orig, "view")
-        logos.release_unused_level0()
-        for ob in bpy.data.objects:
-            ob.pop("rb_show_view", None)
-        shutil.rmtree(self.tmp, ignore_errors=True)
-        return reps, rest, n
-
-    def merge(self, on_mesh=None):
-        """Load the workers' copies, give them the materials of their originals and link them
-        as process() does. Returns (reports by mesh name, meshes without a worker result)."""
-        import os, json, glob, shutil
-        made, reps = {}, {}
-        loaded = []
-        for i in range(len(self.procs)):
-            pj = self.part(i, "json")
-            if not os.path.exists(pj):
-                if i not in self.redone:
-                    self.errors.append(f"Error: worker {i} wrote no result (exit {self.procs[i].returncode})")
-                continue
-            reps.update(json.load(open(pj, encoding="utf-8")))
-            for pb in sorted(glob.glob(glob.escape(os.path.splitext(self.part(i, "blend"))[0]) + "_b*.blend")):
-                with bpy.data.libraries.load(pb, link=False) as (src, dst):
-                    dst.meshes = list(src.meshes)
-                loaded += list(dst.meshes)
-        for cp in loaded:
-            if cp is None or cp.get("rb_original") not in self.by_name:
-                continue
-            orig = self.by_name[cp["rb_original"]]
-            cp.use_fake_user = True          # not kept by the append - the render copy has no user
-            for j, mt in enumerate(orig.materials):     # the worker wrote empty slots
-                if j < len(cp.materials):
-                    cp.materials[j] = mt
-                else:
-                    cp.materials.append(mt)
-            made.setdefault(orig.name, {})[int(cp["rb_level"])] = cp
-        rest = []
-        for me, obs in self.users.items():
-            if me.name in made and me.name in reps:
-                orig = welding.prepare(me, obs)
-                welding.finish(orig, obs, made[me.name], reps[me.name], check=False)
-                if on_mesh:
-                    on_mesh(me, obs, reps[me.name])
-            elif me.name not in self.skipped:
-                rest.append(me)
-        shutil.rmtree(self.tmp, ignore_errors=True)
-        return reps, rest
 
 
 def clean_for_workers(users):

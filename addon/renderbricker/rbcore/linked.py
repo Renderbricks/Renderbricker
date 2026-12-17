@@ -12,7 +12,7 @@ from . import copies
 
 LINKED_LIB, LINKED_SRC = "rb_linked_lib", "rb_src"   # library.filepath as stored; source_hash of the linked mesh
 # the library's file as an absolute path: Save As remaps Library.filepath, not a string of ours - after a move the
-# stored relative path would name another file of the same name (review 2026-12-11, finding 1)
+# stored relative path would name another file of the same name
 LINKED_ABS = "rb_linked_abs"
 LINKED_KEYS = (copies.STAND_IN, LINKED_LIB, LINKED_SRC, LINKED_ABS)  # Remove leaves these on a stand-in that stays
 LINKED_CHANGED = [False]   # stand-ins were made, refreshed or assigned that the file on disk does not have yet
@@ -57,7 +57,7 @@ def stand_ins(users):
                 out.setdefault(orig, []).append(ob)
             elif ob.library is not None:               # a linked object cannot take another mesh
                 LINKED_REPORT["skipped"] += ob not in refs
-            elif me.get("rb_original"):                # a copy inside a converted asset (approach 2, rejected)
+            elif me.get("rb_original"):                # a copy in a model converted in its own file: skipped, counted
                 LINKED_REPORT["copies"] += 1
             else:
                 key = (me.name, _abs(me.library.filepath))

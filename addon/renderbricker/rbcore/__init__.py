@@ -2,6 +2,7 @@
 
     config    command line options and shared settings (levels, shading, method)
     workscene the temporary work object in a scene of its own
+    meshparts a mesh as arrays: its topology, its islands, a mesh of some of its faces and meshes put together
     reparam   textures at their import place: the points of a copy slide back (W14c)
     checks    checks of a result (broken import faces, folded sub-faces)
     creases   the crease rules (islands, corners, logos, T fans, seams)       - docs/RULES.md
@@ -19,6 +20,7 @@
     logos     stud logos per collection: which faces are a logo, the copy without them, the objects' state (UPDATES #84)
     studs     the importer's studs by shape and which can go (state Off, run 327)
     welding   the conversion of one part: weld, creases, repair, bake (process), further levels
+    batches   large meshes in batches of islands
     memory    memory estimates and the number of Blender processes
     cache     the cache file next to the scene
     linked    linked originals (library overrides): a local stand-in per linked mesh, and the way back
@@ -29,9 +31,14 @@
     studio    Render Camera: Studio - the world Renderbricks Studio (HDRI White Home Studio, UPDATES #79)
     scale     Real Dimensions: the size of the file's Mecabricks models, set_size
     headless  the run without a window (run.py)
+    colors    which slot of a part keeps which Color Shelf colour (UPDATES #82)
 
-The modules of the conversion import only modules listed above them (config - workscene, reparam - checks -
-creases - shading - maps - edgesupport - edgeshape - bevel - cagegeom - outlines - contacts - shrink - copies - cutting - logos - studs - welding): no import circle there, each can be read on its own.
+The modules of the conversion import only modules listed before them in this chain (config - workscene - meshparts -
+checks - reparam - creases - shading - maps - edgesupport - edgeshape - bevel - cagegeom - outlines - contacts - shrink
+- copies - cutting - linked - studs - logos - welding) and helpers outside it (solve, cover, facets, part_rules), with
+three calls back that are imported inside the function that needs them: studs asks logos for the letters, linked asks
+logos for the import without logos, logos asks batches, cache, memory and welding when a copy with logos must come
+back. The order of MODULES below decides which module a name of rbcore belongs to: the first that binds it.
 
 The package reads and writes like one module: rbcore.NAME finds NAME in the module that holds it, and
 rbcore.NAME = value sets it there (the add-on sets the levels and the shading before a run).

@@ -117,6 +117,33 @@ def point_islands(me, links=None):
         lab = new
 
 
+def face_islands(lt, le):
+    """The islands of a mesh, faces joined by shared edges: (faces island by island, first place, number)."""
+    face = np.repeat(np.arange(len(lt)), lt)
+    by_edge = np.argsort(le, kind="stable")             # two corners in a row with the same edge join their faces
+    same = le[by_edge][1:] == le[by_edge][:-1]
+    a, b = face[by_edge][:-1][same], face[by_edge][1:][same]
+    lab = np.arange(len(lt))
+    while True:                                         # the smallest face of each island (as point_islands)
+        low = np.minimum(lab[a], lab[b])
+        new = lab.copy()
+        np.minimum.at(new, a, low)
+        np.minimum.at(new, b, low)
+        new = new[new]
+        if np.array_equal(new, lab):
+            break
+        lab = new
+    order = np.argsort(lab, kind="stable")
+    first = np.flatnonzero(np.concatenate(([True], np.diff(lab[order]) != 0)))
+    return order, first, np.diff(np.concatenate((first, [len(order)])))
+
+
+def shape_key(points, sizes):
+    """The shape of an island wherever it lies: its corner positions (n, 3) relative to the first, rounded, and its
+    corners per face."""
+    return (np.round(points - points[0], 3) + 0.0).astype(np.float32).tobytes() + sizes.tobytes()
+
+
 def island_faces(me, faces):
     """All faces of `me` in the islands of `faces`."""
     lab = point_islands(me)

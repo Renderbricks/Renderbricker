@@ -2,8 +2,25 @@
 import bpy
 from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty, CollectionProperty,
                        PointerProperty)
+from collections import namedtuple
+
 from . import rbcore as core
 from . import collection_list, common
+
+
+# The three stud states, index = the core's state (core.LOGO, core.PLAIN, core.OFF): the operator Studs (its enum
+# items: label and short, its tooltips: tip), the buttons of the row Studs, the row icon of the collection list
+# (icons/<icon>.png, the built-in fallback when the PNG is missing)
+StudState = namedtuple("StudState", "identifier label short icon fallback tip")
+STUDS = (
+    StudState('LOGO', "Logo", "Studs with their logo, as imported", "stud_logo", 'OUTLINER_OB_FONT',
+              "Studs with their logo, as imported"),
+    StudState('PLAIN', "Plain", "Studs without the logo", "stud_plain", 'FONT_DATA',
+              "Studs without the logo. A large scene needs less memory"),
+    StudState('OFF', "Off", "No studs and no logos", "stud_off", 'X',
+              "No studs and no logos, for collections in the background. A large scene needs the least memory. A "
+              "stud that would leave a hole stays"),
+)
 
 
 # ---------------------------------------------------------------- properties
@@ -65,14 +82,14 @@ def _levels_update(self, context):
             _ask_level(which, new)
             return
     self.prev_view_level, self.prev_render_level = self.view_level, self.render_level
-    if not any(m.get("rb_original") and m.get("rb_level", 1) for m in bpy.data.meshes if m.library is None):
+    if not any(core.is_subdivided(m) and not core.is_foreign_copy(m) for m in bpy.data.meshes if m.library is None):
         return                                   # nothing applied yet: the values count for Apply
     if not bpy.app.background:              # always with the progress bar (Dungeon: 2,769 meshes, run 72)
         bpy.app.timers.register(_start_levels, first_interval=0.01)
         return
     groups = _processed_groups(context)
     core.copy_index_end()
-    core.sync_logo_state([o for _me, obs in groups for o in obs])
+    core.sync_stud_state([o for _me, obs in groups for o in obs])
     if any(core.missing_levels(me, self.view_level, self.render_level, obs) for me, obs in groups):
         bpy.ops.mecsub.levels()
     else:
@@ -161,7 +178,7 @@ def refresh_state(context=None):
             continue
         if ob.get("rb_off"):
             off = True
-        elif ob.data.get("rb_original") and ob.data.get("rb_level", 1):      # not the import without logos
+        elif core.is_subdivided(ob.data) and not core.is_foreign_copy(ob.data):
             on = True
         if on and off:
             break
@@ -432,9 +449,9 @@ def draw_scope(L, s):
             row = L.row(align=True)
             row.enabled = idle
             row.label(text="Studs")
-            for value, text in ((core.LOGO, "Logo"), (core.PLAIN, "Plain"), (core.OFF, "Off")):
-                op = row.operator("mecsub.studs", text=text, depress=st == value)
-                op.index, op.state = i, ('LOGO', 'PLAIN', 'OFF')[value]
+            for value, state in enumerate(STUDS):
+                op = row.operator("mecsub.studs", text=state.label, depress=st == value)
+                op.index, op.state = i, state.identifier
         if not scope_collections(s):                    # what to do with an empty list
             col = L.column(align=True)
             col.enabled = idle

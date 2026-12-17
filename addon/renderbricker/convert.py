@@ -82,14 +82,14 @@ def write_cache(context):
     """Copies into the cache file next to the scene (run 62). Returns a summary part."""
     import os
     s = context.scene.mecsub
-    core.release_unused_level0()            # the imports without logos nobody shows any more (logos.py)
     if not s.use_cache:
         n = core.uncache()                  # a scene converted with the cache before (1.9.0/1.9.1)
-        core.release_versions()             # stud logos: without a cache file nothing unused stays (logos.py)
+        core.release_unused(False)          # stud logos: without a cache file nothing unused stays (logos.py)
         return f", materials back on the meshes of {n} objects" if n else ""
     if not bpy.data.filepath:
-        core.release_versions()
+        core.release_unused(False)
         return ", copies kept in the scene (save the scene to use the cache file)"
+    core.release_unused(True)               # the imports without logos nobody shows any more (logos.py)
     path = core.cache_path_for(bpy.data.filepath)
     t = time.time()
     n = core.write_cache(path)
@@ -140,6 +140,8 @@ class _Phased:
                 return self.phased_end(context, e.value)
 
     def invoke(self, context, event):
+        if bpy.app.background or context.window is None:
+            return self.execute(context)
         s = context.scene.mecsub
         self._gen, self._ticks, self._state = None, 0, {"shown": time.time()}
         s.running, s.progress, s.progress_text = True, 0.0, f"{self.label} ..."
@@ -459,7 +461,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         items = list(core.stand_ins(common.by_mesh(common.targets(context))).items())
         if s.edges == 'SHADER' or core.SHADER_TOO:     # the Radius reaches the importer's Bevel value at once: no new copies
             core.set_shader_radius_of([core.original_of(me) for me, _obs in items], core.shader_radius())
-        core.sync_logo_state([o for _me, obs in items for o in obs])   # the collections' Stud Logos (UPDATES #84)
+        core.sync_stud_state([o for _me, obs in items for o in obs])
         common.shader_too(context)              # copies made before take the test switch Bevel shader too (#52)
         self.scope_items = items
         if self.force:
@@ -480,8 +482,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
     def map_pairs(self, context):
         """(import mesh, render copy, world matrix of one of its objects) of the parts in scope, for the bevel maps
         (UPDATES #40)."""
-        return [(me, core.copy_of(me, "render"), obs[0].matrix_world.copy())
-                for me, obs in getattr(self, "scope_items", []) if obs]
+        return core.render_pairs(getattr(self, "scope_items", []))
 
     def prepare(self, context):
         common.object_mode(context)
@@ -501,12 +502,11 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             for ob in obs:
                 ob.pop("rb_off", None)
         core.make_versions([(core.original_of(me), st) for me, obs in fresh if (st := core.asked(obs))])
-        core.sync_level0([(core.original_of(me), obs) for me, obs in fresh])     # viewport level 0 (logos.py)
+        core.sync_level0([(core.original_of(me), obs) for me, obs in fresh])
         for me, obs in fresh:
             core.point_links(obs, me, "view")
-        core.release_unused_level0()
-        if not (s.use_cache and bpy.data.filepath):
-            core.release_versions()         # (with nothing to convert, write_cache below is never reached)
+        # (with nothing to convert, write_cache below is never reached)
+        core.release_unused(s.use_cache and bool(bpy.data.filepath))
         self.skipped = len(fresh)
         self.maps_rep = None
         only_maps = not self.items and maps_on(s) and core.maps_pending(self.map_pairs(context))
@@ -760,7 +760,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         objs = sum(len(o) for _, o in self.items[:self.done])
         cores = f", {self.jobs} Blender processes" if getattr(self, "workers", None) else ""
         skipped = getattr(self, "skipped", 0)
-        s.summary = ((f"Cancelled after {self.done} of {n} meshes, " if self.cancelled else f"{n} mesh{'' if n == 1 else 'es'}, ")
+        s.summary = ((f"Cancelled after {self.done} of {n} meshes, " if self.cancelled
+                      else f"{common.plural(n, 'mesh', 'meshes')}, ")
                      + (f"{skipped} already up to date (skipped), " if skipped else "")
                      + f"{objs} objects, {time.time() - self.t0:.0f} s, variant {self.variant}, "
                      + f"viewport {self.levels[0]} / render {self.levels[1]}{cores}"
@@ -784,7 +785,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             common.add_problem(s, obs[0], me, "skipped for memory - not converted")
         if short:                               # skipped for memory: they stay as imported, Apply is not up to date
             names = ", ".join(n for n, _e in short[:3]) + (" ..." if len(short) > 3 else "")
-            s.summary += (f"; {len(short)} mesh{'' if len(short) == 1 else 'es'} skipped for memory ({names}), "
+            s.summary += (f"; {common.plural(len(short), 'mesh', 'meshes')} skipped for memory ({names}), "
                           f"left as imported - close other programs and apply again"
                           + (common.MEMORY_WAY_OUT if not bpy.app.background else ""))
         if self.done:
@@ -862,7 +863,7 @@ class MECSUB_OT_levels(_Stepped, bpy.types.Operator):
         common.object_mode(context)
         s = context.scene.mecsub
         self.items = props._processed_groups(context)         # builds the copy index (run 72)
-        core.sync_logo_state([o for _me, obs in self.items for o in obs])
+        core.sync_stud_state([o for _me, obs in self.items for o in obs])
         self.view, self.render = s.view_level, s.render_level
         core.link_parked([(core.original_of(me), obs) for me, obs in self.items], (self.view, self.render))
         self.baked = 0

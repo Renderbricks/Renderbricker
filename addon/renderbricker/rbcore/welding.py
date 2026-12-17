@@ -1344,7 +1344,7 @@ def zip_slits(cp, on=None):
     shell - W24 / W26 put it there; 92092). Turn guard, as W26's (contacts.snap): a quad with a moved point that would
     turn by more than SNAP_TURN (60 degrees), or that faced its import face's way (`on`: per copy face the normal of its
     import face, or None) and would face against it, makes its moved points go half the way, SNAP_HALVES times, then
-    they stay (branch review 15.11.: nothing checked the copy for folds after the zip). Corner normals kept. Not in the
+    they stay (nothing checked the copy for folds after the zip). Corner normals kept. Not in the
     batch path (_bake_weld skips it while batches.ACTIVE). Returns the number of points moved."""
     from mathutils.bvhtree import BVHTree
     from mathutils.kdtree import KDTree
@@ -1510,7 +1510,7 @@ def _fit(work, wm, rep, orig=None, still=None):
     """The shrink compensation of the cage (UPDATES #51; rules 3.16: W19, W22, W23, W24), its numbers into the
     report. W24 measures its slits at the quality the copies of `orig` are baked at (without `orig`: the cage's
     own count of faces decides it, as bake_quality): at the modifier's quality 3 the limit places lay up to
-    0.0047 mm off, 89678 kept 4 slits of 0.0057 in the copy (review of Task 6). `still` (W25b, W25c): the same cage
+    0.0047 mm off, 89678 kept 4 slits of 0.0057 in the copy. `still` (W25b, W25c): the same cage
     once more, these points held for W22 and W23 - with the free and apart points of its first fit."""
     if still is None:
         free, apart = rep.pop(shrink.SHRINK_FREE, []), rep.pop(shrink.SHRINK_APART, [])
@@ -1712,16 +1712,6 @@ def _restore(work, wm, rep, memo, snap):
     return dict(snap["made"])
 
 
-def _copies_of(orig):
-    """The copies of `orig` in the file (the copy index of the run if there is one) - a failed W25c trial removes those
-    it made."""
-    idx = copies._COPY_INDEX[0]
-    if idx is not None:
-        return list(idx.get(orig.name, []))
-    return [m for m in bpy.data.meshes if m.library is None and m.get("rb_original") == orig.name
-            and m.get("rb_level", 1)]              # not the import without logos (copies.level0)
-
-
 def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
     """W25c (rework 3, run 306; in place of W25): a visible bow tie of the copy of level `lv` (ties_any) - the points
     of its cage faces are held for W22 and W23 and the cage compensated again (_refit, then _shrink_back: W25b's
@@ -1744,7 +1734,7 @@ def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
             break
         trial = still | pts
         snap = _snapshot(work, wm, rep, made, memo)
-        known = {m.as_pointer() for m in _copies_of(orig)}
+        known = {m.as_pointer() for m in copies.all_copies(orig)}
         try:
             made = _refit(orig, work, wm, tv, rep, {}, levels, trial)  # the copies before stay for a restore
             if memo is not None:
@@ -1753,9 +1743,9 @@ def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
             f1, a1 = ties_any(orig, wm, made[lv], lv)
         except Exception:
             # the trial failed: the state before comes back, and no copy of this bake is left in the file - neither
-            # the trial's nor the snapshot's (the error ends the mesh's bake; branch review 15.11.)
+            # the trial's nor the snapshot's (the error ends the mesh's bake)
             _restore(work, wm, rep, memo, snap)
-            for cp in _copies_of(orig):
+            for cp in copies.all_copies(orig):
                 if cp.as_pointer() not in known or any(cp is c for c in snap["made"].values()):
                     copies.discard_copy(orig, cp)
             raise
@@ -1780,7 +1770,7 @@ def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
 def _refit_new(orig, work, wm, tv, rep, levels, lv, dropped, memo):
     """A cage welded again (W21's or W18's fallback) is compensated and baked as the first one: _fit, the bevel
     marks, the copies, the compensation's folds held or undone (_shrink_back) and visible bow ties held (W25c,
-    _untie) - the re-welds went without W25 (W21) and without either (W18; review of the run 306 rework). `dropped`:
+    _untie) - the re-welds went without W25 (W21) and without either (W18). `dropped`:
     an undo of the weld before counts in the report. Returns the copies."""
     _fit(work, wm, rep, orig)
     if bevel.signature():
@@ -1957,7 +1947,7 @@ def set_levels(orig, view, render, obs=None):
     orig["rb_render"] = (full[render].name if render in full else copies.copy_name(orig.name, render)) if render else ""
     if had:                                     # the new levels get the versions the old ones had (logos.py)
         logos.make_versions([(orig, had)])
-    logos.sync_level0([(orig, obs)])            # viewport level 0: the import without logos (logos.py)
+    logos.sync_level0([(orig, obs)])
     copies.point_links([o for o in obs if not o.get("rb_off")], orig, "view")
     levels = set(config.PRE_LEVELS) | {view, render}
     keep = {have[lv] for have in copies.copy_versions(orig) for lv in levels if lv in have}
@@ -2025,7 +2015,7 @@ def finish(orig, obs, made, rep, check=True):
     new = set(made.values())      # by data-block: a copy in the cache file has the same name (run 62)
     old = [m for m in copies.all_copies(orig) if m not in new]
     # the versions asked for by an object in scope, or by the links of an old version (logos.py)
-    states = logos.asked(obs) | {copies.stud_state(m) for m in old} - {copies.LOGO}
+    states = logos.asked(obs) | ({copies.stud_state(m) for m in old} - {copies.LOGO})
     without = logos.cut_of(orig, made, states) if states else {}
     for m in old:
         st = copies.stud_state(m)
@@ -2038,7 +2028,7 @@ def finish(orig, obs, made, rep, check=True):
     orig["rb_view"] = made[config.VIEW_LEVEL].name if config.VIEW_LEVEL else ""
     orig["rb_render"] = made[config.RENDER_LEVEL].name if config.RENDER_LEVEL else ""
     orig.use_fake_user = True
-    logos.sync_level0([(orig, obs)])          # viewport level 0: the import without logos (logos.py)
+    logos.sync_level0([(orig, obs)])
     copies.point_links(obs, orig, "view")
     logos.settle_level0(orig, obs)
     rc = made.get(config.RENDER_LEVEL) or made.get(config.VIEW_LEVEL)

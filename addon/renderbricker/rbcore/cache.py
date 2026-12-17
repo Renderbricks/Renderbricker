@@ -8,9 +8,10 @@ from . import colors, config, copies, workscene
 # live in a .blend next to the scene, linked as a library (relative path): the scene file stays
 # about as large as the import and saves fast; render memory stays one copy per mesh.
 # Linked meshes are read-only and would bring their own copies of the materials, so the copies
-# are written with empty material slots and the objects carry the materials of the original
-# on object level (same materials, so Off / viewport 0 look unchanged). A linked mesh nobody
-# uses is not kept when the scene is saved: the original holds it by an ID property.
+# are written with empty material slots, and a library override per linked copy carries the
+# materials of the original (write_cache_steps); the objects keep the materials on their mesh.
+# A linked mesh nobody uses is not kept when the scene is saved: the original holds it by an
+# ID property.
 CACHE_KEEP = "rb_keep_L"
 
 
@@ -26,17 +27,39 @@ CACHE_WRITTEN = [None]    # copies the parallel run already put into the cache (
 def cache_path_for(blend, tag=None):
     """<scene>_rbcache.blend next to the scene (run 62; the version belongs in the scene name,
     a cache belongs to exactly one scene file)."""
-    return os.path.splitext(blend)[0] + "_rbcache.blend"
+    return os.path.splitext(blend)[0] + copies.CACHE_TAIL
+
+
+def _is_copy(m):
+    # a copy's name ends in " L<level>"; a linked asset's mesh named by its part number alone ("3070") is none
+    return bool(m.get("rb_original")) or _level_of(copies.base_name(m.name)) is not None
+
+
+def _cache_libraries():
+    seen = set()
+    for m in bpy.data.meshes:
+        lib = None
+        if m.library is None and m.override_library is not None and _is_copy(m):
+            ref = m.override_library.reference
+            lib = ref.library if ref is not None else None
+        elif (m.library is not None and not m.is_library_indirect and _is_copy(m)
+              and m.library.filepath.lower().endswith(copies.CACHE_TAIL)):
+            lib = m.library
+        if lib is not None and lib not in seen:
+            seen.add(lib)
+            yield lib
+
+
+def cache_libraries():
+    """The libraries this scene's copies are linked from, in the order found: where the reference of a local override
+    of a copy lies; and a file named *_rbcache.blend whose copies are linked directly (ID.is_library_indirect False:
+    a missing cache file's placeholders, a scene of before the overrides) - not the cache of a linked model."""
+    return list(_cache_libraries())
 
 
 def cache_library():
-    """The library the copies are linked from (None without a cache)."""
-    for m in bpy.data.meshes:
-        # a copy's name ends in " L<level>"; a linked asset's mesh named by its part number alone ("3070") is none
-        if m.library is not None and (m.get("rb_original")
-                                      or _level_of(copies.base_name(m.name)) is not None):
-            return m.library
-    return None
+    """The library the copies are linked from (None without a cache): the first of cache_libraries."""
+    return next(_cache_libraries(), None)
 
 
 def cache_state():
@@ -156,41 +179,24 @@ def processed_originals():
 
 def _users_of(orig):
     return [o for o in bpy.data.objects if o.type == 'MESH' and o.data is not None
-            and (o.data == orig or o.data.get("rb_original") == orig.name)]
-
-
-def cached(orig):
-    """The original holds cache copies (CACHE_KEEP)."""
-    return orig is not None and any(k.startswith(CACHE_KEEP) for k in orig.keys())
+            and (o.data == orig or (o.data.get("rb_original") == orig.name and not copies.is_foreign_copy(o.data)))]
 
 
 def keep_key(cp):
     """The property of an original that holds this copy of the cache in the file (CACHE_KEEP): its level, then N for
-    the Plain version (as before Off), S for the Off version."""
+    the Plain version, S for the Off version."""
     return f"{CACHE_KEEP}{int(cp['rb_level'])}{('', 'N', 'S')[copies.stud_state(cp)]}"
 
 
 def pending_copies():
     """Copies that lie in the scene file itself, not in a cache file."""
-    return any(m.get("rb_original") and m.library is None and m.override_library is None and m.get("rb_level", 1)
-               for m in bpy.data.meshes)          # the import without logos (copies.level0) never waits for a cache
+    return any(copies.is_subdivided(m) and m.library is None and m.override_library is None for m in bpy.data.meshes)
 
 
-def object_materials(ob, orig, on=True):
-    """Materials of the original on the object's slots (on) or back on the mesh (off). A slot with a Color Shelf
-    copy (colors.slot_copies) keeps the copy on the object in both states (UPDATES #82)."""
-    keep = colors.slot_copies(ob, orig)
-    for i, slot in enumerate(ob.material_slots):
-        if i in keep:
-            slot.link = 'OBJECT'
-            slot.material = keep[i]
-        elif on:
-            mt = orig.materials[i] if i < len(orig.materials) else None
-            slot.link = 'OBJECT'
-            slot.material = mt
-        elif slot.link == 'OBJECT':
-            slot.material = None
-            slot.link = 'DATA'
+def materials_to_mesh(ob, orig):
+    """The object's slots take the materials from the mesh again; a slot with a Color Shelf copy
+    (colors.slot_copies) keeps the copy on the object (UPDATES #82)."""
+    colors.apply_slots(ob, orig, others=True)
 
 
 def run_steps(gen, wait=0.2):
@@ -279,17 +285,20 @@ def _index(c):
     of the import without logos or studs it shows (copies.level0) - that mesh stays in the scene file}."""
     # indexes: copies and objects per original (local data-blocks; linked ones are references)
     copies_of, local = {}, {}
+    libs = set(cache_libraries())
     for m in bpy.data.meshes:
+        if m.library is not None and m.library not in libs:     # a linked model's own meshes (is_foreign_copy)
+            continue
         name = m.get("rb_original")
         if name:
-            if m.get("rb_level", 1):            # the import without logos (copies.level0) stays in the scene file:
-                copies_of.setdefault(name, []).append(m)    # never written, dropped, carried over or linked
+            if copies.is_subdivided(m):         # the import without logos stays in the scene file: never written,
+                copies_of.setdefault(name, []).append(m)    # dropped, carried over or linked
         elif m.library is None:
             local[m.name] = m
     origs = [m for n, m in local.items() if n in copies_of or m.get("rb_view") or m.get("rb_render")]
     users = {orig.name: [] for orig in origs}
     for ob in bpy.data.objects:
-        if ob.type == 'MESH' and ob.data is not None:
+        if ob.type == 'MESH' and ob.data is not None and not copies.is_foreign_copy(ob.data):
             key = ob.data.get("rb_original") or ob.data.name
             if key in users and (ob.data.get("rb_original") or ob.data == local.get(key)):
                 users[key].append(ob)
@@ -321,7 +330,7 @@ def _objects_to_originals(c):
     origs, users = c.origs, c.users
     for orig in origs:
         for ob in users[orig.name]:
-            object_materials(ob, orig, False)    # materials on the mesh (also 1.9.0/1.9.1 scenes)
+            materials_to_mesh(ob, orig)         # also 1.9.0/1.9.1 scenes
             ob.data = orig
         for k in [k for k in orig.keys() if k.startswith(CACHE_KEEP)]:
             del orig[k]
@@ -370,7 +379,7 @@ def _sort_copies(c, fresh):
         for i in range(len(cp.materials)):
             cp.materials[i] = None           # the overrides get the materials in this file
     names = ({cp.name for cp in new} | {n for ns in carry.values() for n in ns}
-             | {f"{o} L{lv}" for o, lv in fresh})
+             | {copies.copy_name(o, lv) for o, lv in fresh})
     # linked are the versions in use, and the copy with logos of a part that has no version without
     idle = {copies.copy_name(o, lv, v) for o, lv, v in keys
             if v not in c.vers.get(o, {copies.LOGO})
@@ -501,8 +510,7 @@ def _override_steps(c, refs_new):
         view = want[orig.name].get("view")
         for ob in users[orig.name]:
             lv, st = shown[ob.name]             # -1: new copies from the workers - the view copy
-            order = list(range(st, -1, -1)) + list(range(st + 1, len(copies.TAILS)))     # as copies.version_of
-            at = [(x, v) for x in (lv, view) for v in order] if lv else []
+            at = [(x, v) for x in (lv, view) for v in copies.fallback_states(st)] if lv else []
             ob.data = next((have[k] for k in at if k in have),
                            (copies.level0(orig, c.zero[ob.name]) if ob.name in c.zero else None) or orig)
 
@@ -543,7 +551,7 @@ def override_materials():
     Returns the number of copies."""
     n = 0
     for me in bpy.data.meshes:
-        if me.override_library is None or not me.get("rb_original"):
+        if me.override_library is None or me.library is not None or not me.get("rb_original"):
             continue
         orig = bpy.data.meshes.get((me["rb_original"], None))
         if orig is None:
@@ -579,7 +587,7 @@ def drop_cache_links(orig, users=None):
     showing orig or one of its copies when the caller knows them (Remove of many parts: one pass over the objects
     instead of one per part - 2.8 s of Italian Riviera's 26 s)."""
     for ob in (_users_of(orig) if users is None else users):
-        object_materials(ob, orig, False)
+        materials_to_mesh(ob, orig)
     for k in [k for k in orig.keys() if k.startswith(CACHE_KEEP)]:
         del orig[k]
 
@@ -589,19 +597,20 @@ def uncache():
     mesh again (object-level materials stop Cycles from sharing meshes), the cache hold is
     released, unused cache libraries removed. Returns the number of objects changed."""
     cleanup_libraries()                  # references of copies an Apply replaced go first
-    copies_of = {}
+    copies_of, libs = {}, set(cache_libraries())
     for m in bpy.data.meshes:
-        if m.get("rb_original"):
+        if m.get("rb_original") and (m.library is None or m.library in libs):     # not a linked model's own
             copies_of.setdefault(m["rb_original"], []).append(m)
     n = 0
     for ob in bpy.data.objects:
-        if ob.type != 'MESH' or ob.data is None or not any(sl.link == 'OBJECT' for sl in ob.material_slots):
+        if ob.type != 'MESH' or ob.data is None or not any(sl.link == 'OBJECT' for sl in ob.material_slots) \
+                or copies.is_foreign_copy(ob.data):
             continue
         name = ob.data.get("rb_original") or ob.data.name
         orig = bpy.data.meshes.get((name, None))
         if orig is None or any(c.library or c.override_library for c in copies_of.get(name, [])):
             continue
-        object_materials(ob, orig, False)
+        materials_to_mesh(ob, orig)
         n += 1
     for orig in [bpy.data.meshes.get((k, None)) for k in copies_of]:
         if orig is not None and not any(c.library or c.override_library for c in copies_of[orig.name]):
@@ -622,8 +631,9 @@ def embed_cache_steps():
     5,538: 14 s; make_local one by one took 310 s, and copy() of an override is an override
     again). Objects and materials as before, references and library removed. Returns the
     number of copies."""
-    cached = [m for m in bpy.data.meshes if m.get("rb_original") and (m.override_library is not None or m.library is not None)
-              and not getattr(m, "is_missing", False)]
+    libs = set(cache_libraries())
+    cached = [m for m in bpy.data.meshes if m.get("rb_original")
+              and (m.override_library is not None or m.library in libs) and not getattr(m, "is_missing", False)]
     refs = {m.override_library.reference for m in cached if m.override_library is not None} - {None}
     cached = [m for m in cached if m not in refs]       # the overrides stand for their references
     if not cached:
@@ -656,7 +666,7 @@ def embed_cache_steps():
             orig = bpy.data.meshes.get((ob.data["rb_original"], None))
             ob.data = new[ob.data][0]
             if orig is not None:
-                object_materials(ob, orig, False)      # 1.9.0/1.9.1 scenes: materials back on the mesh
+                materials_to_mesh(ob, orig)            # also 1.9.0/1.9.1 scenes
     for me in [m for m in bpy.data.meshes if m.library is None and not m.get("rb_original")]:
         for k in [k for k in me.keys() if k.startswith(CACHE_KEEP)]:
             del me[k]
@@ -674,9 +684,10 @@ def cleanup_libraries():
     if orphans:
         bpy.data.batch_remove(orphans)
     used = set()
-    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.objects, bpy.data.node_groups,
-                 bpy.data.images, bpy.data.collections, bpy.data.textures):
-        used |= {i.library for i in coll if i.library is not None}
+    for name in dir(bpy.data):          # every ID collection: a library may provide only actions (a linked rig)
+        coll = getattr(bpy.data, name, None)
+        if isinstance(coll, bpy.types.bpy_prop_collection):
+            used |= {i.library for i in coll if getattr(i, "library", None) is not None}
     gone = [lib for lib in bpy.data.libraries if lib not in used]
     if gone:
         bpy.data.batch_remove(gone)
@@ -689,6 +700,8 @@ def cache_missing_fix():
     for ob in bpy.data.objects:
         if ob.type != 'MESH' or ob.data is None:
             continue
+        if ob.data.library is not None and not ob.data.library.filepath.lower().endswith(copies.CACHE_TAIL):
+            continue                            # a linked model's own mesh: not of the cache
         ovr = ob.data.override_library
         ref_missing = ovr is not None and (ovr.reference is None or getattr(ovr.reference, "is_missing", False))
         if not (getattr(ob.data, "is_missing", False) or ref_missing):

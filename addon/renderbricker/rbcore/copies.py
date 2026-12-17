@@ -4,10 +4,22 @@ import numpy as np
 from . import bevel, checks, config, creases, maps, meshparts, outlines, reparam, workscene
 
 
+CACHE_TAIL = "_rbcache.blend"       # a cache file's name ends so (cache.cache_path_for)
+
+
+def is_foreign_copy(me):
+    """A copy inside a linked model that was converted in its own file: linked, marked as a copy, and its file is no
+    cache file. It is that model's - never a copy of a local import of the same name, never converted here."""
+    return (me is not None and me.library is not None and bool(me.get("rb_original"))
+            and not me.library.filepath.lower().endswith(CACHE_TAIL))
+
+
 def original_of(me):
-    """The imported mesh behind a (possibly subdivided) mesh."""
+    """The imported mesh behind a (possibly subdivided) mesh; a foreign copy (is_foreign_copy) is its own."""
     name = me.get("rb_original")
-    return bpy.data.meshes.get((name, None), me) if name else me     # the local one (run 65)
+    if not name or is_foreign_copy(me):
+        return me
+    return bpy.data.meshes.get((name, None), me)     # the local one (run 65)
 
 
 STAND_IN = "rb_linked"                 # on a local mesh: the name of the linked mesh it stands in for (linked.py)
@@ -18,13 +30,13 @@ def is_stand_in(me):
     return me is not None and bool(me.get(STAND_IN)) and not me.get("rb_original")
 
 
-NOLOGO = "rb_nologo"        # the stud state (UPDATES #84, studs-off): absent / 0 Logo, 1 Plain (no stud logos),
+STUD_STATE = "rb_nologo"        # the stud state (UPDATES #84, studs-off): absent / 0 Logo, 1 Plain (no stud logos),
 #                             2 Off (no studs, no logos). On a copy: the version of its level in that state; on an
 #                             object: it shows that version; on a collection: its switch. A scene saved before Off
 #                             holds 1: Plain.
 LOGO, PLAIN, OFF = 0, 1, 2
-TAILS = ("", " NL", " NS")  # the version's name: "<original> L<level>", "... NL" (Plain), "... NS" (Off)
-NOLOGO_TAIL = TAILS[PLAIN]
+STATE_WORDS = ("with logo", "plain", "off")     # by state: the word of the summary and the bar of Studs
+TAILS = ("", " NL", " NS")  # by state: the tail of the version's name after "<original> L<level>"
 LOGO_COUNT = "rb_logo_n"    # on a bevelled copy: logo faces marked before the bevel (logos.mark_children, 0: none);
 #                             a copy bevelled by an older version has none - its logos cannot be told
 STUD_COUNT = "rb_stud_n"    # on a bevelled copy: faces only Off takes (studs and their letters), marked before the
@@ -36,21 +48,15 @@ def stud_state(x):
     if x is None:
         return LOGO
     try:
-        v = int(x.get(NOLOGO, 0) or 0)
+        v = int(x.get(STUD_STATE, 0) or 0)
     except (TypeError, ValueError):
         v = PLAIN
     return min(max(v, LOGO), OFF)
 
 
-def is_nologo(me):
+def is_cut_version(me):
     """A version without stud logos - Plain or Off."""
-    return me is not None and bool(me.get(NOLOGO))
-
-
-def wants_nologo(ob):
-    """The object is to show no stud logos: its mark, or what it shows (an override object loses the mark when the
-    file is opened again)."""
-    return bool(ob.get(NOLOGO)) or is_nologo(ob.data)
+    return me is not None and bool(me.get(STUD_STATE))
 
 
 def wants_state(ob):
@@ -73,8 +79,8 @@ def base_name(name):
 def level0(orig, state=PLAIN):
     """The import without its stud logos ("<original> L0 NL", state Plain) or without studs and logos ("... L0 NS",
     Off), logos.make_level0, or None: what an object of that state shows where the viewport shows the import itself -
-    a part not converted, or viewport level 0. It carries rb_original, rb_level 0 and NOLOGO, but it is no subdivided
-    copy: all_copies leaves it out."""
+    a part not converted, or viewport level 0. It carries rb_original, rb_level 0 and STUD_STATE, but it is no
+    subdivided copy: all_copies leaves it out."""
     return bpy.data.meshes.get((copy_name(orig.name, 0, state), None))
 
 
@@ -84,7 +90,29 @@ def level0s(orig):
 
 
 def is_level0(me):
-    return me is not None and bool(me.get(NOLOGO)) and bool(me.get("rb_original")) and not me.get("rb_level", 1)
+    return me is not None and bool(me.get(STUD_STATE)) and bool(me.get("rb_original")) and not me.get("rb_level", 1)
+
+
+def is_subdivided(me):
+    """A subdivided copy, in any of its versions - not the import without logos or studs (level0), which carries
+    rb_original too, with rb_level 0."""
+    return bool(me.get("rb_original")) and bool(me.get("rb_level", 1))
+
+
+def version_named(name, state):
+    """The version of state `state` of the copy named `name` (copy_name of Logo) in this file, or None."""
+    return bpy.data.meshes.get((name + TAILS[state], None))
+
+
+def fallback_states(state):
+    """The states to look for when the version of `state` is not there: the state, the lower ones, then the higher."""
+    return list(range(state, -1, -1)) + list(range(state + 1, len(TAILS)))
+
+
+def count_keys(lower, upper):
+    """The counts a bevelled copy of state `lower` must carry to be cut to `upper` (LOGO_COUNT for Plain, STUD_COUNT
+    for Off)."""
+    return [LOGO_COUNT if s == PLAIN else STUD_COUNT for s in range(lower + 1, upper + 1)]
 
 
 def version_of(orig, which="view", state=LOGO):
@@ -99,9 +127,9 @@ def version_of(orig, which="view", state=LOGO):
             return next((z for s in range(st, LOGO, -1) if (z := level0(orig, s)) is not None), None)
         return None
     # a higher one only when no lower is left: e.g. full and NL released while the bake for Logo was skipped for memory
-    # or stopped - the object then shows fewer studs than asked until Apply, which up_to_date reports (review 17.12.)
-    for s in list(range(st, -1, -1)) + list(range(st + 1, len(TAILS))):
-        m = bpy.data.meshes.get((name + TAILS[s], None))
+    # or stopped - the object then shows fewer studs than asked until Apply, which up_to_date reports
+    for s in fallback_states(st):
+        m = version_named(name, s)
         if m is not None:
             return m
     return None
@@ -139,6 +167,13 @@ def copy_of(orig, which="view"):
     return bpy.data.meshes.get((name, None)) if name else None      # local: the override, not its reference
 
 
+def render_pairs(groups):
+    """(import, its render copy, world matrix of one of its objects) of (import, objects), for the bevel maps: the
+    version in the file that keeps most of the studs (version_of) - the copy with logos has left a file whose
+    objects all show Plain or Off."""
+    return [(me, version_of(me, "render"), obs[0].matrix_world.copy()) for me, obs in groups if obs]
+
+
 # While a batch over many meshes runs (level switch, run 72) the copies are looked up in an
 # index built once: searching all 13,845 meshes of Dungeon for each of its 2,769 originals
 # took 23 s before the progress bar could even appear.
@@ -150,7 +185,7 @@ def copy_index_begin():
     for m in bpy.data.meshes:
         if m.library is None:
             n = m.get("rb_original")
-            if n and m.get("rb_level", 1):      # not the import without logos (level0): no subdivided copy
+            if n and is_subdivided(m):
                 idx.setdefault(n, []).append(m)
     _COPY_INDEX[0] = idx
     return idx
@@ -174,14 +209,13 @@ def all_copies(orig):
                 pass
         return out
     return [m for m in bpy.data.meshes if m.library is None and m.get("rb_original") == orig.name
-            and m.get("rb_level", 1)]
+            and is_subdivided(m)]
 
 
 def bake_copy(orig, work, level):
     """Evaluate `work` (the original with the finished creases) at `level` and store the
     result as a mesh of its own - positions and custom normals identical to the modifier
     (run 38: max. difference 0.0 on all 254 Porsche meshes)."""
-    pass
     keep = config.LEVELS
     config.LEVELS = level
     mod = work.modifiers.get("Subdivision")
@@ -377,13 +411,14 @@ def render_targets(obs):
         rc = version_of(orig, "render", wants_state(ob))
         if rc is None or ob.data == rc:
             continue
-        # a stand-in is converted by itself: an override object loses rb_on when the file is opened again
-        # on the view copy - in any of its versions: a click on Studs stopped in between left this one behind
         view = orig.get("rb_view", "")
         mine = ob.data.library is None and ob.data.get("rb_original") == orig.name
-        if (mine and (ob.data.name in {view + t for t in TAILS} if view else is_level0(ob.data))) or (
-                ob.data == orig and (
-                ob.get("rb_on") or is_stand_in(orig) or orig not in marked)):
+        # on the view copy in any of its versions: a click on Studs stopped in between left this one behind
+        on_view_version = mine and (ob.data.name in {view + t for t in TAILS} if view else is_level0(ob.data))
+        # on the import, converted: a stand-in is converted by itself - an override object loses rb_on when the file
+        # is opened again
+        on_import_converted = ob.data == orig and (ob.get("rb_on") or is_stand_in(orig) or orig not in marked)
+        if on_view_version or on_import_converted:
             out.append((ob, rc))
     return out
 
@@ -405,7 +440,7 @@ def bake_quality(me):
 
 
 def copies_by_level(orig, state=LOGO):
-    """{level: copy} - the copies with stud logos, or the versions of a state (True: Plain)."""
+    """{level: copy} - the copies with stud logos, or the versions of a state."""
     return copy_versions(orig)[int(state)]
 
 
@@ -414,13 +449,14 @@ def missing_levels(orig, view, render, obs=()):
     objects `obs` shows logos and every state they ask for has its version there or a lower one to be cut from."""
     have = copy_versions(orig)
     asked = {stud_state(ob) for ob in obs}
-    cut = any(have[1:])
     out = []
     for lv in sorted({view, render} - {0}):
         if lv in have[LOGO]:
             continue
-        if have[LOGO] or not cut or not any(lv in h for h in have[1:]) \
-                or any(all(lv not in have[t] for t in range(st + 1)) for st in asked):
+        full_kept = bool(have[LOGO])                                # the part keeps copies with logos
+        no_cut_version_here = not any(lv in h for h in have[1:])
+        state_not_served = any(all(lv not in have[t] for t in range(st + 1)) for st in asked)
+        if full_kept or no_cut_version_here or state_not_served:
             out.append(lv)
     return out
 
@@ -434,7 +470,7 @@ def _can_give(have, lv, st):
             continue
         if t == st or not bevel.is_bevelled(m):
             return True
-        return all((LOGO_COUNT if s == PLAIN else STUD_COUNT) in m for s in range(t + 1, st + 1))
+        return all(k in m for k in count_keys(t, st))
     return False
 
 

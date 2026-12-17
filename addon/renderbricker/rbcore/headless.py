@@ -7,7 +7,8 @@ One entry, four roles - main() picks the role from the options:
   none of these                   the parent (_parent): converts alone or starts workers, writes the cache file,
                                   saves the result"""
 import bpy, datetime, json, os, tempfile, time
-from . import bevel, cache as cache_mod, camera, config, copies, linked, logos, maps, memory, renderfile, workers
+from . import (bevel, cache as cache_mod, camera, colors, config, copies, linked, logos, maps, memory, renderfile,
+               workers)
 
 
 def _copies_outside(users):
@@ -16,10 +17,11 @@ def _copies_outside(users):
     if "--objects" not in config.args:
         return False
     inside = {o for obs in users.values() for o in obs}
-    if any(m.get("rb_original") and copies.original_of(m) not in users for m in bpy.data.meshes):
+    if any(m.get("rb_original") and copies.original_of(m) not in users and not copies.is_foreign_copy(m)
+           for m in bpy.data.meshes):
         return True
     return any(o.type == 'MESH' and o.data is not None and o.data.get("rb_original") and o not in inside
-               for o in bpy.data.objects)
+               and not copies.is_foreign_copy(o.data) for o in bpy.data.objects)
 
 
 def main():
@@ -30,6 +32,8 @@ def main():
         k = config.args.index("--render-scene")
         renderfile._build_render_scene(config.args[k + 1], config.args[k + 2])
         return
+    colors.restore_entries()               # library overrides lost their Color Shelf entries on opening (colors.py)
+    logos.restore_states()                 # and their collections the Studs switch (logos.py)
     users = _users_in_scope()
     # progress for a console (headless run from the add-on, run 57): mesh i / n, weighted by
     # faces, time left
@@ -54,7 +58,7 @@ def _users_in_scope():
     # parts on linked meshes (a linked rig with a library override) go through local stand-ins (linked.py); in a
     # worker it changes nothing: the parent's scene already holds them
     users = linked.stand_ins(users)
-    logos.sync_logo_state([o for obs in users.values() for o in obs])      # the collections' Stud Logos (UPDATES #84)
+    logos.sync_stud_state([o for obs in users.values() for o in obs])
     return users
 
 
@@ -72,18 +76,18 @@ def _worker(users, weight, total_w):
 
     def flush():
         names = set(pending)
-        copies = {m for m in bpy.data.meshes if m.get("rb_original") in names}
-        if copies:
-            for m in copies:    # written without materials: appending hundreds of materials,
+        made = {m for m in bpy.data.meshes if m.get("rb_original") in names and not copies.is_foreign_copy(m)}
+        if made:
+            for m in made:      # written without materials: appending hundreds of materials,
                 for j in range(len(m.materials)):   # images and node groups took 479 s for
                     m.materials[j] = None           # NINJAGO (run 59); the slots stay (run 66)
             base = os.path.splitext(out_blend)[0]
-            bpy.data.libraries.write(f"{base}_b{batch[0]:03d}.blend", copies, fake_user=False)
+            bpy.data.libraries.write(f"{base}_b{batch[0]:03d}.blend", made, fake_user=False)
             batch[0] += 1
             for me in [m for m in users if m.name in names]:
                 for ob in users[me]:
                     ob.data = me
-            for m in copies:
+            for m in made:
                 bpy.data.meshes.remove(m)
         pending.clear()
 
@@ -140,8 +144,7 @@ def _parent(users, weight, total_w):
         for me in users:
             bevel.set_shader_radius(copies.original_of(me), bevel.shader_radius())
     if maps.SMOOTH_MAPS and not bevel.signature():      # bevel maps baked from the render copies (UPDATES #40)
-        rep = maps.fit_maps([(me, copies.copy_of(me, "render"), obs[0].matrix_world.copy())
-                             for me, obs in users.items() if obs])
+        rep = maps.fit_maps(copies.render_pairs(users.items()))
         workers.say(f"MAPS{maps.maps_text(rep).lstrip(',')} ({rep['seconds']:.0f} s)")
     _write_result()
     _log("\n")
@@ -196,7 +199,7 @@ def _write_result():
     cache = config.opt("--cache", "")
     if not cache:
         logos.release_versions()            # nothing unused in a result without a cache file
-    if cache and (cache_mod.CACHE_WRITTEN[0] is None or cache_mod.pending_copies()):   # not yet (all) by the workers' merge
+    elif (cache_mod.CACHE_WRITTEN[0] is None or cache_mod.pending_copies()):   # not yet (all) by the workers' merge
         t_c = time.time()
         n = cache_mod.write_cache(cache)
         workers.say(f"CACHE {n} copies in {cache} ({time.time() - t_c:.0f} s)")

@@ -320,7 +320,7 @@ class MECSUB_OT_look(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, properties):
-        """One sentence per button, not the docstring (review 06.12.2026, B2)."""
+        """One sentence per button, not the docstring."""
         if properties.look == 'STUDIO':
             return ("A white studio (HDRI White Home Studio, Poly Haven, CC0) lights the model evenly; reflections and "
                     "glass show it, the camera sees a plain grey behind the model")
