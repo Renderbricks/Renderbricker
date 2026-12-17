@@ -207,10 +207,11 @@ def draw_placeholders(col, scene):
     if not parts:
         return
     box = col.column(align=True)
-    box.label(text=f"{len(parts)} part(s) with a color from the Asset Browser", icon='ERROR')
+    n = len(parts)
+    box.label(text=f"{n} part{'' if n == 1 else 's'} with a placeholder color", icon='ERROR')
     note = box.column(align=True)
     note.scale_y = 0.8
-    note.label(text="Only a placeholder: gray in renders", icon='BLANK1')
+    note.label(text="Asset Browser color: gray in renders", icon='BLANK1')
     note.label(text="Undo, then use the Color Shelf", icon='BLANK1')
     box.operator(MECSUB_OT_select_placeholders.bl_idname, icon='RESTRICT_SELECT_OFF')
 
