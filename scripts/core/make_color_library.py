@@ -5,7 +5,8 @@ An empty file with one plain material per colour: named as colors.json's "asset"
 record's colour, marked as an asset in no catalog (the sidebar's Group filters the shelf), tagged rb_color:<id>,
 described with both numbers, the WebP as its preview - premultiplied, as Blender draws preview images ("Preview images
 use premultiplied alpha.", editors/interface/interface_icons.cc): a colour under a fully transparent pixel of the
-WebP was added to the shelf as bars and blocks (a user's report on 1.7.0). Nothing else is saved (the loaded images are removed again).
+WebP was added to the shelf as bars and blocks (a user's report on 1.7.0). Nothing else is saved (the loaded images
+are removed again).
 Called by build_color_shelf.py --blend; Blender 5.2 LTS only, so the file opens from 4.5 on (BLENDER_FILE_MIN_VERSION
 405)."""
 import json
