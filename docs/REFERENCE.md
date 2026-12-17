@@ -252,9 +252,9 @@ The stud icon in each row of the col­lec­tion list shows how the studs of the 
 
 Each click on the icon steps on: Logo, Plain, Off, then Logo again. The row **Studs** below the list sets the state of the selected col­lec­tion directly with its buttons *Logo*, *Plain* and *Off*. The view­port and the render follow, and no new import is needed. The switch works at once, also on parts that are not con­verted yet and at view­port level 0 – no Apply is needed first.
 
-![One model, the logos switched off for the collection on the right](images/tutorial/TL_stud_logos.webp)
+![One model in three collections: studs with their logo (1), Plain (2), Off (3)](images/tutorial/TL_studs.webp)
 
-In a large scene the logos are close to half of all faces, and the studs with them many more. Put the parts far from the camera into a col­lec­tion of their own and set it to *Plain* or *Off*: the scene needs less memory and the view­port gets faster. The render time stays the same.
+In a large scene the logos are close to half of all faces, and the studs with them many more. Put the parts far from the camera into a col­lec­tion of their own and set it to *Plain* or *Off*: the scene needs less memory and the view­port gets faster. The render time changes little.
 
 - A part that also lies in a col­lec­tion that shows more of its studs keeps them. Links of the same part can differ: with logos in the fore­ground, plain or without studs in the background.
 - A child col­lec­tion shows at most what its parent shows: under a parent set to *Off* it is *Off* as well.
