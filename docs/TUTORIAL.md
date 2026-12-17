@@ -85,7 +85,9 @@ Ren­der­bricker comes from its own repos­i­tory, so Blender finds every new 
    https://github.com/Renderbricks/Renderbricker/releases/latest/download/index.json
    ```
 
-2. Search for *Ren­der­bricker* in the list and click **Install**.
+2. Search for *Ren­der­bricker* in the list (1) and click **Install** (2). Open the entry to see its version.
+
+   ![Get Extensions: the search Renderbricker (1) and Install (2) on the entry from the repository, opened: Version 1.7.0](images/tutorial/T01c_install_list.webp)
 
 Without the repos­i­tory: **[⬇ Down­load renderbricker-*version*.zip](https://github.com/Renderbricks/Renderbricker/releases/latest)**
 (latest release), open the menu at the top right of *Get Exten­sions* and choose **Install from Disk…**, then pick
