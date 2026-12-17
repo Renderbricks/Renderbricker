@@ -146,6 +146,10 @@ def _unlock(*args):
     except Exception:
         pass
     try:
+        core.restore_entries()                  # Color Shelf colours on library overrides (colors.py)
+    except Exception:
+        pass
+    try:
         props.refresh_state()
     except Exception:
         pass
@@ -178,6 +182,7 @@ HANDLERS = ((bpy.app.handlers.depsgraph_update_post, _engine_watch),
             (bpy.app.handlers.depsgraph_update_post, edit._watch), (bpy.app.handlers.load_post, edit._forget),
             (bpy.app.handlers.save_post, edit._cache_on_save),
             (bpy.app.handlers.save_post, operators.cache_after_save),             # ask about the cache (#41)
+            (bpy.app.handlers.save_pre, color_overrides.park_on_save),            # colours of linked parts
             (bpy.app.handlers.depsgraph_update_post, import_watch.on_depsgraph),  # an imported model goes into
             (bpy.app.handlers.load_post, import_watch.on_load),                   # the collection list (#41)
             (bpy.app.handlers.load_post, _wrap_on_load),                          # the import's load bar

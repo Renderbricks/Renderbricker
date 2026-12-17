@@ -469,6 +469,16 @@ def after_switch(mode):
         apply_objects([ob for ob in bpy.data.objects if colors.OBJECT_KEY in ob])
 
 
+@bpy.app.handlers.persistent
+def park_on_save(*_args):
+    """The colours of library-override objects into the record on the scenes (colors.park_entries): such an object
+    loses its entries when the file is opened again."""
+    try:
+        colors.park_entries()
+    except Exception as exc:  # noqa: BLE001 - saving must go on
+        print("Renderbricker: colours of linked parts not recorded -", exc)
+
+
 def in_model():
     """The effective colour ids of the file's Mecabricks materials and of the copies on its parts; cached."""
     key = (len(bpy.data.materials), bpy.data.filepath, _COUNTER[0])

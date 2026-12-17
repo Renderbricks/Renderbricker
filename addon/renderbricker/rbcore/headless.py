@@ -7,7 +7,8 @@ One entry, four roles - main() picks the role from the options:
   none of these                   the parent (_parent): converts alone or starts workers, writes the cache file,
                                   saves the result"""
 import bpy, datetime, json, os, tempfile, time
-from . import bevel, cache as cache_mod, camera, config, copies, linked, logos, maps, memory, renderfile, workers
+from . import (bevel, cache as cache_mod, camera, colors, config, copies, linked, logos, maps, memory, renderfile,
+               workers)
 
 
 def _copies_outside(users):
@@ -30,6 +31,7 @@ def main():
         k = config.args.index("--render-scene")
         renderfile._build_render_scene(config.args[k + 1], config.args[k + 2])
         return
+    colors.restore_entries()               # library overrides lost their Color Shelf entries on opening (colors.py)
     users = _users_in_scope()
     # progress for a console (headless run from the add-on, run 57): mesh i / n, weighted by
     # faces, time left
