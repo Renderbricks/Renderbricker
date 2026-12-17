@@ -408,24 +408,36 @@ class MECSUB_OT_collection_clear(bpy.types.Operator):
 
 
 def draw_scope(L, s):
-    L.row(align=True).prop(s, "scope", expand=True)
+    """Collection / Selected, the list and the row Studs. Each row is greyed while an operation runs, the row Studs
+    instead shows the bar of a stud switch (a disabled layout greys every row inside it - interface_layout.cc
+    item_flag - so the panel draws this part outside its disabled body)."""
+    idle = not s.running
+    row = L.row(align=True)
+    row.enabled = idle
+    row.prop(s, "scope", expand=True)
     if s.scope != 'SELECTED':
         row = L.row()
+        row.enabled = idle
         row.template_list("MECSUB_UL_collections", "", s, "collections", s, "collections_index", rows=3)
         sub = row.column(align=True)
         sub.operator("mecsub.collection_add", text="", icon='ADD')
         sub.operator("mecsub.collection_remove", text="", icon='REMOVE')
         sub.operator("mecsub.collection_clear", text="", icon='TRASH')
         i = s.collections_index
-        if 0 <= i < len(s.collections) and s.collections[i].collection is not None:
+        if common.progress_in(L.row(), s, "studs"):
+            if s.progress_esc:
+                L.label(text="Esc: cancel", icon='CANCEL')
+        elif 0 <= i < len(s.collections) and s.collections[i].collection is not None:
             st = studs_of(s.collections[i])            # Studs of the selected row, set directly (run 326, variant C)
             row = L.row(align=True)
+            row.enabled = idle
             row.label(text="Studs")
             for value, text in ((core.LOGO, "Logo"), (core.PLAIN, "Plain"), (core.OFF, "Off")):
                 op = row.operator("mecsub.studs", text=text, depress=st == value)
                 op.index, op.state = i, ('LOGO', 'PLAIN', 'OFF')[value]
         if not scope_collections(s):                    # what to do with an empty list
             col = L.column(align=True)
+            col.enabled = idle
             col.scale_y = 0.8
             col.label(text="Select a part of the model, then +", icon='INFO')
             if collection_list.loose_meshes(s.id_data):

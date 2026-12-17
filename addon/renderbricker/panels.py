@@ -65,14 +65,14 @@ class MECSUB_PT_panel(bpy.types.Panel):
         camera_ui.draw_import(L, context)       # Import from Mecabricks and Real Dimensions (user, 2026-09-30)
         materials_ui.draw_materials(L, context)     # Mecabricks | Physicalbricks, right after an import (#59)
         line(L)
-        body = L.column()
-        body.enabled = not s.running
         source = context.scene.get(core.RENDER_SCENE_MARK)
         if source:                              # a file written by "Save Render Scene" (UPDATES #25)
-            col = body.box().column(align=True)
+            col = L.box().column(align=True)
             col.label(text="Render scene of", icon='INFO')
             col.label(text=str(source), icon='BLANK1')
-        props.draw_scope(body, s)
+        props.draw_scope(L, s)                  # outside `body`: the bar of Studs stands in its row, not greyed
+        body = L.column()
+        body.enabled = not s.running
         widgets.apply_button(body, context)     # Apply over the settings it uses
         body.prop(s, "variant", text="")
         widgets.draw_levels(body, s, context)
@@ -101,12 +101,12 @@ class MECSUB_PT_panel(bpy.types.Panel):
         state = s.subdiv_state
         label, icon = {"ON": ("Subdivision: ON", 'CHECKBOX_HLT'), "OFF": ("Subdivision: OFF", 'CHECKBOX_DEHLT'),
                        "MIXED": ("Subdivision: partly on", 'CHECKBOX_HLT')}.get(state, ("Subdivision: -", 'CHECKBOX_DEHLT'))
-        if not progress_in(row, s, "toggle"):
+        if not common.progress_in(row, s, "toggle"):
             row.operator("mecsub.toggle", icon=icon, text=label, depress=(state == "ON"))
             row.enabled = not s.running
         row = L.row(align=True)                 # Remove: the scope; Remove All: the whole file (UPDATES #33)
         row.enabled = not s.running or s.progress_where == "remove"
-        if not progress_in(row, s, "remove"):
+        if not common.progress_in(row, s, "remove"):
             row.operator("mecsub.remove", icon='X')
             row.operator("mecsub.remove", text="Remove All", icon='TRASH').whole = True
         line(L)
@@ -126,18 +126,6 @@ def line(L):
         L.separator(type='LINE')
     except TypeError:
         L.separator()
-
-
-def progress_in(L, s, where):
-    """The bar of a running operation in the row of its button, in place of the button (maintainer 2026-11-15: „Der
-    Balken kann ja im jeweiligen Button sein?“). True when drawn."""
-    if not (s.running and s.progress_where == where):
-        return False
-    if hasattr(L, "progress"):
-        L.progress(factor=s.progress, type='BAR', text=s.progress_text)
-    else:
-        L.label(text=f"{s.progress * 100:.0f} %  {s.progress_text}")
-    return True
 
 
 def draw_cache_box(L, only_trouble=False):
@@ -162,7 +150,7 @@ def draw_cache_box(L, only_trouble=False):
         col.label(text="Cache of Another Scene:", icon='ERROR')
         col.label(text=name, icon='BLANK1')
         sub = box.column(align=True)
-        if not progress_in(sub, bpy.context.scene.mecsub, "move_cache"):
+        if not common.progress_in(sub, bpy.context.scene.mecsub, "move_cache"):
             sub.operator("mecsub.move_cache", icon='FILE_FOLDER', text="Move Cache Here")
         sub.operator("mecsub.copy_cache", icon='DUPLICATE', text="Copy Cache Here")
     else:

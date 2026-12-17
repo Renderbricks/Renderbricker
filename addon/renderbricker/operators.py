@@ -145,6 +145,7 @@ class MECSUB_OT_studs(convert._Phased, bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
     label = "Studs"
     esc = True
+    where = "studs"     # the bar in place of the row Studs below the list (maintainer 17.12.2026)
     index: bpy.props.IntProperty(name="Row", default=-1, options={'SKIP_SAVE', 'HIDDEN'})
     state: bpy.props.EnumProperty(name="State", default='NEXT', options={'SKIP_SAVE', 'HIDDEN'},
                                   items=(('NEXT', "Next", "Step on: Logo, Plain, Off"),

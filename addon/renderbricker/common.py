@@ -5,6 +5,18 @@ from . import props
 
 
 # ---------------------------------------------------------------- helpers
+def progress_in(L, s, where):
+    """The bar of a running operation in the row of its button, in place of the button (maintainer 2026-11-15: „Der
+    Balken kann ja im jeweiligen Button sein?“). True when drawn."""
+    if not (s.running and s.progress_where == where):
+        return False
+    if hasattr(L, "progress"):
+        L.progress(factor=s.progress, type='BAR', text=s.progress_text)
+    else:
+        L.label(text=f"{s.progress * 100:.0f} %  {s.progress_text}")
+    return True
+
+
 def targets(context):
     s = context.scene.mecsub
     if s.scope == 'SELECTED':
