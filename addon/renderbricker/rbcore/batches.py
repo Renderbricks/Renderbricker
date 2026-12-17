@@ -854,7 +854,7 @@ def _bake_steps(orig, levels, forced):
 def _contacts_cut(arr, face_island, needed):
     """How many of the contacts a unit needs (`needed`: (point, face touched)) a unit cut into cells loses: no face at
     the point has its core in the piece of the face touched - the contact lies in other batches' rings or not at all
-    (a unit over CELL_FACES; review of Task 8). `face_island`: the piece of every face."""
+    (a unit over CELL_FACES). `face_island`: the piece of every face."""
     if not len(needed):
         return 0
     k = int(face_island.max()) + 1

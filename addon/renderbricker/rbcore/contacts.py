@@ -44,7 +44,7 @@ ASK = 0.5                   # mm: the tree is asked this wide and cut by the dis
 REST = 1e-4                 # mm: a shell rests when every point of its open rim lies this close to another shell
 BESIDE = 0.3                # a point is behind the shell touched only when it lies this share of its distance behind it
 RIM_TOL = 1e-6              # a nearest point this close to an edge lies on it - mm x max(1, its largest coordinate):
-                            # the BVH works in float32, about 1e-6 mm at 8 mm already (review of Task 6)
+                            # the BVH works in float32, about 1e-6 mm at 8 mm already
 CONTACT_ROUNDS = 6          # subdivide at level 2, measure, move - at most
 CONTACT_STEP = 1.3          # share of the way to the nearest point moved per round
 SLIT_MIN = 1e-4             # mm: a slit this narrow is closed
@@ -495,8 +495,8 @@ def snap(cp, K, level, ev, hold=(), on=None):
     no quad of the copy may turn by more than SNAP_TURN: such a point goes half the way, up to SNAP_HALVES times,
     then it stays (as W14c's slide, reparam.FOLD_STEPS; 92092 folded 4 quads without it) - nor turn a quad that faced
     the way of its original face against it (`on`: per face of the copy the normal of its import face; the fold
-    check's measure, more than 90 degrees: a quad already turned 80 degrees went past it by a turn under SNAP_TURN,
-    review of the run 306 rework). Only points of the copy
+    check's measure, more than 90 degrees: a quad already turned 80 degrees went past it by a turn under SNAP_TURN).
+    Only points of the copy
     move; the cage and the copy's corner normals stay. `ev`: the cage's edges; `hold`: the points that stay apart
     (W24a) - they and the edges that end in one are left: their twin would not follow (92092: the T gap came back
     with 0.027 mm). Returns the number of points moved (SNAPPED: and the widest slit closed)."""

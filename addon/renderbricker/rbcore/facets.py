@@ -1,6 +1,6 @@
 """W2b „an arc's last step“ (rules 3.15, run 295, UPDATES #56 / #60): a small flat facet that only continues a
 polygonised arc is no edge. On the crab 31577 / 33121 Mecabricks put a flat facet of two faces inside each claw tip,
-12.4 deg to the C's inner arc; W2 creased its seams from 10 deg and left a framed flat strip (maintainer, review video
+12.4 deg to the C's inner arc; W2 creased its seams from 10 deg and left a framed flat strip (maintainer
 27.10.2026: „hier bleibt der Kante scharf, die müsste aber eigentlich hier rund gemacht werden“).
 
 A seam between a small flat island (<= FACET_FACES faces) and a curved island stays soft when

@@ -163,7 +163,7 @@ def running():
 def progress_text(run):
     if run.label:
         return f"{run.label}  {run.done} / {run.total}"
-    if run.mode in ('COLORS', 'MMUA'):              # before their first step (review 06.12.2026, B1)
+    if run.mode in ('COLORS', 'MMUA'):              # before their first step
         return mb_colors.LABEL if run.mode == 'COLORS' else "MMUA"
     if run.mode == 'PHYSICAL' and not run.total:
         return "Loading Physicalbricks"
@@ -490,7 +490,7 @@ def colors_from_panel(on):
         except RuntimeError as exc:
             print(f"Renderbricker: Physicalbricks Colors in one go - {exc}")
             mb_colors.set_on(on)
-            bpy.ops.ed.undo_push(message=mb_colors.LABEL)  # as after_import's direct way (review R2)
+            bpy.ops.ed.undo_push(message=mb_colors.LABEL)  # as after_import's direct way
         return None
 
     bpy.app.timers.register(start, first_interval=0.0)

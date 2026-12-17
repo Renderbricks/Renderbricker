@@ -2,8 +2,8 @@
 Camera on die Wahl zwischen Sky und Studio. Sobald wir auch Studio schalten, gibt es nur noch Rotation und Strength.“).
 
 The world "Renderbricks Studio": the HDRI White Home Studio (Poly Haven, CC0; studio/ beside the package, the same file
-Renderbricks Dev and its Editor use) lights the model, reflections and glass show it; camera rays see an even grey 0.6
-(the Editor's neutral_background). Its two values, Rotation (degrees about Z) and Strength, live on the world; the
+Renderbricks Dev and its Editor use) lights the model, reflections and glass show it; camera rays see an even grey 0.6.
+Its two values, Rotation (degrees about Z) and Strength, live on the world; the
 sky's are never touched. The picture is packed into the file, so it renders where the add-on is not (the farm); a file
 that holds Dev's packed copy uses that one. Dev's own worlds are left alone.
 
@@ -31,7 +31,7 @@ STUDIO_KEY = "rb_studio_values"
 STUDIO_FOLLOW = "rb_studio_follow"
 STUDIO_STANDARD = {"rotation": 0.0, "strength": 1.0}       # Dev's STUDIO_STRENGTH, unturned as Dev's
 STUDIO_GRID = {"rotation": [float(d) for d in range(0, 361, 10)], "strength": [round(0.1 * i, 1) for i in range(1, 21)]}
-BACKDROP = 0.6                                              # the Editor's even grey for the camera
+BACKDROP = 0.6                                              # the even grey the camera sees
 STUDIO_MAPPING, STUDIO_LIGHT, STUDIO_BACKDROP = "Studio Rotation", "Studio Strength", "Backdrop Grey"
 STUDIO_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "studio", STUDIO_FILE)
 MISSING = "studio picture not found - install the add-on again"

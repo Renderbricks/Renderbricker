@@ -557,7 +557,7 @@ def compensate(work, wm, free=(), quality=None, apart=(), still=()):
     are (W17); `quality`: the subdivision quality W24 measures its slits at - the copies' bake quality (None: the
     modifier's own); `apart`: the points that stay apart (welding, stage 9) - W24 does not move them (W24a); `still`:
     points that keep the import's places - W19's move undone too, W22 and W23 leave them (W25b / W25c: the points of
-    a cage face whose child folds or shows a bow tie - W24 then closes on what stands; branch review 15.11.: keeping
+    a cage face whose child folds or shows a bow tie - W24 then closes on what stands; keeping
     W19's move on them brought the folds back, 65253 0 -> 45 red pixels, 8009 0 -> 58). No point moves further than SHRINK_MAX in all. The cage's
     custom normals are set again once at the end, as they were, if W22 to W24 moved a point (W19 sets them itself);
     WAS keeps the places and normals before W19 for undo_shrink. Returns a dict: points, max (mm), left (mm: the

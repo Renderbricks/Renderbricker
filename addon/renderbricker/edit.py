@@ -74,7 +74,7 @@ def finish_one(context, name):
     s = context.scene.mecsub
     _settings(context)          # before the check: a new session's core holds its defaults (UPDATES #64)
     if not (me.get("rb_view") or me.get("rb_render") or core.all_copies(me)):
-        # never converted, Tab came from its import without logos: only that mesh follows the edit (review I1)
+        # never converted, Tab came from its import without logos: only that mesh follows the edit
         if obs:
             core.sync_level0([(me, obs)])
             core.point_links(obs, me, "view")

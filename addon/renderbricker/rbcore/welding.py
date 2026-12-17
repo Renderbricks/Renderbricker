@@ -1344,7 +1344,7 @@ def zip_slits(cp, on=None):
     shell - W24 / W26 put it there; 92092). Turn guard, as W26's (contacts.snap): a quad with a moved point that would
     turn by more than SNAP_TURN (60 degrees), or that faced its import face's way (`on`: per copy face the normal of its
     import face, or None) and would face against it, makes its moved points go half the way, SNAP_HALVES times, then
-    they stay (branch review 15.11.: nothing checked the copy for folds after the zip). Corner normals kept. Not in the
+    they stay (nothing checked the copy for folds after the zip). Corner normals kept. Not in the
     batch path (_bake_weld skips it while batches.ACTIVE). Returns the number of points moved."""
     from mathutils.bvhtree import BVHTree
     from mathutils.kdtree import KDTree
@@ -1510,7 +1510,7 @@ def _fit(work, wm, rep, orig=None, still=None):
     """The shrink compensation of the cage (UPDATES #51; rules 3.16: W19, W22, W23, W24), its numbers into the
     report. W24 measures its slits at the quality the copies of `orig` are baked at (without `orig`: the cage's
     own count of faces decides it, as bake_quality): at the modifier's quality 3 the limit places lay up to
-    0.0047 mm off, 89678 kept 4 slits of 0.0057 in the copy (review of Task 6). `still` (W25b, W25c): the same cage
+    0.0047 mm off, 89678 kept 4 slits of 0.0057 in the copy. `still` (W25b, W25c): the same cage
     once more, these points held for W22 and W23 - with the free and apart points of its first fit."""
     if still is None:
         free, apart = rep.pop(shrink.SHRINK_FREE, []), rep.pop(shrink.SHRINK_APART, [])
@@ -1743,7 +1743,7 @@ def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
             f1, a1 = ties_any(orig, wm, made[lv], lv)
         except Exception:
             # the trial failed: the state before comes back, and no copy of this bake is left in the file - neither
-            # the trial's nor the snapshot's (the error ends the mesh's bake; branch review 15.11.)
+            # the trial's nor the snapshot's (the error ends the mesh's bake)
             _restore(work, wm, rep, memo, snap)
             for cp in copies.all_copies(orig):
                 if cp.as_pointer() not in known or any(cp is c for c in snap["made"].values()):
@@ -1770,7 +1770,7 @@ def _untie(orig, work, wm, tv, rep, made, levels, lv, memo=None):
 def _refit_new(orig, work, wm, tv, rep, levels, lv, dropped, memo):
     """A cage welded again (W21's or W18's fallback) is compensated and baked as the first one: _fit, the bevel
     marks, the copies, the compensation's folds held or undone (_shrink_back) and visible bow ties held (W25c,
-    _untie) - the re-welds went without W25 (W21) and without either (W18; review of the run 306 rework). `dropped`:
+    _untie) - the re-welds went without W25 (W21) and without either (W18). `dropped`:
     an undo of the weld before counts in the report. Returns the copies."""
     _fit(work, wm, rep, orig)
     if bevel.signature():
