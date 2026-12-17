@@ -12,14 +12,11 @@ def logo_icon(name="logo"):
     return pc[name].icon_id if pc and name in pc else 0
 
 
-STUD_ICONS = ("stud_logo", "stud_plain", "stud_off")          # icons/<name>.png, by stud state
-STUD_FALLBACK = ('OUTLINER_OB_FONT', 'FONT_DATA', 'X')         # built-in icons when a PNG is missing
-
-
 def stud_icon(state):
-    """The icon of a stud state (0 Logo, 1 Plain, 2 Off) as keyword arguments of a layout call."""
-    icon = logo_icon(STUD_ICONS[state])
-    return {"icon_value": icon} if icon else {"icon": STUD_FALLBACK[state]}
+    """The icon of a stud state (0 Logo, 1 Plain, 2 Off) as keyword arguments of a layout call: its PNG, else the
+    built-in fallback (props.STUDS)."""
+    icon = logo_icon(props.STUDS[state].icon)
+    return {"icon_value": icon} if icon else {"icon": props.STUDS[state].fallback}
 
 
 class MECSUB_PT_panel(bpy.types.Panel):

@@ -223,7 +223,7 @@ def register():
     logo = os.path.join(os.path.dirname(__file__), "icons", "renderbricks_logo.png")
     if os.path.isfile(logo):
         pc.load("logo", logo, 'IMAGE')
-    for name in panels.STUD_ICONS:              # the row icon of the collection list: Logo, Plain, Off (32 px: the
+    for name in (st.icon for st in props.STUDS):    # the row icon of the collection list (32 px: the
         png = os.path.join(os.path.dirname(__file__), "icons", name + ".png")   # size of a previews icon)
         if os.path.isfile(png):
             pc.load(name, png, 'IMAGE')

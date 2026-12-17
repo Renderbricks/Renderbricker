@@ -35,6 +35,7 @@ NOLOGO = "rb_nologo"        # the stud state (UPDATES #84, studs-off): absent / 
 #                             object: it shows that version; on a collection: its switch. A scene saved before Off
 #                             holds 1: Plain.
 LOGO, PLAIN, OFF = 0, 1, 2
+STATE_WORDS = ("with logo", "plain", "off")     # by state: the word of the summary and the bar of Studs
 TAILS = ("", " NL", " NS")  # by state: the tail of the version's name after "<original> L<level>"
 LOGO_COUNT = "rb_logo_n"    # on a bevelled copy: logo faces marked before the bevel (logos.mark_children, 0: none);
 #                             a copy bevelled by an older version has none - its logos cannot be told

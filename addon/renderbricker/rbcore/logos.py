@@ -616,7 +616,7 @@ def logo_steps(coll, state, keep_full=False):
         yield from _bring_back({orig: users[orig] for orig in todo}, rep)
         parts = [(orig, gobs) for orig, gobs in groups.items() if orig not in stay]
         for i in range(0, len(parts), STEP):
-            yield 0.7 + 0.25 * i / len(parts), f"studs {('with logo', 'plain', 'off')[state]} {i} / {len(parts)}"
+            yield 0.7 + 0.25 * i / len(parts), f"studs {copies.STATE_WORDS[state]} {i} / {len(parts)}"
             some = [(orig, gobs) for orig, gobs in parts[i:i + STEP] if asked(gobs)]
             why = sync_level0(some)
             why.update(make_versions([(orig, asked(gobs)) for orig, gobs in some if orig in todo]))

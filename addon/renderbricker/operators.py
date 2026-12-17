@@ -51,11 +51,6 @@ class MECSUB_OT_toggle(convert._Phased, bpy.types.Operator):
     label = "Subdivision"
     where = "toggle"
 
-    def invoke(self, context, event):
-        if bpy.app.background or context.window is None:
-            return self.execute(context)
-        return convert._Phased.invoke(self, context, event)
-
     def work(self, context):
         return toggle_steps(context)
 
@@ -71,30 +66,26 @@ class MECSUB_OT_toggle(convert._Phased, bpy.types.Operator):
         return {'FINISHED'}
 
 
-WORDS = ("with logo", "plain", "off")       # the summary's word for a stud state
-
-
 def logos_text(name, rep, seconds):
     """The summary of a click on Studs."""
-    def n_(n, one, many=None):
-        return f"{n} {one if n == 1 else many or one + 's'}"
+    n_ = common.plural
     st = rep["state"]
     what = "studs" if st == core.OFF else "logos"
     if rep["objects"] or not rep["pending"]:
-        text = f"{name}: studs {WORDS[st]} for {n_(rep['parts'], 'part')} ({n_(rep['objects'], 'object')})"
+        text = f"{name}: studs {core.STATE_WORDS[st]} for {n_(rep['parts'], 'part')} ({n_(rep['objects'], 'object')})"
     else:
-        text = f"{name}: studs {WORDS[st]}"
+        text = f"{name}: studs {core.STATE_WORDS[st]}"
     if rep["none"]:
         text += f", {rep['none']} of them without {what}"
     if rep["cut"] and st == core.PLAIN:
         text += (f", {n_(rep['cut'], 'part keeps its logos', 'parts keep their logos')} (imported with Studs for Random "
                  f"Walk: no surface under the letters)")
-    if rep.get("hollow"):
-        text += (", 1 hollow stud stays" if rep["hollow"] == 1 else f", {rep['hollow']} hollow studs stay")
-    if rep.get("open"):
-        text += (", 1 stud stays (no closed surface under it)" if rep["open"] == 1 else
-                 f", {rep['open']} studs stay (no closed surface under them)")
-    more, less = rep.get("shared_more", 0), rep.get("shared_less", 0)
+    if rep["hollow"]:
+        text += f", {n_(rep['hollow'], 'hollow stud stays', 'hollow studs stay')}"
+    if rep["open"]:
+        text += ", " + n_(rep["open"], "stud stays (no closed surface under it)",
+                          "studs stay (no closed surface under them)")
+    more, less = rep["shared_more"], rep["shared_less"]
     if more and st > core.LOGO:
         text += (f", 1 object also lies in a collection with {what} and keeps them" if more == 1 else
                  f", {more} objects also lie in a collection with {what} and keep them")
@@ -115,7 +106,7 @@ def logos_text(name, rep, seconds):
     return text + (f" ({seconds:.0f} s)" if seconds >= 1 else "")
 
 
-STATES = {'LOGO': core.LOGO, 'PLAIN': core.PLAIN, 'OFF': core.OFF}
+STATES = {st.identifier: value for value, st in enumerate(props.STUDS)}     # 'LOGO': core.LOGO, ...
 
 
 def logos_steps(context, index, state='NEXT'):
@@ -149,28 +140,18 @@ class MECSUB_OT_studs(convert._Phased, bpy.types.Operator):
     index: bpy.props.IntProperty(name="Row", default=-1, options={'SKIP_SAVE', 'HIDDEN'})
     state: bpy.props.EnumProperty(name="State", default='NEXT', options={'SKIP_SAVE', 'HIDDEN'},
                                   items=(('NEXT', "Next", "Step on: Logo, Plain, Off"),
-                                         ('LOGO', "Logo", "Studs with their logo, as imported"),
-                                         ('PLAIN', "Plain", "Studs without the logo"),
-                                         ('OFF', "Off", "No studs and no logos")))
+                                         *((st.identifier, st.label, st.short) for st in props.STUDS)))
 
     TIPS = {
         'NEXT': "Show and render the studs of the parts in this collection and its child collections with their logo, "
                 "plain, or not at all. Each click steps on: Logo, Plain, Off. Without logos or studs a large scene "
                 "needs less memory. A part that also lies in a collection that shows more of its studs keeps them",
-        'LOGO': "Studs with their logo, as imported",
-        'PLAIN': "Studs without the logo. A large scene needs less memory",
-        'OFF': "No studs and no logos, for collections in the background. A large scene needs the least memory. A "
-               "stud that would leave a hole stays",
+        **{st.identifier: st.tip for st in props.STUDS},
     }
 
     @classmethod
     def description(cls, context, properties):
         return cls.TIPS.get(properties.state, cls.TIPS['NEXT'])
-
-    def invoke(self, context, event):
-        if bpy.app.background or context.window is None:
-            return self.execute(context)
-        return convert._Phased.invoke(self, context, event)
 
     def work(self, context):
         return logos_steps(context, self.index, self.state)
@@ -302,8 +283,8 @@ def remove_steps(context, whole):
     left = sum(1 for m in bpy.data.meshes if m.get("rb_original") and not core.is_foreign_copy(m))
     return (f"Removed from {len(obs)} objects" + (" in the whole file" if whole else "")
             + f", {removed} copies deleted" + (f"; {left} copies stay (used outside the scope)" if left else "")
-            + (f"; {back} linked part{'' if back == 1 else 's'} back on their linked mesh" if back else "")
-            + (f"; {kept} linked part{'' if kept == 1 else 's'} keep{'s' if kept == 1 else ''} their local mesh"
+            + (f"; {common.plural(back, 'linked part')} back on their linked mesh" if back else "")
+            + (f"; {common.plural(kept, 'linked part keeps', 'linked parts keep')} their local mesh"
                " (the linked mesh was not found)" if kept else ""))
 
 
@@ -339,8 +320,6 @@ class MECSUB_OT_remove(convert._Phased, bpy.types.Operator):
         return convert._Phased.execute(self, context)
 
     def start(self, context):
-        if bpy.app.background or context.window is None:
-            return convert._Phased.execute(self, context)
         self.label = "Remove All" if self.whole else "Remove"
         return convert._Phased.invoke(self, context, None)
 

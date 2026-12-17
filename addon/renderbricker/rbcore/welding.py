@@ -2015,7 +2015,7 @@ def finish(orig, obs, made, rep, check=True):
     new = set(made.values())      # by data-block: a copy in the cache file has the same name (run 62)
     old = [m for m in copies.all_copies(orig) if m not in new]
     # the versions asked for by an object in scope, or by the links of an old version (logos.py)
-    states = logos.asked(obs) | {copies.stud_state(m) for m in old} - {copies.LOGO}
+    states = logos.asked(obs) | ({copies.stud_state(m) for m in old} - {copies.LOGO})
     without = logos.cut_of(orig, made, states) if states else {}
     for m in old:
         st = copies.stud_state(m)

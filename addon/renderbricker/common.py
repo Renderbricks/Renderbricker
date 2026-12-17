@@ -5,6 +5,11 @@ from . import props
 
 
 # ---------------------------------------------------------------- helpers
+def plural(n, one, many=None):
+    """'1 part', '3 parts': `many` where the plural is not `one` + s."""
+    return f"{n} {one if n == 1 else many or one + 's'}"
+
+
 def progress_in(L, s, where):
     """The bar of a running operation in the row of its button, in place of the button (maintainer 2026-11-15: „Der
     Balken kann ja im jeweiligen Button sein?“). True when drawn."""

@@ -140,6 +140,8 @@ class _Phased:
                 return self.phased_end(context, e.value)
 
     def invoke(self, context, event):
+        if bpy.app.background or context.window is None:
+            return self.execute(context)
         s = context.scene.mecsub
         self._gen, self._ticks, self._state = None, 0, {"shown": time.time()}
         s.running, s.progress, s.progress_text = True, 0.0, f"{self.label} ..."
@@ -758,7 +760,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         objs = sum(len(o) for _, o in self.items[:self.done])
         cores = f", {self.jobs} Blender processes" if getattr(self, "workers", None) else ""
         skipped = getattr(self, "skipped", 0)
-        s.summary = ((f"Cancelled after {self.done} of {n} meshes, " if self.cancelled else f"{n} mesh{'' if n == 1 else 'es'}, ")
+        s.summary = ((f"Cancelled after {self.done} of {n} meshes, " if self.cancelled
+                      else f"{common.plural(n, 'mesh', 'meshes')}, ")
                      + (f"{skipped} already up to date (skipped), " if skipped else "")
                      + f"{objs} objects, {time.time() - self.t0:.0f} s, variant {self.variant}, "
                      + f"viewport {self.levels[0]} / render {self.levels[1]}{cores}"
@@ -782,7 +785,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             common.add_problem(s, obs[0], me, "skipped for memory - not converted")
         if short:                               # skipped for memory: they stay as imported, Apply is not up to date
             names = ", ".join(n for n, _e in short[:3]) + (" ..." if len(short) > 3 else "")
-            s.summary += (f"; {len(short)} mesh{'' if len(short) == 1 else 'es'} skipped for memory ({names}), "
+            s.summary += (f"; {common.plural(len(short), 'mesh', 'meshes')} skipped for memory ({names}), "
                           f"left as imported - close other programs and apply again"
                           + (common.MEMORY_WAY_OUT if not bpy.app.background else ""))
         if self.done:

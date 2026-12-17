@@ -199,7 +199,7 @@ def _write_result():
     cache = config.opt("--cache", "")
     if not cache:
         logos.release_versions()            # nothing unused in a result without a cache file
-    if cache and (cache_mod.CACHE_WRITTEN[0] is None or cache_mod.pending_copies()):   # not yet (all) by the workers' merge
+    elif (cache_mod.CACHE_WRITTEN[0] is None or cache_mod.pending_copies()):   # not yet (all) by the workers' merge
         t_c = time.time()
         n = cache_mod.write_cache(cache)
         workers.say(f"CACHE {n} copies in {cache} ({time.time() - t_c:.0f} s)")
