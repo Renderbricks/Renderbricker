@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
+## [Unreleased]
+
+- **The panel stays whole after an import with another add-on.** After an import with ImportLDraw, most of the Renderbricker panel could be missing until Blender was restarted, and with *Log File* on no entry was written after Apply: ImportLDraw keeps an object Blender has already freed, and Renderbricker's look for the enabled importers stopped with an error there. Such objects are passed over now.
+
 ## [1.7.1] – 2026-12-17
 
 - **Clean edges in orthographic views at real size.** With *Real Dimensions* on, a 3D view could keep a *Clip End* of 1000 m or more after Apply; Cycles then rendered orthographic views with zigzag edges and black specks. Apply and *Render Camera* now set *Clip End* to 100 m of the model, also when it was larger.

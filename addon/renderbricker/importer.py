@@ -28,12 +28,14 @@ def _describe(module_name):
 
 
 def _registers_import(module_name):
-    """Whether an add-on defines the import operator - in its package or one of its modules."""
+    """Whether an add-on defines the import operator - in its package or one of its modules. The type alone says what is
+    a class: isinstance() would ask the object for __class__, and an operator kept in a module variable after Blender
+    freed it (ImportLDraw's globalContext) raises a ReferenceError at every look (issue 5)."""
     for key, mod in list(sys.modules.items()):
         if mod is None or not (key == module_name or key.startswith(module_name + ".")):
             continue
         for value in list(vars(mod).values()):
-            if isinstance(value, type) and getattr(value, "bl_idname", None) == IMPORT_OPERATOR \
+            if issubclass(type(value), type) and getattr(value, "bl_idname", None) == IMPORT_OPERATOR \
                     and getattr(value, "__module__", "") == key:
                 return True
     return False
