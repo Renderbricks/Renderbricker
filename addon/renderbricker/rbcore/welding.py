@@ -1149,9 +1149,11 @@ def t_gaps(wm, cp, tv, level):
     """Distance of each T vertex's limit position to the limit outline of its host face."""
     if not tv:
         return 0.0
-    pass
-    config.LEVELS = level
-    starts = checks.sub_offsets(wm, cp)
+    keep, config.LEVELS = config.LEVELS, level
+    try:
+        starts = checks.sub_offsets(wm, cp)
+    finally:
+        config.LEVELS = keep
     co = meshparts.positions(cp)
     ev = meshparts.edge_verts(cp)
     le = meshparts.corner_edges(cp)
@@ -1855,7 +1857,13 @@ def _bake_weld(orig, levels, method_rep=None):
             made = _refit_new(orig, work, wm, tv, rep, verdict, lv, undone, memo)
         if _folds(orig, made, lv, memo):
             work.modifiers["Subdivision"].quality = copies.bake_quality(orig)
-            rep["repair_bake_quality"] = repair_folds(work, wm)
+            # at the level of the copy that folds: the bake left the modifier there, the count of the children
+            # goes by LEVELS (60897 at level 3 with LEVELS 2: AssertionError, left as imported - UPDATES #91)
+            keep, config.LEVELS = config.LEVELS, lv
+            try:
+                rep["repair_bake_quality"] = repair_folds(work, wm)
+            finally:
+                config.LEVELS = keep
             for cp in made.values():
                 copies.discard_copy(orig, cp)
             made = _bake_work(orig, work, verdict, tv)
