@@ -11,8 +11,10 @@ from .constants import (
     BOUNCES,
     BOUNCES_BEFORE,
     CLAMP_BEFORE,
+    CLAMP_INDIRECT,
+    FILTER_BEFORE,
+    FILTER_GLOSSY,
     MIN_BOUNCES,
-    MIN_CLAMP_INDIRECT,
     RT_BEFORE,
     SOLID_RW,
 )
@@ -79,11 +81,12 @@ def forget_eevee_raytracing():
             del settings[OLD_SWITCH]
 
 def apply_cycles_bounces(physical):
-    """Cycles ray depth and indirect clamp of the scene: in Physical every bounce limit at least MIN_BOUNCES (glass:
-    internal reflections and the haze of the volume need them - Blender's glossy 4 / volume 0 give dark edges and dark
-    studs), Clamp Indirect at least MIN_CLAMP_INDIRECT unless it is off (dispersion, see constants) and Volume
-    Biased (ray marching, no volume octree - see BIASED_BEFORE); back to Mecabricks: the scene's own values from
-    before."""
+    """Cycles ray depth, indirect clamp and glossy filter of the scene: in Physical every bounce limit at least
+    MIN_BOUNCES (glass: internal reflections and the haze of the volume need them - Blender's glossy 4 / volume 0 give
+    dark edges and dark studs), Clamp Indirect CLAMP_INDIRECT, Filter Glossy FILTER_GLOSSY (see constants) and Volume
+    Biased (ray marching, no volume octree - see BIASED_BEFORE); back to Mecabricks: the scene's own values from before.
+    Clamp and filter are set once, on the way into Physical (and once in a file of an older library): what the user sets
+    after that stays, also when the file is opened again."""
     scene = bpy.context.scene
     cycles = getattr(scene, 'cycles', None)
     if cycles is None:
@@ -96,8 +99,10 @@ def apply_cycles_bounces(physical):
                 setattr(cycles, name, MIN_BOUNCES)
         if CLAMP_BEFORE not in scene:
             scene[CLAMP_BEFORE] = cycles.sample_clamp_indirect
-        if 0.0 < cycles.sample_clamp_indirect < MIN_CLAMP_INDIRECT:
-            cycles.sample_clamp_indirect = MIN_CLAMP_INDIRECT
+        if FILTER_BEFORE not in scene:
+            scene[FILTER_BEFORE] = cycles.blur_glossy
+            cycles.sample_clamp_indirect = CLAMP_INDIRECT
+            cycles.blur_glossy = FILTER_GLOSSY
         if BIASED_BEFORE not in scene:
             scene[BIASED_BEFORE] = bool(cycles.volume_biased)
         cycles.volume_biased = True
@@ -109,6 +114,9 @@ def apply_cycles_bounces(physical):
     if CLAMP_BEFORE in scene:
         cycles.sample_clamp_indirect = float(scene[CLAMP_BEFORE])
         del scene[CLAMP_BEFORE]
+    if FILTER_BEFORE in scene:
+        cycles.blur_glossy = float(scene[FILTER_BEFORE])
+        del scene[FILTER_BEFORE]
     if BIASED_BEFORE in scene:
         cycles.volume_biased = bool(scene[BIASED_BEFORE])
         del scene[BIASED_BEFORE]

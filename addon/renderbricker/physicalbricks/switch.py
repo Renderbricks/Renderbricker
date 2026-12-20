@@ -7,7 +7,7 @@ Part of Physicalbricks (see __init__.py)."""
 import bpy
 
 from . import host
-from .constants import AVAILABLE, BOUNCES, BOUNCES_BEFORE, CLAMP_BEFORE, MB_NAME, NET
+from .constants import AVAILABLE, BOUNCES, BOUNCES_BEFORE, CLAMP_BEFORE, FILTER_BEFORE, MB_NAME, NET
 from .groups import groups_current, load_groups, rename_old_prefix
 from .layout import NOTE, current
 from .names import duplicates, merge_duplicates, name_physical, restore_name
@@ -393,9 +393,10 @@ def after_import(scene, state):
     start = time.perf_counter()
     cycles = getattr(scene, 'cycles', None)
     bounces = [getattr(cycles, name) for name in BOUNCES] if cycles is not None else None
-    clamp = cycles.sample_clamp_indirect if cycles is not None else None
+    clamp = (cycles.sample_clamp_indirect, cycles.blur_glossy) if cycles is not None else None
     had_before = BOUNCES_BEFORE in scene
     had_clamp = CLAMP_BEFORE in scene
+    had_filter = FILTER_BEFORE in scene
     settings = host.settings_of(scene)
     if settings.material_system != 'PHYSICAL':
         if 'mb_switch_to' in scene or _older_models(scene, state):
@@ -408,8 +409,10 @@ def after_import(scene, state):
             setattr(cycles, name, value)
         if not had_before:
             scene.pop(BOUNCES_BEFORE, None)
-    if clamp is not None:                                      # Clamp Indirect alike (the render settings set 50)
-        cycles.sample_clamp_indirect = clamp
+    if clamp is not None:                                      # Clamp Indirect and Filter Glossy alike
+        cycles.sample_clamp_indirect, cycles.blur_glossy = clamp
         if not had_clamp:
             scene.pop(CLAMP_BEFORE, None)
+        if not had_filter:
+            scene.pop(FILTER_BEFORE, None)
     return time.perf_counter() - start

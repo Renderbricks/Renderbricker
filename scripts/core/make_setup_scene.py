@@ -21,6 +21,8 @@ tpl = d.scenes[0]
 for attr in core.RENDER_STRUCTS:
     core.copy_props(getattr(tpl, attr), getattr(sc, attr))
 sc.render.engine = tpl.render.engine
+# the maintainer's values, whatever the render scene holds (18.12.2026: „Renderbricker verwendet 10 und 0,5“)
+sc.cycles.sample_clamp_indirect, sc.cycles.blur_glossy = 10.0, 0.5
 world, cam = tpl.world, tpl.camera
 keep = {world, cam, cam.data if cam else None, sc}
 if world and world.node_tree:

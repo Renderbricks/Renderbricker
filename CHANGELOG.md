@@ -8,6 +8,8 @@ documentation changes are not.
 ## [Unreleased]
 
 - **The panel stays whole after an import with another add-on.** After an import with ImportLDraw, most of the Renderbricker panel could be missing until Blender was restarted, and with *Log File* on no entry was written after Apply: ImportLDraw keeps an object Blender has already freed, and Renderbricker's look for the enabled importers stopped with an error there. Such objects are passed over now.
+- **No part left out at another render level.** At render level 1 or 3, *Convert Headless*, *Use Several Blender Processes* and an Apply after a change of the level could leave single parts unconverted or convert them slightly differently than Apply does (at level 3, for example, the truncated cone 60897). Every way of converting now checks and repairs the parts at the level that is set.
+- **Calmer transparent parts in Cycles.** Small transparent parts could flicker from frame to frame in animations. *Render Camera* and *Physicalbricks* now set *Clamp Indirect* 10 and *Filter Glossy* 0.5 (until now 50 and 1.0). With *Dispersion* on, clear parts look very slightly warmer. What you set yourself afterwards stays, and *Mecabricks* brings back the scene's own values.
 
 ## [1.7.1] – 2026-12-17
 

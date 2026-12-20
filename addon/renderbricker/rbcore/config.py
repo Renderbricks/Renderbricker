@@ -22,7 +22,9 @@ SHADING = opt("--shading", "mecabricks")
 METHOD = opt("--method", "weld")      # weld (rules 3.0) | rules24 (the island rules up to 2.4)
 
 
-LEVELS = int(opt("--levels", "2"))
+# the level the checks and the fold repair evaluate at: the render level, as the add-on's Apply sets it - background
+# Blenders and Convert Headless checked at 2 whatever the render level was (UPDATES #91)
+LEVELS = int(opt("--levels", opt("--render-level", "2")))
 
 
 RULES_VERSION = "3.17"         # = RULES.md; shown in the add-on panel header

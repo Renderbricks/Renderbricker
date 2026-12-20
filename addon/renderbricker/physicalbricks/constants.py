@@ -92,7 +92,7 @@ EFFECT_INPUTS = {'Metallic': 'metallic', 'Base Roughness': 'base_roughness', 'Fl
 #     Speckle?“)
 # 37: shader audit (run 144, spec 2026-11-03) - rb_phys_transparent rebuilt (Vector Math, frame notes with sources,
 #     the unused refracting Eevee glass and output 'Eevee' removed) and input Abbe Number for the dispersion of Blender
-#     5.3+ (groups.wire_dispersion, Clamp Indirect >= MIN_CLAMP_INDIRECT)
+#     5.3+ (groups.wire_dispersion; Clamp Indirect: CLAMP_INDIRECT)
 # 38: the settings group's value Yellowing - the panel's slider blends a record's transmittance towards its yellowing
 #     end (20 Nature, materials version 16; user 06.11.2026: „Das Material braucht einen Regler für den
 #     Vergilbungseffekt.“)
@@ -195,6 +195,8 @@ BOUNCES = ('max_bounces', 'diffuse_bounces', 'glossy_bounces', 'transmission_bou
 MIN_BOUNCES = 32                     # glass: internal reflections and the haze of the volume need deep paths
 
 CLAMP_BEFORE = 'rb_phys_clamp_before'   # on the scene in Physical: its Cycles Clamp Indirect before (restored)
+FILTER_BEFORE = 'rb_phys_filter_before'   # ... and its Cycles Filter Glossy (restored); missing beside CLAMP_BEFORE:
+                                          # a file of library revision 6 or older, which set Clamp Indirect 50
 
 # on the scene in Physical: its Cycles Volume Biased before (restored). Physical renders volumes with ray marching:
 # the glass's absorption volume is homogeneous, ray marching matched null scattering below the seed noise and needs
@@ -208,12 +210,14 @@ BIASED_BEFORE = 'rb_phys_biased_before'
 # sockets); groups.wire_dispersion sets 'Transmission Dispersion Scale' 1 and links where a link is missing
 DISPERSION_MARK = 'rb_phys_dispersion'
 
-# Clamp Indirect in Physical at least this (0 = off stays off): a dispersive glass path (Blender 5.3+) carries one
-# wavelength with RGB weights far above 1; Blender's default 10 clips them, blue most - clear glass turned yellow,
-# ΔE2000 12-16 in highlights (run 144 spike, 03.11.2026); 50, 100, 200 and off gave the same image (ΔE 0.07 to no
-# dispersion). 50 is also Christopher 3D's starting value („Blender 5.3 gets dispersion!“, 03.09.2026), who warns that
-# off brings fireflies the denoiser smears. The importer's render settings use 50 already (render_settings.json).
-MIN_CLAMP_INDIRECT = 50.0
+# Clamp Indirect and Filter Glossy in Physical, with and without dispersion (maintainer 18.12.2026: „Wir setzen alles
+# auf 10 und 0.5“, for dispersion: „Nein. Renderbricker verwendet 10 und 0,5“). Small glass parts flickered in the
+# Abrams film: with Clamp Indirect 50 single rays that hit the sun through the refraction passed, another grain in
+# every frame (spread in the glass 13.1 % at 50, 5.6 % at 5, plain bricks 2 %). Known price, run 144 (03.11.2026): a
+# dispersive glass path (Blender 5.3+) carries one wavelength with RGB weights far above 1; 10 clips them, blue most -
+# clear glass with dispersion turns yellowish, ΔE2000 12-16 in highlights. Until library revision 6: at least 50.
+CLAMP_INDIRECT = 10.0
+FILTER_GLOSSY = 0.5
 
 # the title of the network's outer frame; its steps are numbered frames inside it (layout.py), so it carries no
 # number. Since part 4c's ruling G3 (task 7g, 12.11.2026) no frame of ours carries a label: the title is the frame's
