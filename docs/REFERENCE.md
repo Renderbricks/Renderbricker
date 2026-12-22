@@ -110,6 +110,10 @@ one call, without the bar.
 The solid plastic scat­ters light below its surface with Burley – dif­fu­sion, clean on Mecabricks parts. A scene
 that holds Random Walk from another add-on is switched with Burley.
 
+*Phys­i­cal­bricks* and *Render Camera* set the Cycles values *Clamp Indi­rect* 10 and *Filter Glossy* 0.5, so that small
+trans­par­ent parts flicker less in animations. What you set your­self after­wards stays; **Mecabricks** and
+*Render Camera: OFF* bring back the values the scene had before.
+
 In Phys­i­cal­bricks, below the two buttons:
 
 - **Dis­per­sion** (on) – glass splits light into its colours, the rainbow fringes of real glass. Off renders the glass
