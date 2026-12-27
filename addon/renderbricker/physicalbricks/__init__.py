@@ -20,6 +20,7 @@ and the two output links restored, so the Mecabricks tree is bit-identical. Blen
     constants.py  names, tables and markers shared by the modules
     groups.py     the class groups of physical.blend, the in-place swap of the first version
     network.py    building and removing the network of one material
+    own_nodes.py  the user's own nodes at the network: their links kept across every new build
     order.py      the order of a tree: a node's column and its row (pure, no bpy; the network and the groups)
     layout.py     placing the network's nodes by the order: one outer frame, inside it a numbered frame per step (its
                   title in capitals, then its note), on Blender's grid of 20

@@ -177,6 +177,7 @@ SAVED = 'rb_phys_saved'      # on a node: links and values the other tree has no
 # Architecture v2: the physical network beside the Mecabricks tree
 # --------------------------------------------------------------------------------------------------------------------
 NET = 'rb_phys_net'          # on every node of the physical network
+OWN_LINKS = 'rb_phys_own_links'   # on a material: links of the user's own nodes that wait for a network with their place
 
 REFRACTION = 'rb_phys_refraction'   # on a glass material in Physical: its raytrace-refraction flag before (restored)
 

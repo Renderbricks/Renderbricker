@@ -95,6 +95,11 @@ mate­rial that Phys­i­cal­bricks cannot read – one edited by hand, or of a
 is; the panel then says *N edited mate­ri­als left as they are*. A mate­rial whose con­ver­sion fails is left as it is
 too, and the switch goes on with the others.
 
+Your own nodes between a Phys­i­cal­bricks mate­rial and its *Mate­rial Output*, or at one of its inputs, stay con­nected when
+you switch, open the file again or change a colour with the Color Shelf. Links that have no place in mode *Mecabricks* wait
+in the file and return with *Phys­i­cal­bricks*; if one finds no place there either, the console names the material. In a
+model imported with Mecabricks Lite, nodes added in mode *Mecabricks* act in Cycles only after the switch.
+
 Phys­i­cal­bricks mate­ri­als have their own names: switch­ing to Phys­i­cal­bricks names every mate­rial
 PB_*colour number*_*colour*_*part*, the LEGO colour number first with four digits, for example
 PB_0043_Transparent_Blue_3001; switch­ing back to Mecabricks gives each its Mecabricks

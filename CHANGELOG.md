@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The project follows
 changes that break existing scenes or settings. Only changes to the add-on itself are listed;
 documentation changes are not.
 
+## [Unreleased]
+
+- **Your own nodes stay connected in Physicalbricks.** Nodes you put between a Physicalbricks material and its *Material Output*, or into one of its inputs, were disconnected without a message when the file was opened again, when you switched the materials or when the Color Shelf replaced a colour. They are now connected again each time, also on recoloured parts. Links that have no place in mode *Mecabricks* wait in the file and return with *Physicalbricks*; if one finds no place there either, the console names the material. In a model imported with Mecabricks Lite, nodes added in mode *Mecabricks* act in Cycles only after the switch.
+
 ## [1.7.2] – 2026-12-22
 
 - **The panel stays whole after an import with another add-on.** After an import with ImportLDraw, most of the Renderbricker panel could be missing until Blender was restarted, and with *Log File* on no entry was written after Apply: ImportLDraw keeps an object Blender has already freed, and Renderbricker's look for the enabled importers stopped with an error there. Such objects are passed over now.
