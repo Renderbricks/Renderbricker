@@ -1,0 +1,441 @@
+"""Lighting, stage 1 (UPDATES #95, idea I-022; maintainer 29.12.2026: „Es muss ja ein sehr einfacher Workflow sein, dass
+ich vermutlich Steine auswähle und sage hier, an die und die Stellen haben wir LEDs.“): LEDs in the model.
+
+The lamp says what the user wants (rbcore/leds.py), its part is its parent; sync() brings the file in line with the
+lamps - rule by the place, strength, visibility, the lit material of the part, light linking. It runs at the end of
+every action of the area, after a change of colours or of the material system and once after a file is opened; never
+from a panel's draw, an undo or a depsgraph handler: undo brings lamps, slots, groups and the line back together.
+
+    in a transparent part    seen through it; a clear part gets a tenth of its haze, every one a fifth of its fingerprints
+    in a solid part          not seen; Random Walk (or Skin) for this part only, the measured strength of its colour, the
+                             lamp linked to the part (a strong LED would shoot out of the open underside)
+    free                     not seen, only its reflections; is a stud or a brick in the way of its light?
+
+    sync()                         the file in line with its LEDs, idempotent
+    set_in_parts, set_values, remove, targets      the actions; set_in_parts returns the line for the panel
+    kind_at(ob)                    the rule of a part, its colour and material
+    lit_group(base, method)        a class group's copy with Random Walk or Skin
+    network_hook, hook, unhook     the library builds a network anew: the lit copies keep their group and haze"""
+import collections
+import json
+
+import bpy
+
+from . import color_overrides as co
+from . import physicalbricks
+from .rbcore import colors, leds
+
+MOST = 60                       # solid parts with an LED per scene: Blender knows 64 light-link sets (DNA_object_types.h)
+HAZE_LIT, CLEAR_COLOUR = 0.1, 40
+SOLID_GROUPS = ("rb_phys_solid", "rb_phys_rubber", "rb_phys_speckle", "rb_phys_glitter_opaque")
+SUFFIX = {'RW': "_lit", 'SKIN': "_lit_skin"}
+METHOD = {'RW': 'RANDOM_WALK', 'SKIN': 'RANDOM_WALK_SKIN'}
+
+DARK, DARK_SKIN = "lets no light through", "lets no light through with Skin"
+OWN_MATERIAL, LINKED = "has its own material", "is linked: solid parts need a library override"
+NOT_A_PART = "is no Mecabricks part"
+MODERN, SYSTEM = "needs Physicalbricks, Blender 5.0 or newer", "needs Physicalbricks"
+FULL = f"no more than {MOST} solid parts with an LED"
+CYCLES = "solid parts glow in Cycles only"
+
+Kind = collections.namedtuple("Kind", "rule colour material why")
+Sync = collections.namedtuple("Sync", "removed off blocked")
+
+
+# --------------------------------------------------------------------------------------------------- the rule of a part
+def _ids(material, colour):
+    """The colour ids a source shows now: in Physicalbricks with the part's entry and the file map, else those of its tree
+    or name (below Blender 5.0 no reader runs)."""
+    if co.physical():
+        ids = co.effective_ids(material, colour)
+        if ids:
+            return ids
+    return co.raw_ids(material) or list(co.acting().readers.colour_ids_from_name(colors.mb_name(material)) or [])
+
+
+def kind_at(ob):
+    """The rule for an LED in this part: by the material with the largest surface, in one of several colours by its
+    first (as the Color Shelf). rule None: no Mecabricks part."""
+    orig = colors.original_mesh(ob)
+    if orig is None or not orig.polygons:
+        return Kind(None, None, None, NOT_A_PART)
+    index = 0
+    if len(orig.materials) > 1:
+        sums = leds.areas_by_material(orig)
+        index = max(sorted(sums), key=lambda i: sums[i])
+    source = orig.materials[index] if index < len(orig.materials) else None
+    if source is None or not colors.mb_name(source).startswith("mb:"):
+        return Kind(None, None, None, NOT_A_PART)
+    ids = _ids(source, colors.entries(ob).get(colors.mb_name(source)))
+    if not ids or ids[0] is None:
+        return Kind(None, None, source, NOT_A_PART)
+    kind = co.kind_of(ids[0])
+    rule = leds.rule_of_class(kind)
+    if rule == 'CLEAR' and len(set(ids)) > 1:           # printed or of two colours: the network renders no glass
+        rule = 'SOLID'
+    own = index < len(ob.material_slots) and colors.is_own(ob.material_slots[index], source)
+    return Kind(rule, int(ids[0]), source, OWN_MATERIAL if own else "" if rule != 'NONE' else DARK)
+
+
+def _solid_works():
+    """'' when solid parts can glow in this file, else why not."""
+    if not getattr(co.lib().constants, "AVAILABLE", False):
+        return MODERN
+    return "" if co.physical() else SYSTEM
+
+
+def _is_cycles(scene):
+    return scene.render.engine == 'CYCLES'
+
+
+# ------------------------------------------------------------------------------------------------------- the lit groups
+def _version(tree):
+    return tree.get("rb_phys_version", 0)
+
+
+def lit_group(base, method):
+    """The copy of a solid class group whose light goes through the wall: every Principled of it with Random Walk (Skin),
+    a nested solid group replaced by its own lit copy. Made once per file, anew when the library's group is newer."""
+    if base.name.startswith("rb_phys_solid_rw"):        # the library's own for Phosphorescent White
+        base = bpy.data.node_groups.get("rb_phys_solid") or base
+    name = base.name + SUFFIX[method]
+    group = bpy.data.node_groups.get(name)
+    if group is not None and _version(group) >= _version(base):
+        return group
+    new = base.copy()
+    for node in new.nodes:
+        if node.type == 'GROUP' and node.node_tree is not None and node.node_tree.name in SOLID_GROUPS:
+            node.node_tree = lit_group(node.node_tree, method)
+        elif node.bl_idname == 'ShaderNodeBsdfPrincipled':
+            node.subsurface_method = METHOD[method]
+    if group is not None:
+        group.user_remap(new)
+        bpy.data.node_groups.remove(group)
+    new.name = name
+    return new
+
+
+def network_hook(material):
+    """The library has built the network of a material (host.AFTER_NETWORK): a lit copy keeps what makes it lit."""
+    lit = material.get(colors.LIT_KEY)
+    if not lit:
+        return
+    clear = lit == 'CLEAR' and co.effective_ids(material)[:1] == [CLEAR_COLOUR]
+    for node in material.node_tree.nodes:
+        if node.type != 'GROUP' or node.node_tree is None:
+            continue
+        if lit in SUFFIX:
+            if node.node_tree.name in SOLID_GROUPS or node.node_tree.name.startswith("rb_phys_solid_rw"):
+                node.node_tree = lit_group(node.node_tree, lit)
+        elif clear and "Haze Density" in node.inputs:   # right by day, milk glass with a lamp inside
+            node.inputs["Haze Density"].default_value *= HAZE_LIT
+
+
+def hook():
+    """Into this copy's AFTER_NETWORK, before the registry takes the copy's hooks into its entry."""
+    unhook()
+    physicalbricks.host.AFTER_NETWORK.append(network_hook)
+    co.AFTER_CHANGE.append(after_change)
+
+
+def _ours(function, name):
+    return getattr(function, "__module__", None) == __name__ and getattr(function, "__name__", None) == name
+
+
+def unhook():
+    """Out again, also those of an earlier load of this module (Reload Scripts)."""
+    for lst, name in ((physicalbricks.host.AFTER_NETWORK, "network_hook"), (co.AFTER_CHANGE, "after_change")):
+        lst[:] = [f for f in lst if not _ours(f, name)]
+
+
+def after_change():
+    sync()
+
+
+# ---------------------------------------------------------------------------------------------------------------- sync
+def _has_leds():
+    """An LED, or what a removed one left on its part."""
+    return any(leds.LED_KEY in o or colors.LIT_KEY in o for o in bpy.data.objects) or \
+        any(leds.RECEIVER_TAG in c for c in bpy.data.collections)
+
+
+def _part_gone(lamp):
+    """The part this LED belonged to was deleted: not there any more, or in no scene (a deleted object stays in the file
+    while a collection outside the scenes holds it)."""
+    if lamp.parent is not None:
+        return not lamp.parent.users_scene
+    name = leds.state(lamp).get("part")
+    if not name:
+        return False
+    part = bpy.data.objects.get(name)
+    return part is None or not part.users_scene
+
+
+def _discard(lamp):
+    data = lamp.data
+    bpy.data.objects.remove(lamp)
+    if data is not None and data.users == 0:
+        bpy.data.lights.remove(data)
+
+
+def _inside(lamp):
+    """The lamp stands in the box of its part, a millimetre around it counts."""
+    p = lamp.matrix_parent_inverse @ lamp.matrix_basis.translation
+    corners = lamp.parent.bound_box
+    return all(min(c[i] for c in corners) - 1 <= p[i] <= max(c[i] for c in corners) + 1 for i in range(3))
+
+
+def _body(lamp, part):
+    """[surface in mm2, has a hollow] of the part, kept in the lamp's state (finding the hollow takes milliseconds)."""
+    orig = colors.original_mesh(part)
+    known = leds.state(lamp).get("body")
+    if known and known[2] == orig.name:
+        return known
+    return [round(leds.area_mm2(orig), 3), leds.middle(orig)[1], orig.name]
+
+
+def _judge(lamp, solid_why):
+    """{rule, lit, watts, why, ...} of one lamp from its place and its part."""
+    values, part = leds.read(lamp), lamp.parent
+    out = {"rule": 'FREE', "lit": "", "why": "", "part": part.name if part is not None else ""}
+    if values["place"] != "IN" or values["kind"] != "DOT" or part is None or part.type != 'MESH' or not _inside(lamp):
+        out["watts"] = leds.watts(values, 'FREE')
+        return out
+    kind = kind_at(part)
+    if kind.rule is None:
+        out["watts"] = leds.watts(values, 'FREE')
+        return out
+    out["rule"], out["colour"], factor = kind.rule, kind.colour, 1.0
+    off = leds.is_off(lamp)
+    if kind.rule == 'SOLID':
+        method = 'SKIN' if values["skin"] else 'RW'
+        out["body"] = _body(lamp, part)
+        factor = leds.factor(kind.colour, method, *out["body"][:2])
+        if solid_why or kind.why:
+            out["why"], factor = solid_why or kind.why, 0.0
+        elif factor is None:
+            dark = leds.factor(kind.colour, 'RW', *out["body"][:2]) is None
+            out["rule"], out["why"], factor = 'NONE', DARK if dark else DARK_SKIN, 0.0
+        elif not off:
+            out["lit"] = method
+    elif kind.rule == 'CLEAR':
+        if not off and not kind.why and co.physical():
+            out["lit"] = 'CLEAR'
+    else:
+        out["why"] = kind.why
+    out["watts"] = leds.watts(values, out["rule"], factor)
+    return out
+
+
+def sync():
+    """The file in line with its LEDs. Writes only what differs; without an LED it returns at once."""
+    if not _has_leds():
+        return Sync(0, 0, 0)
+    found = [o for o in leds.lamps() if o.library is None]
+    gone = [o for o in found if _part_gone(o)]
+    for lamp in gone:
+        found.remove(lamp)
+        _discard(lamp)
+    if found and bpy.context.view_layer is not None:
+        bpy.context.view_layer.update()
+    seen = set()
+    for lamp in found:                                  # Alt + D: a light of its own for every lamp
+        if lamp.data in seen:
+            lamp.data = lamp.data.copy()
+        seen.add(lamp.data)
+
+    solid_why = _solid_works()
+    verdicts = [(lamp, _judge(lamp, solid_why)) for lamp in found]
+    _limit(verdicts)
+    lit = {}
+    for lamp, out in verdicts:
+        if out["lit"]:
+            lit.setdefault(lamp.parent, out["lit"])
+    _light_parts(lit)
+    for lamp, out in verdicts:
+        leds.set_state(lamp, **out)
+        leds.derive(lamp)
+        _link(lamp, lamp.parent if out["lit"] in SUFFIX else None)
+    leds.tidy_receivers()
+    for scene in {s for lamp in found for s in lamp.users_scene}:
+        _inform(scene)
+    return Sync(len(gone), sum(1 for _l, out in verdicts if out["why"]), 0)
+
+
+def _limit(verdicts):
+    """No more than MOST lit solid parts per scene: those that are lit already first, then by name."""
+    by_scene = {}
+    for lamp, out in verdicts:
+        if out["lit"] in SUFFIX:
+            for scene in lamp.users_scene:
+                by_scene.setdefault(scene, []).append((lamp, out))
+    for rows in by_scene.values():
+        parts = {lamp.parent for lamp, _out in rows}
+        if len(parts) <= MOST:
+            continue
+        keep = set(sorted(parts, key=lambda p: (colors.LIT_KEY not in p, p.name))[:MOST])
+        for lamp, out in rows:
+            if lamp.parent not in keep:
+                out.update(lit="", why=FULL, watts=0.0)
+
+
+def _light_parts(lit):
+    """LIT_KEY and the slots of the parts: {part: RW | SKIN | CLEAR}; every other part back to normal."""
+    work = []
+    for ob in bpy.data.objects:
+        if colors.LIT_KEY in ob and ob not in lit and ob.library is None:
+            del ob[colors.LIT_KEY]
+            work.append(ob)
+    for ob, how in lit.items():
+        if ob.get(colors.LIT_KEY) != how:
+            ob[colors.LIT_KEY] = how
+        work.append(ob)
+    if not work:
+        return
+    if co.physical():
+        co.apply_objects(work)
+    else:
+        for ob in work:
+            colors.apply_slots(ob, colors.original_mesh(ob), keep=False)
+    co.purge()
+
+
+def _link(lamp, part):
+    """The lamp lights this part only; None: everything."""
+    want = leds.receiver(part) if part is not None else None
+    if lamp.light_linking.receiver_collection != want:
+        lamp.light_linking.receiver_collection = want
+
+
+def _inform(scene, line=None):
+    """What the panel shows: the last line and the blocked LEDs."""
+    old = leds.info(scene)
+    blocked = [o.name for o in leds.lamps(scene) if leds.state(o).get("blocked")]
+    text = json.dumps({"line": old["line"] if line is None else line, "blocked": blocked}, sort_keys=True)
+    if scene.get(leds.INFO_KEY) != text:
+        scene[leds.INFO_KEY] = text
+
+
+# ------------------------------------------------------------------------------------------------------------ the actions
+def targets(context):
+    """The LEDs of the selection: selected themselves, or by their part. Asked from the scene's LEDs, so a panel may."""
+    lights = leds.lights_collection(context.scene, create=False)
+    if lights is None:
+        return []
+    chosen = set(context.selected_objects or ())
+    return [o for o in lights.objects if leds.LED_KEY in o and (o in chosen or o.parent in chosen)]
+
+
+def _count(n, one, many):
+    return f"{n} {one if n == 1 else many}"
+
+
+def _reasons(rows):
+    """'1 part lets no light through: Dark Red' ... from [(why, colour)]."""
+    out = []
+    for why in dict.fromkeys(w for w, _c in rows):
+        names = list(dict.fromkeys(co.colour_name(c) for w, c in rows if w == why and c is not None))
+        n = sum(1 for w, _c in rows if w == why)
+        if why == FULL:
+            out.append(why)
+        elif why in (DARK, DARK_SKIN):
+            out.append(f"{_count(n, 'part', 'parts')} {why if n == 1 else why.replace('lets', 'let')}: {', '.join(names)}")
+        else:
+            out.append(f"{_count(n, 'part', 'parts')} {why}" if n == 1 else f"{n} parts " + _plural(why))
+    return out
+
+
+def _plural(why):
+    for one, many in (("has its own", "have their own"), ("is linked", "are linked"), ("is no Mecabricks part", "are no Mecabricks parts"),
+                      ("needs", "need")):
+        if why.startswith(one):
+            return many + why[len(one):]
+    return why
+
+
+def _refuse(part, values):
+    """(why, colour) when no LED can be set in this part, else None."""
+    kind = kind_at(part)
+    if kind.rule is None:
+        return NOT_A_PART, None
+    if kind.rule == 'NONE':
+        return kind.why, kind.colour
+    if kind.why:
+        return kind.why, kind.colour
+    if kind.rule == 'SOLID':
+        why = _solid_works()
+        if why:
+            return why, None
+        if leds.factor(kind.colour, 'SKIN' if values["skin"] else 'RW', 1.0, True) is None:
+            return (DARK if leds.factor(kind.colour, 'RW', 1.0, True) is None else DARK_SKIN), kind.colour
+    return None
+
+
+def set_in_parts(scene, objects, values):
+    """One LED in the middle of every part; a part that has one keeps it and takes the new values. Returns the line."""
+    values = {**leds.DEFAULTS, **values, "kind": "DOT", "place": "IN"}
+    there = {}
+    for lamp in leds.lamps(scene):
+        if lamp.parent is not None and leds.read(lamp)["place"] == "IN":
+            there.setdefault(lamp.parent, lamp)
+    refused, done, middles = [], [], {}
+    bpy.context.view_layer.update()
+    for part in objects:
+        if part.type != 'MESH':
+            continue
+        why = _refuse(part, values)
+        if why is not None:
+            refused.append(why)
+            continue
+        lamp = there.get(part)
+        if lamp is None:
+            orig = colors.original_mesh(part)
+            if orig.name not in middles:
+                middles[orig.name] = leds.middle(orig)
+            at, hollow = middles[orig.name]
+            lamp = leds.new_lamp(scene, values, part, part.matrix_world @ at)
+            leds.set_state(lamp, body=[round(leds.area_mm2(orig), 3), hollow, orig.name])
+        else:
+            leds.write(lamp, **{k: v for k, v in values.items() if k != "place"})
+        done.append(lamp)
+    sync()
+    full = [lamp for lamp in done if leds.state(lamp).get("why") == FULL]
+    for lamp in full:
+        if lamp.parent not in there:                    # not set at all: an LED that never shines helps nobody
+            done.remove(lamp)
+            refused.append((FULL, None))
+            _discard(lamp)
+    if full:
+        sync()
+    said = [_count(len(done), "LED set", "LEDs set")] if done or not refused else []
+    if any(leds.state(lamp).get("rule") == 'SOLID' for lamp in done) and not _is_cycles(scene):
+        said.append(CYCLES)
+    line = ", ".join(said + _reasons(refused))
+    _inform(scene, line)
+    return line
+
+
+def set_values(lamps, **values):
+    """Change LEDs; the panel's line says what does not shine."""
+    lamps = list(lamps)
+    for lamp in lamps:
+        leds.write(lamp, **values)
+    sync()
+    off = [(leds.state(lamp)["why"], leds.state(lamp).get("colour")) for lamp in lamps if leds.state(lamp).get("why")]
+    for scene in {s for lamp in lamps for s in lamp.users_scene}:
+        _inform(scene, ", ".join(_reasons(off)))
+
+
+def remove(lamps):
+    """The LEDs away, their parts back to normal. Returns how many."""
+    lamps = list(lamps)
+    scenes = {s for lamp in lamps for s in lamp.users_scene}
+    for lamp in lamps:
+        _discard(lamp)
+    sync()
+    for scene in scenes:
+        lights = leds.lights_collection(scene, create=False)
+        if lights is not None and not lights.objects and not lights.children:
+            bpy.data.collections.remove(lights)
+        _inform(scene, _count(len(lamps), "LED removed", "LEDs removed"))
+    return len(lamps)

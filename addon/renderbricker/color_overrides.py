@@ -20,8 +20,9 @@ import sys
 import bpy
 
 from . import mmua
-from .rbcore import colors
+from .rbcore import colors, leds
 
+AFTER_CHANGE = []           # functions(): called after a change of colours or of the material system (lighting.py)
 _COUNTER = [0]              # raised by every change: in_model's cache key
 _MAP_TEXT = [None, {}]      # the map's last parsed text and its dict
 _IN_MODEL = [None, set()]   # (key, effective ids)
@@ -43,6 +44,14 @@ def acting():
 
 def _bump():
     _COUNTER[0] += 1
+
+
+def _changed():
+    for function in list(AFTER_CHANGE):
+        try:
+            function()
+        except Exception as error:  # noqa: BLE001 - the colour is done, the lamps must not take it back
+            print("Renderbricker: Lighting after a color change:", error)
 
 
 # ---------------------------------------------------------------- hooks
@@ -200,7 +209,7 @@ def colour_ids(material, ids):
     cmap = colour_map()
     out = [cmap.get(i, i) if i is not None else i for i in ids]
     own = material.get(colors.COPY) if material is not None else None
-    if own is not None:
+    if own is not None and int(own) >= 0:        # OWN: a lit copy in its source's colour
         out[0] = int(own)
     if out != ids:
         single_glass = len(set(out)) == 1 and _glass(out[0])
@@ -244,13 +253,47 @@ def _sources(ob):
 
 
 # ---------------------------------------------------------------- copies (Selection)
-def _make_copies(pairs):
-    """One copy per (source, colour), built in one rebuild, then named."""
+FINGERPRINTS_LIT = 0.2       # a fifth: lit from behind they hide the room (docs/figures/261229_light_kits)
+
+
+def effective_ids(source, colour=None):
+    """The colour ids the source shows with an entry `colour` (None: its own, through the file map)."""
+    try:
+        reading = acting().readers.read(source)
+    except (AttributeError, TypeError):
+        return []
+    ids = list(reading.colour_ids) if reading is not None else []
+    return [colour] + ids[1:] if ids and colour is not None else ids
+
+
+def kind_of(colour):
+    """How a colour renders: the class of its record (physicalbricks.network.render_kind), None without one."""
+    return acting().network.render_kind(_record(colour)) if colour is not None else None
+
+
+def lit_fits(source, colour, lit):
+    """A lit copy makes sense for this source: clear parts CLEAR, solid ones RW or SKIN."""
+    ids = effective_ids(source, colour)
+    if not ids or ids[0] is None:
+        return False
+    rule = leds.rule_of_class(kind_of(ids[0]))
+    return rule == 'CLEAR' and len(set(ids)) == 1 if lit == 'CLEAR' else rule == 'SOLID'
+
+
+def _make_copies(triples):
+    """One copy per (source, colour, lit), built in one rebuild, then named."""
     A = acting()
     new = []
-    for source, colour in pairs:
+    for source, colour, lit in triples:
         cp = source.copy()
         cp[colors.COPY] = int(colour)
+        if lit:
+            cp[colors.LIT_KEY] = lit
+            if lit == 'CLEAR':
+                for node in cp.node_tree.nodes:
+                    sock = node.inputs.get("Fingerprints") if node.type == 'GROUP' and not node.get(A.constants.NET) else None
+                    if sock is not None and not sock.is_linked:
+                        sock.default_value *= FINGERPRINTS_LIT
         cp[colors.MB_NAME] = colors.mb_name(source)    # a linked source never went Physical: it stores no name
         new.append(cp)
     if new:
@@ -271,17 +314,24 @@ def apply_objects(objects):
     for ob in objects:
         if ob is None or ob.library is not None:
             continue
-        values = colors.entries(ob)
+        values, lit = colors.entries(ob), ob.get(colors.LIT_KEY, "")
         orig, sources = _sources(ob)
         if orig is None:
             continue
         work.append((ob, orig))
         for m in sources:
-            colour = values.get(colors.mb_name(m))
-            if colour is None or paintable(m, colour):
+            mb, colour = colors.mb_name(m), values.get(colors.mb_name(m))
+            if colour is not None and paintable(m, colour):
                 continue
-            if colors.find_copy(colors.mb_name(m), colour) is None:
-                wanted.setdefault((colors.mb_name(m), colour), (m, colour))
+            key = (mb, colors.OWN if colour is None else colour, lit)
+            if lit and (key in wanted or colors.find_copy(*key) is not None or lit_fits(m, colour, lit)):
+                pass
+            elif colour is not None:
+                key = (mb, colour, "")
+            else:
+                continue
+            if colors.find_copy(*key) is None:
+                wanted.setdefault(key, (m, *key[1:]))
     _make_copies(list(wanted.values()))
     n = 0
     for ob, orig in work:
@@ -323,6 +373,7 @@ def recolour(objects, colour):
         apply_objects(changed)
         purge()
         _bump()
+        _changed()
     return changed, ("" if changed else why)
 
 
@@ -339,6 +390,7 @@ def reset(objects):
     if n:
         purge()
         _bump()
+        _changed()
     return n
 
 
@@ -398,6 +450,7 @@ def map_colour_steps(ob, colour):
     shown = set(affected)
     parts = sum(1 for o in bpy.data.objects if any(s.material in shown for s in o.material_slots))
     _bump()
+    _changed()
     return x, parts, len(affected)
 
 
@@ -457,7 +510,8 @@ def before_switch(mode):
 def after_switch(mode):
     """Physicalbricks: the copies of every object with entries on again."""
     if mode == 'PHYSICAL':
-        apply_objects([ob for ob in bpy.data.objects if colors.OBJECT_KEY in ob])
+        apply_objects([ob for ob in bpy.data.objects if colors.OBJECT_KEY in ob or colors.LIT_KEY in ob])
+    _changed()
 
 
 @bpy.app.handlers.persistent

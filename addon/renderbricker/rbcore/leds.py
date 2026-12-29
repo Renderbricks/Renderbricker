@@ -12,8 +12,10 @@ The lamp is the only source. Its part is its parent.
     INFO_KEY           on a scene: JSON, the last line and the blocked LEDs, for the panel
 
     read, write, state, set_state      the two properties; broken text reads as the defaults / {}
+    info                               what the panel shows of a scene
     lamps(scene), lights_collection    the LEDs of a scene (of the file), their collection
     rule_of_class, flags               the rule of a material class; what camera, reflections and clear parts see
+    receiver, tidy_receivers           the collections for the light linking of LEDs in solid parts
     factor, watts, area_mm2            how strong an LED in a solid part must be (led_strength.json, measured)
     new_lamp, derive                   a lamp at a place; everything that follows from its data
     unit_of, follow_size               the size of its model; Real Dimensions switched
@@ -115,6 +117,12 @@ def set_state(lamp, **values):
 
 
 # --------------------------------------------------------------------------------------------------- lamps and collections
+def info(scene):
+    """{line, blocked} for the panel."""
+    data = _json(scene, INFO_KEY)
+    return {"line": data.get("line", ""), "blocked": data.get("blocked", [])}
+
+
 def lamps(scene=None):
     """The LEDs of a scene, of every scene without one; sorted by name."""
     found = scene.objects if scene is not None else [o for o in bpy.data.objects if o.users_scene]
@@ -160,6 +168,15 @@ def area_mm2(mesh):
     return float(values.sum())
 
 
+def areas_by_material(mesh):
+    """{material index: surface}."""
+    values = np.empty(len(mesh.polygons), dtype=np.float32)
+    index = np.empty(len(mesh.polygons), dtype=np.int32)
+    mesh.polygons.foreach_get("area", values)
+    mesh.polygons.foreach_get("material_index", index)
+    return {int(i): float(values[index == i].sum()) for i in np.unique(index)}
+
+
 def factor(colour, method, area, hollow):
     """How many normal LEDs make a solid part of this colour glow as wanted: measured on a 1x1 brick, times the part's
     surface against that brick's, more for a part without a hollow. None: the colour lets no light through."""
@@ -199,6 +216,27 @@ def is_off(lamp):
         return False
     values = read(lamp)
     return not values["on"] or values["brightness"] <= 0
+
+
+# ------------------------------------------------------------------------------------- an LED that lights its own part only
+def receiver(part):
+    """The collection with this part alone, for the light linking of the LEDs in it; in no scene."""
+    for c in part.users_collection:
+        if RECEIVER_TAG in c and len(c.objects) == 1 and not c.children:
+            return c
+    c = bpy.data.collections.new(f"LED in {part.name}")
+    c[RECEIVER_TAG] = True
+    c.objects.link(part)
+    return c
+
+
+def tidy_receivers():
+    """Receiver collections no lamp uses, away. Returns how many."""
+    used = {o.light_linking.receiver_collection for o in bpy.data.objects if o.type == 'LIGHT'}
+    gone = [c for c in bpy.data.collections if RECEIVER_TAG in c and c.library is None and c not in used]
+    for c in gone:
+        bpy.data.collections.remove(c)
+    return len(gone)
 
 
 # ----------------------------------------------------------------------------------------------------- size of the model

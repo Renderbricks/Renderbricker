@@ -24,12 +24,13 @@ if "props" in locals():
     # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
     for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",
                "widgets", "convert", "operators", "guide", "mmua", "mb_colors", "materials_ui", "panels", "edit",
-               "load_bar", "scale_ui", "legacy", "updates", "color_overrides", "color_shelf"):
+               "load_bar", "scale_ui", "legacy", "updates", "color_overrides", "color_shelf", "lighting", "lighting_ui"):
         if _n in globals():
             importlib.reload(globals()[_n])
 from . import (collection_list, common, hyphens, import_watch, importer, props, render, camera_ui, logfile, widgets, convert,
                operators, guide, mmua, mb_colors, materials_ui, panels, edit, load_bar, scale_ui, legacy, updates)  # noqa: F401 mb_colors: only for the reload list above
 from . import color_overrides, color_shelf       # the Color Shelf (UPDATES #82)
+from . import lighting, lighting_ui              # Lighting: LEDs in the model (UPDATES #95)
 from . import physicalbricks        # the vendored library (UPDATES #59): not in the reload list, not in OWNER
 
 # the package reads and writes like one module: renderbricker.NAME finds NAME in the module that holds it,
@@ -93,7 +94,7 @@ classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Setti
            camera_ui.MECSUB_OT_transparent, camera_ui.MECSUB_OT_sun_step, camera_ui.MECSUB_OT_sun_reset,
            camera_ui.MECSUB_OT_look, camera_ui.MECSUB_OT_studio_step, camera_ui.MECSUB_OT_studio_reset,
            camera_ui.MECSUB_OT_import_mecabricks, camera_ui.MECSUB_OT_sun_picture,
-           camera_ui.MECSUB_OT_render_engine)
+           camera_ui.MECSUB_OT_render_engine, *lighting_ui.CLASSES)
 
 
 def _wrap_loaders():
@@ -231,6 +232,7 @@ def register():
     for c in classes:
         bpy.utils.register_class(c)
     bpy.types.Scene.mecsub = PointerProperty(type=props.MECSUB_Settings)
+    bpy.types.Scene.mecsub_led = PointerProperty(type=lighting_ui.MECSUB_LedSettings)
     color_shelf.register_properties()        # window manager: the switch, target, Show, Group, Recent
     color_shelf.ensure_library()             # library "Renderbricker Colors" (5.0+; written only if not right)
     for lst, fn in HANDLERS:
@@ -252,6 +254,7 @@ def register():
         render._keymaps.append((km, kmi))
     edit.register_keymap()                   # Tab on a converted part edits its import (UPDATES #18)
     # last: the library's load_post handler after import_watch.on_load; one acting copy among all loaded ones
+    lighting.hook()                          # before: the registry takes AFTER_NETWORK into this copy's entry
     physicalbricks.registry.register('Renderbricker')
     color_overrides.hook()                   # the Color Shelf's colour hooks in every copy (UPDATES #82)
     color_overrides.keep_hooked()            # ... and for a copy enabled later
@@ -268,6 +271,7 @@ def unregister():
     color_shelf.remove_library()             # early: nothing of Renderbricker stays in the Preferences
     color_overrides.unhook()                 # out of every copy's lists, before the copies elect again
     physicalbricks.registry.unregister()     # first: the other copies elect again
+    lighting.unhook()                        # after: the registry gave this copy its own hooks back
     import bpy.utils.previews                # (binds bpy locally for the whole function - nothing above uses bpy)
     if bpy.app.timers.is_registered(_wrap_loaders):
         bpy.app.timers.unregister(_wrap_loaders)
@@ -292,7 +296,7 @@ def unregister():
     import_watch.forget()
     mmua.forget()
     scale_ui.forget()
-    del bpy.types.Scene.mecsub
+    del bpy.types.Scene.mecsub, bpy.types.Scene.mecsub_led
     color_shelf.unregister_properties()
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
