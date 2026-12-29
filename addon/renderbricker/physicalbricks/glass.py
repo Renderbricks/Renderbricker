@@ -25,7 +25,7 @@ import os
 
 import bpy
 
-from . import host
+from . import host, own_nodes
 from .constants import (
     EEVEE_WALL_MM,
     GLASS_SURFACE_WALLS,
@@ -65,18 +65,21 @@ def mode():
 def apply(tree, mode):
     """One node tree in `mode`: every Glass Tint's Factor 1 (SURFACE) or 0, every Wall Tint's Gamma wall_exponent(),
     the Volume of the node marked GLASS_VOLUME linked to (VOLUME) or unlinked from (SURFACE) the Volume input of the
-    output it names. False for a tree without a Glass Tint (it stays as it is); a missing output or node is skipped."""
+    output it names. False for a tree without a Glass Tint (it stays as it is); a missing output or node is skipped.
+    Own nodes of the user's at that Volume input are never unlinked (own_nodes.volume_chain): where the class group's
+    Volume runs through them, the material stays in Volume, or its colour would count twice."""
     nodes = tree.nodes
     tints = [n for n in nodes if n.get(GLASS_TINT)]
     if not tints:
         return False
-    surface = mode == 'SURFACE'
+    chain = own_nodes.volume_chain(tree)
+    surface = mode == 'SURFACE' and chain != 'through'
     for tint in tints:
         tint.inputs[0].default_value = 1.0 if surface else 0.0
     exponent = wall_exponent()
     for wall in [n for n in nodes if n.get(WALL_TINT) and 'Gamma' in n.inputs]:
         wall.inputs['Gamma'].default_value = exponent
-    for phys in [n for n in nodes if n.get(GLASS_VOLUME) is not None]:
+    for phys in [n for n in nodes if n.get(GLASS_VOLUME) is not None and chain is None]:
         out = nodes.get(str(phys[GLASS_VOLUME]))
         if out is None or 'Volume' not in out.inputs or 'Volume' not in phys.outputs:
             continue
@@ -96,11 +99,15 @@ def set_mode(mode):
 
 
 def mode_of_file():
-    """'SURFACE' when the file's first Glass Tint has its Factor above 0.5, 'VOLUME' below; None without one."""
+    """'SURFACE' when the file's first Glass Tint has its Factor above 0.5, 'VOLUME' below; None without one. A material
+    that own nodes hold in Volume (apply) is asked only when there is no other."""
+    held = None
     for material in bpy.data.materials:
         if material.node_tree is None:
             continue
         tint = next((n for n in material.node_tree.nodes if n.get(GLASS_TINT)), None)
-        if tint is not None:
+        if tint is not None and own_nodes.volume_chain(material.node_tree) == 'through':
+            held = 'VOLUME'
+        elif tint is not None:
             return 'SURFACE' if tint.inputs[0].default_value > 0.5 else 'VOLUME'
-    return None
+    return held

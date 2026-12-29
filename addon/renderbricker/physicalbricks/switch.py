@@ -6,8 +6,17 @@ Part of Physicalbricks (see __init__.py)."""
 
 import bpy
 
-from . import host
-from .constants import AVAILABLE, BOUNCES, BOUNCES_BEFORE, CLAMP_BEFORE, FILTER_BEFORE, MB_NAME, NET
+from . import glass, host, own_nodes
+from .constants import (
+    AVAILABLE,
+    BOUNCES,
+    BOUNCES_BEFORE,
+    CLAMP_BEFORE,
+    FILTER_BEFORE,
+    MB_NAME,
+    NET,
+    OWN_LINKS,
+)
 from .groups import groups_current, load_groups, rename_old_prefix
 from .layout import NOTE, current
 from .names import duplicates, merge_duplicates, name_physical, restore_name
@@ -194,27 +203,52 @@ def _switch_to_rest(steps, mode):
     return sum(1 for m in bpy.data.materials if _holds_network(m)), scene.get('rb_phys_skipped', 0)
 
 
-def _switch_one(material, physical, with_surface):
+def _own_back(material, records):
+    """The user's own nodes at the network again (own_nodes.put) - and the glass's Volume | Surface once more, which
+    depends on whether its Volume runs through them."""
+    own_nodes.put(material, records)
+    if own_nodes.volume_chain(material.node_tree) is not None:
+        glass.apply(material.node_tree, glass.mode())
+
+
+def _switch_one(material, physical, with_surface, own=None):
     """One material to Physical or back: 'built' (network built and PB-named), 'skipped' (Physical, no network - it
     keeps or gets back its Mecabricks name) or None (the way back: the network removed, the Mecabricks name back).
-    A material whose switch raises is cleaned back to its Mecabricks nodes and name and counts as skipped."""
+    A material whose switch raises is cleaned back to its Mecabricks nodes and name and counts as skipped.
+    The user's own nodes at the network are connected again either way (own_nodes.py). own: a list that gets the
+    material when it has some."""
+    records = []
     try:
+        records = own_nodes.capture(material)
+        if records and own is not None:
+            own.append(material)
         revert_v1(material.node_tree)
         remove_network(material)
-        # the hosts' own nodes go in before the layout, which places them in their steps too (layout.py)
-        if physical and build_network(material, with_surface=with_surface, after=host.AFTER_NETWORK):
+        # the hosts' own nodes go in before the layout, which places them in their steps too (layout.py), then the
+        # user's
+        after = [*host.AFTER_NETWORK, lambda built: _own_back(built, records)]
+        if physical and build_network(material, with_surface=with_surface, after=after):
             name_physical(material)
             return 'built'
+        own_nodes.put(material, records)
         restore_name(material)                     # a material without a network is a Mecabricks material again
         return 'skipped' if physical else None
     except Exception as exc:  # noqa: BLE001 one material must not leave the file half switched (26.11.2026)
         print(f"Physicalbricks: {material.name} not switched - {type(exc).__name__}: {exc}")
         try:
             remove_network(material)               # back to its Mecabricks nodes
+            own_nodes.put(material, records)
             restore_name(material)
         except Exception as exc2:  # noqa: BLE001 reported, the other materials go on
             print(f"Physicalbricks: {material.name} could not be cleaned - {type(exc2).__name__}: {exc2}")
         return 'skipped' if physical else None
+
+
+def _report_own(materials, physical):
+    """The console lines on the materials with own nodes (own_nodes.report)."""
+    resting = [m.name for m in materials if m.get(OWN_LINKS)]
+    half = [m.name for m in materials if physical and own_nodes.cycles_only(m)]
+    own_nodes.report([m.name for m in materials if m.name not in resting], resting, physical, half)
 
 
 def set_material_system_steps(mode, surface=None, settings=None):
@@ -245,9 +279,10 @@ def set_material_system_steps(mode, surface=None, settings=None):
     # the materials of the start, taken before the loop: a host hook that adds a material changes no iteration
     materials = [m for m in bpy.data.materials if switchable(m)]
     total = len(materials)
+    own = []
     yield 0, total
     for done, material in enumerate(materials, 1):
-        state = _switch_one(material, physical, with_surface)
+        state = _switch_one(material, physical, with_surface, own)
         if state == 'built':
             built += 1
             surfaced = surfaced or (with_surface and any(n.label == 'Physical Surface'
@@ -255,6 +290,7 @@ def set_material_system_steps(mode, surface=None, settings=None):
         elif state == 'skipped':
             skipped += 1
         yield done, total
+    _report_own(own, physical)
     # the step frames' notes are texts with a fake user (text.cc:289-292): those no frame uses any more go
     for text in [t for t in bpy.data.texts if t.name.startswith(NOTE) and t.users == int(t.use_fake_user)]:
         bpy.data.texts.remove(text)
@@ -283,12 +319,14 @@ def rebuild_steps(materials):
     materials = [m for m in materials if m is not None]
     with_surface = built_with_surface()
     built = skipped = 0
+    own = []
     yield 0, len(materials)
     for done, material in enumerate(materials, 1):
-        state = _switch_one(material, True, with_surface)
+        state = _switch_one(material, True, with_surface, own)
         built += state == 'built'
         skipped += state == 'skipped'
         yield done, len(materials)
+    _report_own(own, True)
     apply_surface(host.settings_of(bpy.context.scene))
     yellowing_viewport()
     return built, skipped
@@ -336,12 +374,14 @@ def reconcile_steps(names=None):
     new = [m for m in pool if m is not None and _new_material(m)]
     with_surface = built_with_surface()
     built = skipped = 0
+    own = []
     yield 0, len(new)
     for done, material in enumerate(new, 1):
-        state = _switch_one(material, True, with_surface)
+        state = _switch_one(material, True, with_surface, own)
         built += state == 'built'
         skipped += state == 'skipped'
         yield done, len(new)
+    _report_own(own, True)
     if built:
         apply_surface(host.settings_of(bpy.context.scene))
         yellowing_viewport()
