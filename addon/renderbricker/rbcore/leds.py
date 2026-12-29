@@ -126,8 +126,8 @@ def info(scene):
 
 def lamps(scene=None):
     """The LEDs of a scene, of every scene without one; sorted by name."""
-    found = scene.objects if scene is not None else [o for o in bpy.data.objects if o.users_scene]
-    return sorted((o for o in found if o.type == 'LIGHT' and LED_KEY in o), key=lambda o: o.name)
+    found = [o for o in (scene.objects if scene is not None else bpy.data.objects) if o.type == 'LIGHT' and LED_KEY in o]
+    return sorted((o for o in found if scene is not None or o.users_scene), key=lambda o: o.name)
 
 
 def lights_collection(scene, create=True):

@@ -7,6 +7,7 @@ documentation changes are not.
 
 ## [Unreleased]
 
+- **Lighting: LEDs in the model.** The new sub-panel *Lighting* sets LEDs as the makers of light kits do with real sets: *Dot*, *Strip* and *Spot*, warm, cool or in a colour of your own. **LED in Selected Parts** puts one into every selected part, **Place by Click** sets one with each click on the model. Transparent parts show the LED; solid parts glow by themselves, in the strength their colour and size need (*Physicalbricks*, Cycles, Blender 5.0 or newer), and have their normal material again when the LED is off or removed; *Skin* makes their glow softer. LEDs on a surface are checked: one behind a stud or inside a brick moves to the nearest free place, or the panel names it. **Night** darkens the surroundings and raises the exposure, so that the LEDs show at their real strength; off brings everything back.
 - **Your own nodes stay connected in Physicalbricks.** Nodes you put between a Physicalbricks material and its *Material Output*, or into one of its inputs, were disconnected without a message when the file was opened again, when you switched the materials or when the Color Shelf replaced a colour. They are now connected again each time, also on recoloured parts. Links that have no place in mode *Mecabricks* wait in the file and return with *Physicalbricks*; if one finds no place there either, the console names the material. In a model imported with Mecabricks Lite, nodes added in mode *Mecabricks* act in Cycles only after the switch.
 
 ## [1.7.2] – 2026-12-22

@@ -276,6 +276,41 @@ In a large scene the logos are close to half of all faces, and the studs with th
 - A part whose import has no surface under its letters keeps its logos, because its studs would have holes without them. The message after the click names the number of these parts.
 - *Off* never opens a part: a stud stays where the part has no closed surface under it, and the message after the click says how many studs stay.
 
+## Lighting
+
+The sub-panel **Light­ing** puts LEDs into the model, as the makers of light kits do with real sets: into lamps, lanterns and signs, under ceil­ings, beside things that should be lit. An LED is an ordi­nary Blender light in the col­lec­tion *Ren­der­bricker Lights*. It belongs to the part it sits in or on and moves with it; you can select, move and turn it by hand.
+
+| Setting | What it does |
+|---|---|
+| **Dot, Strip, Spot** | The next LED: one LED, a bar of 36 x 6 mm, or a small flood light. |
+| **Color** | *Warm* (3000 K), *Cool* (6500 K) or *Custom*, a colour of your own. |
+| **Brightness** | 1.00 is one LED of a real light kit. |
+| **Skin** (off) | For LEDs in solid parts: a softer glow, and the part keeps its look in normal light. White turns warmer. |
+| **On** | Switches the selected LEDs off and on again; place, colour and brightness stay. |
+| **LED Visible** | Shown for selected LEDs: the camera sees the LED itself, also through transparent parts. |
+| **LED in Selected Parts** | One Dot in the middle of every selected part. A part that has an LED keeps it and takes the colour and brightness shown. |
+| **Place by Click** | Every click in the 3D view sets one LED, see below. |
+| **Night** | Dark surroundings and a brighter exposure. Off brings back world and exposure as before; what you changed meanwhile stays. |
+| **Select, Remove, Remove All** | Selects or removes the LEDs of the selected parts; the parts take their normal material again. |
+
+*Color*, *Bright­ness* and *Skin* count for the next LED. While LEDs, or parts with LEDs, are selected, they show and change those.
+
+**Place by Click:** a *Dot* goes into the middle of a trans­par­ent part, or onto the surface of any other object; with **Shift** it goes into a solid part too. A *Strip* lies on the surface you click, along the longer free way – a click on a ceiling lights the room. A *Spot* takes two clicks: where it stands and what it shines at. Its cone is 60° wide; *Spot Size* in the light's own prop­er­ties makes it wider or narrower. Each LED is one undo step. **Esc**, a right click or a second press of the button ends it.
+
+What Ren­der­bricker decides by the place:
+
+| Place | What happens |
+|---|---|
+| In a transparent part | The LED is seen in the glass. The part has less haze and fewer fingerprints while the LED is on, so that the light looks clear. |
+| In a solid part | The part glows by itself: its plastic lets the light through (Random Walk), as strong as its colour and size need, and the LED lights this part only. Off or removed, the part has its normal material again. |
+| On a surface | The LED itself is not seen, only its light and its reflections. |
+
+- **Is the light free?** An LED on a surface can end up behind a stud or inside a brick. Ren­der­bricker checks it and moves the LED to the nearest free place within 4 mm. If there is none, the panel says that an LED is blocked, and **Show** selects it: move it by hand, or click beside it. An LED you moved is not moved back.
+- **Solid parts** glow in *Phys­i­cal­bricks* with Blender 5.0 or newer, and in Cycles only. Dark colours such as Black or Reddish Brown, metal, chrome and pearl let no light through; a part without a hollow has no room for an LED. The panel says so. At most 60 solid parts per scene can have an LED.
+- **Night:** at their real strength LEDs are far weaker than studio light. After the first LED the panel there­fore points to *Night*.
+- **Linked models:** trans­par­ent parts take an LED; solid parts need a library override.
+- *Real Dimen­sions* brings the LEDs to the new size with the model. *Remove* and *Remove All* below the panel's set­tings concern the con­verted parts and leave the LEDs alone.
+
 ## Render Camera
 
 **Render Camera: ON / OFF** below the set­tings switches between your own render setup and the
