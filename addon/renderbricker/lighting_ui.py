@@ -42,6 +42,7 @@ def _set(name):
         found = lighting.targets(bpy.context)
         if not found:
             setattr(self, "next_" + name, value)
+            lighting.settle()
             return
         if name == "color":
             value = ORDER[value]
@@ -71,21 +72,22 @@ def _hidden(kind, **k):
 
 
 class MECSUB_LedSettings(bpy.types.PropertyGroup):
-    kind: bpy.props.EnumProperty(name="Kind", items=KINDS, default='DOT', description="The next LED")
-    color: bpy.props.EnumProperty(name="Color", items=COLORS, get=_get("color"), set=_set("color"),
+    # options=set(): no keyframes. They would act on whatever is selected in that frame; Power of the light can be animated
+    kind: bpy.props.EnumProperty(options=set(), name="Kind", items=KINDS, default='DOT', description="The next LED")
+    color: bpy.props.EnumProperty(options=set(), name="Color", items=COLORS, get=_get("color"), set=_set("color"),
                                   description="Color of the light." + FOR)
-    custom: bpy.props.FloatVectorProperty(name="Custom Color", subtype='COLOR', size=3, min=0.0, max=1.0, get=_get("custom"),
+    custom: bpy.props.FloatVectorProperty(options=set(), name="Custom Color", subtype='COLOR', size=3, min=0.0, max=1.0, get=_get("custom"),
                                           set=_set("custom"), description="Color of the light." + FOR)
-    brightness: bpy.props.FloatProperty(name="Brightness", min=0.0, soft_max=10.0, step=10, precision=2, get=_get("brightness"),
+    brightness: bpy.props.FloatProperty(options=set(), name="Brightness", min=0.0, soft_max=10.0, step=10, precision=2, get=_get("brightness"),
                                         set=_set("brightness"), description="1.00 is one LED of a real light kit." + FOR)
-    skin: bpy.props.BoolProperty(name="Skin", get=_get("skin"), set=_set("skin"),
+    skin: bpy.props.BoolProperty(options=set(), name="Skin", get=_get("skin"), set=_set("skin"),
                                  description="Softer glow, the part keeps its look in normal light. White turns warmer. "
                                              "For LEDs in solid parts")
-    on: bpy.props.BoolProperty(name="On", get=_get_flag("on", True), set=_set_flag("on"),
+    on: bpy.props.BoolProperty(options=set(), name="On", get=_get_flag("on", True), set=_set_flag("on"),
                                description="Switch the selected LEDs off and on; place, color and brightness stay")
-    visible: bpy.props.BoolProperty(name="LED Visible", get=_get_flag("visible", False), set=_set_flag("visible"),
+    visible: bpy.props.BoolProperty(options=set(), name="LED Visible", get=_get_flag("visible", False), set=_set_flag("visible"),
                                     description="The camera sees the LED itself, also through transparent parts")
-    night: bpy.props.BoolProperty(name="Night", get=lambda self: night.is_on(self.id_data),
+    night: bpy.props.BoolProperty(options=set(), name="Night", get=lambda self: night.is_on(self.id_data),
                                   set=lambda self, on: lighting.set_night(self.id_data, on),
                                   description="Dark surroundings and a brighter exposure, so that the LEDs show at their real "
                                               "strength. Off: world and exposure as before")
@@ -131,7 +133,7 @@ class MECSUB_OT_led_in_parts(bpy.types.Operator):
         if context.scene.mecsub_led.kind != 'DOT':
             cls.poll_message_set("Only a Dot fits into a part")
             return False
-        if not any(o.type == 'MESH' or o.parent is not None for o in context.selected_objects):
+        if not any(o.type == 'MESH' or (leds.LED_KEY in o and o.parent is not None) for o in context.selected_objects):
             cls.poll_message_set("Select parts first")
             return False
         return True
@@ -264,7 +266,11 @@ class MECSUB_OT_led_select(bpy.types.Operator):
         return context.mode == 'OBJECT'
 
     def execute(self, context):
+        lighting.settle()
         found = [o for o in lighting.targets(context) if not o.select_get()] or leds.lamps(context.scene)
+        if not found:
+            self.report({'INFO'}, "No LEDs in the scene")
+            return {'FINISHED'}
         if not _select(context, found):
             self.report({'WARNING'}, "The LEDs are hidden in the viewport")
             return {'CANCELLED'}
@@ -308,7 +314,11 @@ class MECSUB_OT_led_show(bpy.types.Operator):
         return context.mode == 'OBJECT'
 
     def execute(self, context):
+        lighting.settle()                           # moved free or deleted by hand since
         names = set(leds.info(context.scene)["blocked"])
+        if not names:
+            self.report({'INFO'}, "No LED is blocked any more")
+            return {'FINISHED'}
         if not _select(context, [o for o in leds.lamps(context.scene) if o.name in names]):
             self.report({'WARNING'}, "The LEDs are hidden in the viewport")
             return {'CANCELLED'}
@@ -366,8 +376,7 @@ class MECSUB_PT_lighting(materials_ui._Sub, bpy.types.Panel):
         info = leds.info(scene)
         if info["line"]:
             panels.wrapped(col, info["line"], context)
-        lights = leds.lights_collection(scene, create=False)
-        n = sum(1 for o in lights.objects if leds.LED_KEY in o) if lights is not None else 0
+        n = len(lighting.in_scene(scene))
         if not n:
             return
         col.separator()

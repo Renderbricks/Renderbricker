@@ -278,7 +278,7 @@ In a large scene the logos are close to half of all faces, and the studs with th
 
 ## Lighting
 
-The sub-panel **Light­ing** puts LEDs into the model, as the makers of light kits do with real sets: into lamps, lanterns and signs, under ceil­ings, beside things that should be lit. An LED is an ordi­nary Blender light in the col­lec­tion *Ren­der­bricker Lights*. It belongs to the part it sits in or on and moves with it; you can select, move and turn it by hand.
+The sub-panel **Light­ing** puts LEDs into the model, as the makers of light kits do with real sets: into lamps, lanterns and signs, under ceil­ings, beside things that should be lit. An LED is an ordi­nary Blender light in the col­lec­tion *Ren­der­bricker Lights*. It belongs to the part it sits in or on and moves with it; you can select, move and turn it by hand. Its strength comes from *Bright­ness*: a *Power* typed into the light's own prop­er­ties is replaced by the next action. To animate an LED, set keyframes on *Power* – Ren­der­bricker then leaves it alone.
 
 | Setting | What it does |
 |---|---|
@@ -305,10 +305,10 @@ What Ren­der­bricker decides by the place:
 | In a solid part | The part glows by itself: its plastic lets the light through (Random Walk), as strong as its colour and size need, and the LED lights this part only. Off or removed, the part has its normal material again. |
 | On a surface | The LED itself is not seen, only its light and its reflections. |
 
-- **Is the light free?** An LED on a surface can end up behind a stud or inside a brick. Ren­der­bricker checks it and moves the LED to the nearest free place within 4 mm. If there is none, the panel says that an LED is blocked, and **Show** selects it: move it by hand, or click beside it. An LED you moved is not moved back.
+- **Is the light free?** An LED on a surface can end up behind a stud or inside a brick. Ren­der­bricker checks it and moves the LED to the nearest free place within 4 mm. If there is none, the panel says that an LED is blocked, and **Show** selects it: move it by hand, or click beside it. An LED you moved is not moved back. **Show** also checks again what you have moved or deleted.
 - **Solid parts** glow in *Phys­i­cal­bricks* with Blender 5.0 or newer, and in Cycles only. Dark colours such as Black or Reddish Brown, metal, chrome and pearl let no light through; a part without a hollow has no room for an LED. The panel says so. At most 60 solid parts per scene can have an LED.
 - **Night:** at their real strength LEDs are far weaker than studio light. After the first LED the panel there­fore points to *Night*.
-- **Linked models:** trans­par­ent parts take an LED; solid parts need a library override.
+- **Linked models:** trans­par­ent parts take an LED; solid parts need a library override. LEDs the linked model brings along stay as they are; change them in its own file.
 - *Real Dimen­sions* brings the LEDs to the new size with the model. *Remove* and *Remove All* below the panel's set­tings concern the con­verted parts and leave the LEDs alone.
 
 ## Render Camera

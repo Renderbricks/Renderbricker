@@ -14,6 +14,8 @@ conversion obey it without the add-on's UI.
                     source's colour
     LIT_KEY         on a part with an LED inside that is on, and on the copies made for it: RW | SKIN | CLEAR (Lighting,
                     UPDATES #95, lighting.py). A slot looks for the lit copy first, then for the plain one
+    OWN_LIT         on a lit copy the user made single user: theirs, no copy any more (keep_edited)
+    MADE_AS         on a lit copy: the name it was made with
     MB_NAME         a material's Mecabricks name before Physicalbricks renamed it (physicalbricks.constants.MB_NAME)
 
 JSON text instead of ID-property groups: a property name holds at most 63 characters; Mecabricks names are longer.
@@ -34,6 +36,7 @@ MAP_KEY = "rb_color_map"
 COPY = "rb_phys_colour_copy"
 OWN = -1
 LIT_KEY = "rb_lit"
+OWN_LIT, MADE_AS = "rb_lit_own", "rb_lit_name"
 
 _INDEX = {}          # (Mecabricks name, colour id, lit) -> material name of its copy
 
@@ -78,6 +81,24 @@ def original_mesh(ob):
     if name and not copies.is_foreign_copy(ob.data):    # a linked model's own copy is its own import
         return bpy.data.meshes.get((name, None))
     return ob.data
+
+
+def keep_edited():
+    """Lit copies the user made single user are the user's own material from now on (OWN_LIT): they stay on their slot, whatever
+    the LED does. Two of a kind: the one that still has the name it was made with is ours, else the first."""
+    kinds = {}
+    for m in bpy.data.materials:
+        if COPY in m and m.get(LIT_KEY) and m.library is None:
+            kinds.setdefault((mb_name(m), int(m[COPY]), m[LIT_KEY]), []).append(m)
+    for found in kinds.values():
+        ours = next((m for m in found if m.get(MADE_AS) == m.name), None) or min(found, key=lambda m: m.name)
+        if ours.get(MADE_AS) != ours.name:
+            ours[MADE_AS] = ours.name
+        for m in found:
+            if m != ours:
+                del m[COPY]
+                m[OWN_LIT] = True
+                _INDEX.clear()
 
 
 def find_copy(mb, colour, lit=""):

@@ -3,7 +3,8 @@ ich vermutlich Steine auswähle und sage hier, an die und die Stellen haben wir 
 
 The lamp says what the user wants (rbcore/leds.py), its part is its parent; sync() brings the file in line with the
 lamps - rule by the place, strength, visibility, the lit material of the part, light linking. It runs at the end of
-every action of the area, after a change of colours or of the material system and once after a file is opened; never
+every action of the area, after a change of colours or of the material system and once after a file is opened; also
+when a file is saved, before F12 and with every use of the panel (settle: an LED may have been deleted or moved by hand); never
 from a panel's draw, an undo or a depsgraph handler: undo brings lamps, slots, groups and the line back together.
 
     in a transparent part    seen through it; a clear part gets a tenth of its haze, every one a fifth of its fingerprints
@@ -37,6 +38,8 @@ OWN_MATERIAL, LINKED = "has its own material", "is linked: solid parts need a li
 NOT_A_PART = "is no Mecabricks part"
 MODERN, SYSTEM = "needs Physicalbricks, Blender 5.0 or newer", "needs Physicalbricks"
 NO_ROOM = "has no room for an LED"
+THERE = "has a linked LED"
+LIGHTS_OFF = f"The collection {leds.LIGHTS_NAME} is switched off in the Outliner"
 FULL = f"no more than {MOST} solid parts with an LED"
 CYCLES = "solid parts glow in Cycles only"
 HINT = " – switch on Night to see "
@@ -76,7 +79,8 @@ def kind_at(ob):
     rule = leds.rule_of_class(kind)
     if rule == 'CLEAR' and len(set(ids)) > 1:           # printed or of two colours: the network renders no glass
         rule = 'SOLID'
-    own = index < len(ob.material_slots) and colors.is_own(ob.material_slots[index], source)
+    own = (index < len(ob.material_slots) and colors.is_own(ob.material_slots[index], source)
+           and colors.OWN_LIT not in ob.material_slots[index].material)         # a lit one, made single user: it glows
     return Kind(rule, int(ids[0]), source, OWN_MATERIAL if own else "" if rule != 'NONE' else DARK)
 
 
@@ -146,6 +150,7 @@ def hook():
     """Into this copy's AFTER_NETWORK, before the registry takes the copy's hooks into its entry."""
     unhook()
     bpy.app.handlers.load_post.append(on_load)
+    bpy.app.handlers.save_pre.append(on_save)
     physicalbricks.host.AFTER_NETWORK.append(network_hook)
     co.AFTER_CHANGE.append(after_change)
 
@@ -157,7 +162,7 @@ def _ours(function, name):
 def unhook():
     """Out again, also those of an earlier load of this module (Reload Scripts)."""
     for lst, name in ((physicalbricks.host.AFTER_NETWORK, "network_hook"), (co.AFTER_CHANGE, "after_change"),
-                      (bpy.app.handlers.load_post, "on_load")):
+                      (bpy.app.handlers.load_post, "on_load"), (bpy.app.handlers.save_pre, "on_save")):
         lst[:] = [f for f in lst if not _ours(f, name)]
 
 
@@ -168,17 +173,28 @@ def after_change():
 @bpy.app.handlers.persistent
 def on_load(*_args):
     """A file opened: strengths and groups of an older version follow. Writes nothing when all is right."""
+    settle()
+
+
+@bpy.app.handlers.persistent
+def on_save(*_args):
+    """What the user did to LEDs by hand is in order in the file."""
+    settle()
+
+
+def settle():
+    """sync() beside another job - a file opened or saved, F12, a value for the next LED -, which goes on whatever happens."""
     try:
         sync()
-    except Exception as error:  # noqa: BLE001 - the file must open
-        print("Renderbricker: Lighting after opening the file:", error)
+    except Exception as error:  # noqa: BLE001 - see above
+        print("Renderbricker: Lighting:", error)
 
 
 # ---------------------------------------------------------------------------------------------------------------- sync
 def _has_leds():
-    """An LED, or what a removed one left on its part."""
+    """An LED, or what a removed one left on its part or in the panel."""
     return any(leds.LED_KEY in o or colors.LIT_KEY in o for o in bpy.data.objects) or \
-        any(leds.RECEIVER_TAG in c for c in bpy.data.collections)
+        any(leds.RECEIVER_TAG in c for c in bpy.data.collections) or any(leds.info(s)["blocked"] for s in bpy.data.scenes)
 
 
 def _instanced(ob):
@@ -186,23 +202,23 @@ def _instanced(ob):
     return ob is not None and ob.type == 'EMPTY' and ob.instance_type == 'COLLECTION' and ob.instance_collection is not None
 
 
-def _part_gone(lamp):
+def _part_gone(lamp, scenes):
     """The part this LED belonged to was deleted: not there any more, or in no scene (a deleted object stays in the file
     while a collection outside the scenes holds it)."""
     if lamp.parent is not None:
-        return not lamp.parent.users_scene
+        return lamp.parent not in scenes
     name = leds.state(lamp).get("part")
     if not name:
         return False
     part = bpy.data.objects.get(name)
-    return part is None or not part.users_scene
+    return part is None or part not in scenes
 
 
-def _discard(lamp):
-    data = lamp.data
-    bpy.data.objects.remove(lamp)
-    if data is not None and data.users == 0:
-        bpy.data.lights.remove(data)
+def _discard(lamps):
+    """All at once: one by one Blender walks through the whole file for each."""
+    data = {lamp.data for lamp in lamps if lamp.data is not None}
+    bpy.data.batch_remove(lamps)
+    bpy.data.batch_remove([d for d in data if d.users == 0])
 
 
 def _inside(lamp):
@@ -219,6 +235,11 @@ def _body(lamp, part):
     if known and known[2] == orig.name:
         return known
     return _measured(orig, leds.middle(orig)[1])
+
+
+def _in_part(lamp):
+    """An LED that was set into a part and is there still."""
+    return lamp.parent is not None and lamp.parent.type == 'MESH' and leds.read(lamp)["place"] == "IN" and _inside(lamp)
 
 
 def _measured(orig, closed):
@@ -274,12 +295,12 @@ def sync():
 
 
 def _sync():
-    found = [o for o in leds.lamps() if o.library is None]
-    gone = [o for o in found if _part_gone(o)]
-    for lamp in gone:
-        found.remove(lamp)
-        _discard(lamp)
-    for scene in {s for lamp in found for s in lamp.users_scene}:
+    colors.keep_edited()
+    scenes, found, gone = leds.scenes_of(), [], []
+    for lamp in leds.lamps():
+        (gone if _part_gone(lamp, scenes) else found).append(lamp)
+    _discard(gone)
+    for scene in {s for lamp in found for s in scenes[lamp]}:
         for layer in scene.view_layers:
             layer.update()
     seen = set()
@@ -290,8 +311,9 @@ def _sync():
 
     solid_why = _solid_works()
     verdicts = [(lamp, _judge(lamp, solid_why)) for lamp in found]
-    _limit(verdicts)
+    _limit(verdicts, scenes)
     lit = {}
+    news = {s for lamp, out in verdicts if out["why"] != leds.state(lamp).get("why", "") for s in scenes[lamp]}
     for lamp, out in verdicts:
         if out["lit"]:
             lit.setdefault(lamp.parent, out["lit"])
@@ -301,9 +323,13 @@ def _sync():
         leds.derive(lamp)
         _link(lamp, lamp.parent if out["lit"] in SUFFIX else None)
     leds.tidy_receivers()
-    _check_light([lamp for lamp, out in verdicts if out["rule"] == 'FREE'])
-    for scene in {s for lamp in found for s in lamp.users_scene}:
-        _inform(scene)
+    _check_light([lamp for lamp, out in verdicts if out["rule"] == 'FREE'], scenes)
+    for scene in {s for lamp in found for s in scenes[lamp]} | {s for s in bpy.data.scenes if s.library is None and leds.info(s)["blocked"]}:
+        line = None
+        if scene in news:                               # an LED went out, or can shine again: the line says what does not
+            line = ", ".join(_reasons([(out["why"], out.get("colour")) for lamp, out in verdicts
+                                       if out["why"] and scene in scenes[lamp]]))
+        _inform(scene, line)
     return Sync(len(gone), sum(1 for _l, out in verdicts if out["why"]),
                 sum(1 for lamp in found if leds.state(lamp).get("blocked")))
 
@@ -340,13 +366,13 @@ def _where(lamp):
     return [round(v / unit, 2) for v in m.translation] + [round(v, 3) for row in m.to_3x3() for v in row]
 
 
-def _check_light(lamps):
+def _check_light(lamps, scenes):
     """Free LEDs that are new, were moved or are blocked: is a stud or a brick in the way? Nothing is moved here."""
     asked = {}
     for lamp in lamps:
         old = leds.state(lamp)
         if old.get("blocked") or old.get("at") != _where(lamp):
-            for scene in lamp.users_scene[:1]:
+            for scene in scenes[lamp][:1]:
                 asked.setdefault(scene, []).append(lamp)
     for scene, rows in asked.items():
         layer = bpy.context.view_layer if scene == bpy.context.scene else scene.view_layers[0]
@@ -357,12 +383,12 @@ def _check_light(lamps):
                 leds.set_state(lamp, blocked=leds.free_light(lamp, boxes, clear).blocked, at=_where(lamp))
 
 
-def _limit(verdicts):
+def _limit(verdicts, scenes):
     """No more than MOST lit solid parts per scene: those that are lit already first, then by name."""
     by_scene = {}
     for lamp, out in verdicts:
         if out["lit"] in SUFFIX:
-            for scene in lamp.users_scene:
+            for scene in scenes[lamp]:
                 by_scene.setdefault(scene, []).append((lamp, out))
     for rows in by_scene.values():
         parts = {lamp.parent for lamp, _out in rows}
@@ -403,22 +429,55 @@ def _link(lamp, part):
 
 
 def _inform(scene, line=None):
-    """What the panel shows: the last line and the blocked LEDs."""
-    old = leds.info(scene)
-    blocked = [o.name for o in leds.lamps(scene) if leds.state(o).get("blocked")]
-    text = json.dumps({"line": old["line"] if line is None else line, "blocked": blocked}, sort_keys=True)
+    """What the panel shows: the last line, the blocked LEDs, those in a collection of the user's."""
+    old, found = leds.info(scene), leds.lamps(scene)
+    blocked = [o.name for o in found if leds.state(o).get("blocked")]
+    ours = {o for c in leds.light_collections(scene) for o in c.objects}
+    apart = [o.name for o in found if o not in ours]
+    text = json.dumps({"line": old["line"] if line is None else line, "blocked": blocked, "apart": apart}, sort_keys=True)
     if scene.get(leds.INFO_KEY) != text:
         scene[leds.INFO_KEY] = text
 
 
 # ------------------------------------------------------------------------------------------------------------ the actions
 def targets(context):
-    """The LEDs of the selection: selected themselves, or by their part. Asked from the scene's LEDs, so a panel may."""
-    lights = leds.lights_collection(context.scene, create=False)
-    if lights is None:
-        return []
+    """The LEDs of the selection: selected themselves, or by their part. Asked from the collections of LEDs, so a panel may."""
     chosen = set(context.selected_objects or ())
-    return [o for o in lights.objects if leds.LED_KEY in o and (o in chosen or o.parent in chosen)]
+    if not chosen:
+        return []
+    found = {o: None for o in in_scene(context.scene) if o in chosen or o.parent in chosen}
+    found.update({o: None for o in chosen if o.type == 'LIGHT' and leds.LED_KEY in o and o.library is None})
+    return list(found)
+
+
+def in_scene(scene):
+    """The scene's LEDs without a walk through all its objects, for the panel: those in the collections of LEDs, and those the
+    last action found elsewhere."""
+    found = {o: None for c in leds.light_collections(scene) for o in c.objects if leds.LED_KEY in o and o.library is None}
+    for name in leds.info(scene)["apart"]:
+        ob = scene.objects.get(name)
+        if ob is not None and leds.LED_KEY in ob and ob.library is None:
+            found[ob] = None
+    return list(found)
+
+
+def _lights_off(scene):
+    """The collection of the LEDs, or one above it, is unticked or switched off in the view layer: an LED set there would
+    neither be seen nor stand where it should."""
+    lights = leds.lights_collection(scene, create=False)
+    if lights is None or scene != bpy.context.scene:
+        return False
+
+    def off(layer):
+        """None: not below this one."""
+        if layer.collection == lights:
+            return layer.exclude or lights.hide_viewport
+        for child in layer.children:
+            found = off(child)
+            if found is not None:
+                return found or layer.exclude or layer.collection.hide_viewport
+        return None
+    return bool(off(bpy.context.view_layer.layer_collection))
 
 
 def _count(n, one, many):
@@ -434,6 +493,7 @@ def _set_line(scene, n, first):
 
 def set_night(scene, on):
     """Night on or off; the hint in the panel's line has done its work."""
+    settle()
     night.set_night(scene, on)
     if on and HINT in leds.info(scene)["line"]:
         _inform(scene, "")
@@ -455,15 +515,17 @@ def _reasons(rows):
 
 
 def _plural(why):
-    for one, many in (("has its own", "have their own"), ("has no", "have no"), ("is linked", "are linked"), ("is no Mecabricks part", "are no Mecabricks parts"),
+    for one, many in (("has its own", "have their own"), ("has no", "have no"), ("has a", "have a"),
+                      ("is linked", "are linked"), ("is no Mecabricks part", "are no Mecabricks parts"),
                       ("needs", "need")):
         if why.startswith(one):
             return many + why[len(one):]
     return why
 
 
-def _refuse(part, values, closed):
-    """(why, colour) when no LED can be set in this part, else None. closed(): leds.middle's share, asked last."""
+def _refuse(part, values, closed, lit):
+    """(why, colour) when no LED can be set in this part, else None. closed(): leds.middle's share, asked last. lit: the
+    solid parts that glow; this one joins them."""
     kind = kind_at(part)
     if kind.rule is None:
         return NOT_A_PART, None
@@ -477,18 +539,29 @@ def _refuse(part, values, closed):
             return why, None
         if leds.factor(kind.colour, 'SKIN' if values["skin"] else 'RW', 1.0, 1.0) is None:
             return (DARK if leds.factor(kind.colour, 'RW', 1.0, 1.0) is None else DARK_SKIN), kind.colour
+        if part not in lit and len(lit) >= MOST:
+            return FULL, None
         if not closed():
             return NO_ROOM, None
+        lit.add(part)
     return None
 
 
 def set_in_parts(scene, objects, values):
     """One LED in the middle of every part; a part that has one keeps it and takes the new values. Returns the line."""
+    if _lights_off(scene):
+        _inform(scene, LIGHTS_OFF)
+        return LIGHTS_OFF
     values = {**leds.DEFAULTS, **values, "kind": "DOT", "place": "IN"}
-    there, first = {}, not leds.lamps(scene)
-    for lamp in leds.lamps(scene):
-        if lamp.parent is not None and leds.read(lamp)["place"] == "IN":
+    bpy.context.view_layer.update()
+    before = leds.lamps(scene)
+    first, there = not before, {}
+    for lamp in before:
+        if _in_part(lamp):                              # one pulled out stays where it is, the part gets a new one
             there.setdefault(lamp.parent, lamp)
+    theirs = {o.parent for o in scene.objects if o.type == 'LIGHT' and o.library is not None and leds.LED_KEY in o
+              and leds.read(o)["place"] == "IN"}
+    lit = {lamp.parent for lamp in before if leds.state(lamp).get("lit") in SUFFIX}
     refused, done, middles = [], [], {}
 
     def middle(part):
@@ -497,11 +570,10 @@ def set_in_parts(scene, objects, values):
             middles[orig.name] = leds.middle(orig)
         return middles[orig.name]
 
-    bpy.context.view_layer.update()
     for part in objects:
         if part.type != 'MESH':
             continue
-        why = _refuse(part, values, lambda part=part: middle(part)[1])
+        why = (THERE, None) if part in theirs else _refuse(part, values, lambda part=part: middle(part)[1], lit)
         if why is not None:
             refused.append(why)
             continue
@@ -514,13 +586,11 @@ def set_in_parts(scene, objects, values):
             leds.write(lamp, **{k: v for k, v in values.items() if k != "place"})
         done.append(lamp)
     sync()
-    full = [lamp for lamp in done if leds.state(lamp).get("why") == FULL]
-    for lamp in full:
-        if lamp.parent not in there:                    # not set at all: an LED that never shines helps nobody
-            done.remove(lamp)
-            refused.append((FULL, None))
-            _discard(lamp)
-    if full:
+    full = [lamp for lamp in done if leds.state(lamp).get("why") == FULL and lamp.parent not in there]
+    if full:                                            # not set at all: an LED that never shines helps nobody
+        done = [lamp for lamp in done if lamp not in full]
+        refused += [(FULL, None)] * len(full)
+        _discard(full)
         sync()
     said = [_set_line(scene, len(done), first)] if done or not refused else []
     if any(leds.state(lamp).get("rule") == 'SOLID' for lamp in done) and not _is_cycles(scene):
@@ -574,6 +644,9 @@ def place(scene, values, hit, shift=False, target=None):
     Returns (lamp or None, the line)."""
     if hit is None:
         return None, ""
+    if _lights_off(scene):
+        _inform(scene, LIGHTS_OFF)
+        return None, LIGHTS_OFF
     values = {**leds.DEFAULTS, **values, "place": "ON"}
     ob, first = hit.object, not leds.lamps(scene)
     bpy.context.view_layer.update()
@@ -582,7 +655,7 @@ def place(scene, values, hit, shift=False, target=None):
     if rule == 'CLEAR' or (shift and rule is not None):
         if carrier == ob:
             line = set_in_parts(scene, [ob], values)
-            return next((lamp for lamp in leds.lamps(scene) if lamp.parent == ob and leds.read(lamp)["place"] == "IN"), None), line
+            return next((lamp for lamp in leds.lamps(scene) if lamp.parent == ob and _in_part(lamp)), None), line
         if rule != 'CLEAR':
             line = ", ".join(_reasons([(_solid_works() or LINKED, None)]))
             _inform(scene, line)
@@ -633,12 +706,12 @@ def remove(lamps):
     """The LEDs away, their parts back to normal. Returns how many."""
     lamps = list(lamps)
     scenes = {s for lamp in lamps for s in lamp.users_scene}
-    for lamp in lamps:
-        _discard(lamp)
+    n = len(lamps)
+    _discard(lamps)
     sync()
     for scene in scenes:
-        lights = leds.lights_collection(scene, create=False)
-        if lights is not None and not lights.objects and not lights.children:
-            bpy.data.collections.remove(lights)
-        _inform(scene, _count(len(lamps), "LED removed", "LEDs removed"))
-    return len(lamps)
+        for lights in leds.light_collections(scene):
+            if not lights.objects and not lights.children:
+                bpy.data.collections.remove(lights)
+        _inform(scene, _count(n, "LED removed", "LEDs removed"))
+    return n

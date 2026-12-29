@@ -300,6 +300,8 @@ def _make_copies(triples):
         A.switch.rebuild(new)
         for cp in new:
             A.names.rename(cp)
+            if colors.LIT_KEY in cp:
+                cp[colors.MADE_AS] = cp.name
         _bump()
     return new
 
@@ -309,6 +311,7 @@ def apply_objects(objects):
     (rbcore.colors.apply_slots). Returns the number of slots that carry a copy. Outside Physicalbricks: nothing."""
     if not physical():
         return 0
+    colors.keep_edited()
     wanted = {}
     work = []
     for ob in objects:
@@ -394,9 +397,26 @@ def reset(objects):
     return n
 
 
+def _has_nodes_of_its_own(copy):
+    """The user has put nodes into this copy that its source does not have."""
+    names = getattr(getattr(acting(), "own_nodes", None), "own_names", None)
+    source = next((m for m in bpy.data.materials if not colors.is_copy(m) and colors.OWN_LIT not in m
+                   and colors.mb_name(m) == colors.mb_name(copy) and m.node_tree is not None), None)
+    if names is None or source is None or copy.node_tree is None:
+        return False
+    return bool(names(copy.node_tree) - names(source.node_tree))
+
+
 def purge():
-    """Copies no slot uses any more, removed. Returns how many."""
-    gone = [m for m in bpy.data.materials if colors.is_copy(m) and m.users == 0]
+    """Copies no slot uses any more, removed; a lit one with nodes the user put in stays for the next time the LED is on.
+    Returns how many."""
+    colors.keep_edited()
+    gone = []
+    for m in [m for m in bpy.data.materials if colors.is_copy(m) and m.users == 0]:
+        if colors.LIT_KEY in m and _has_nodes_of_its_own(m):
+            m.use_fake_user = True
+        else:
+            gone.append(m)
     for m in gone:
         bpy.data.materials.remove(m)
     if gone:
@@ -498,7 +518,7 @@ def before_switch(mode):
         if ob.library is None and any(s.link == 'OBJECT' and colors.is_copy(s.material) for s in ob.material_slots):
             orig = colors.original_mesh(ob)
             colors.apply_slots(ob, orig, keep=False)
-    sources = {colors.mb_name(m): m for m in bpy.data.materials if not colors.is_copy(m) and m.get(colors.MB_NAME)}
+    sources = {colors.mb_name(m): m for m in bpy.data.materials if not colors.is_copy(m) and colors.OWN_LIT not in m and m.get(colors.MB_NAME)}
     for m in [m for m in bpy.data.materials if colors.is_copy(m)]:
         source = sources.get(colors.mb_name(m))
         if source is not None and m.users:

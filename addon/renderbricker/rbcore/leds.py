@@ -119,22 +119,40 @@ def set_state(lamp, **values):
 
 # --------------------------------------------------------------------------------------------------- lamps and collections
 def info(scene):
-    """{line, blocked} for the panel."""
+    """{line, blocked, apart} for the panel; apart: the LEDs the user has put into a collection that is none of ours."""
     data = _json(scene, INFO_KEY)
-    return {"line": data.get("line", ""), "blocked": data.get("blocked", [])}
+    return {"line": data.get("line", ""), "blocked": data.get("blocked", []), "apart": data.get("apart", [])}
 
 
 def lamps(scene=None):
-    """The LEDs of a scene, of every scene without one; sorted by name."""
-    found = [o for o in (scene.objects if scene is not None else bpy.data.objects) if o.type == 'LIGHT' and LED_KEY in o]
-    return sorted((o for o in found if scene is not None or o.users_scene), key=lambda o: o.name)
+    """The LEDs of a scene, of every scene without one; sorted by name. A linked model's own are its file's."""
+    found = [o for o in (scene.objects if scene is not None else bpy.data.objects)
+             if o.type == 'LIGHT' and LED_KEY in o and o.library is None]
+    if found and scene is None:
+        there = scenes_of()
+        found = [o for o in found if o in there]
+    return sorted(found, key=lambda o: o.name)
+
+
+def scenes_of():
+    """{object: its scenes}, read once: users_scene walks through every scene for each object it is asked for."""
+    out = {}
+    for scene in bpy.data.scenes:
+        for ob in scene.objects:
+            out.setdefault(ob, []).append(scene)
+    return out
+
+
+def light_collections(scene):
+    """The scene's collections for LEDs that belong to this file: more than one when a model was appended with its own."""
+    return [c for c in scene.collection.children_recursive if LIGHTS_TAG in c and c.library is None and c.override_library is None]
 
 
 def lights_collection(scene, create=True):
-    """The scene's collection for its LEDs - its own, also when another scene has one."""
-    for c in scene.collection.children_recursive:
-        if LIGHTS_TAG in c:
-            return c
+    """The collection a new LED goes into - the scene's own, also when another scene has one."""
+    found = light_collections(scene)
+    if found:
+        return found[0]
     if not create:
         return None
     c = bpy.data.collections.new(LIGHTS_NAME)
@@ -198,17 +216,26 @@ def watts(values, rule, factor=1.0):
     return 0.0 if rule == 'NONE' else LED * BASE[values["kind"]] * values["brightness"] * factor
 
 
+def _curves(data, path):
+    """The F-curves of a property in the action in use."""
+    anim = data.animation_data
+    if anim is None or anim.action is None:
+        return []
+    return [c for layer in anim.action.layers for strip in layer.strips
+            for bag in strip.channelbags if bag.slot_handle == anim.action_slot_handle for c in bag.fcurves if c.data_path == path]
+
+
 def _animated(data, path):
     """The property has an F-curve or a driver: it is the user's."""
     anim = data.animation_data
-    if anim is None:
-        return False
-    if any(d.data_path == path for d in anim.drivers):
-        return True
-    if anim.action is None:
-        return False
-    return any(c.data_path == path for layer in anim.action.layers for strip in layer.strips
-               for bag in strip.channelbags if bag.slot_handle == anim.action_slot_handle for c in bag.fcurves)
+    return anim is not None and (any(d.data_path == path for d in anim.drivers) or bool(_curves(data, path)))
+
+
+def _scale_curves(curves, f):
+    for curve in curves:
+        for key in curve.keyframe_points:
+            key.co.y, key.handle_left.y, key.handle_right.y = key.co.y * f, key.handle_left.y * f, key.handle_right.y * f
+        curve.update()
 
 
 def is_off(lamp):
@@ -267,6 +294,10 @@ def unit_of(lamp):
 def unit_at(part):
     if part is not None and scale._is_part(part):
         return scale.unit([part])
+    if part is not None and part.instance_type == 'COLLECTION' and part.instance_collection is not None:
+        shown = next((o for o in part.instance_collection.all_objects if scale._is_part(o)), None)
+        if shown is not None:                                   # the linked model may have another size than this file
+            return scale.unit([shown]) * scale.unit([part])
     return _file_unit()
 
 
@@ -315,10 +346,10 @@ def follow_size(factor=None):
     found = [o for o in bpy.data.objects if o.type == 'LIGHT' and LED_KEY in o and o.library is None]
     if not found:
         return 0
-    file_unit, n = _file_unit(), 0
+    n, scaled = 0, set()
     for lamp in found:
         part = lamp.parent
-        unit = scale.unit([part]) if part is not None and scale._is_part(part) else file_unit
+        unit = unit_at(part)
         old = state(lamp).get("unit", unit)
         if abs(unit - old) <= 1e-6 * old:
             continue
@@ -332,6 +363,9 @@ def follow_size(factor=None):
         elif scale._is_part(part) or _below_model(part):
             lamp.scale = [v / f for v in lamp.scale]
         set_state(lamp, unit=unit)
+        curves = [c for c in _curves(lamp.data, "energy") if c.as_pointer() not in scaled]      # lamps may share an action
+        scaled.update(c.as_pointer() for c in curves)
+        _scale_curves(curves, f * f)
         derive(lamp)
         n += 1
     return n
@@ -393,6 +427,7 @@ def new_lamp(scene, values, parent, at, direction=None, along=None, unit=None):
 def stand(lamp, world):
     """The lamp at this world matrix, below its parent."""
     above = lamp.parent.matrix_world @ lamp.matrix_parent_inverse if lamp.parent is not None else Matrix.Identity(4)
+    lamp.matrix_world = world                       # at once, also for a lamp the view layer does not evaluate
     lamp.matrix_basis = above.inverted() @ world
 
 
