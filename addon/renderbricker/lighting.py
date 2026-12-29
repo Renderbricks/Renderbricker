@@ -35,6 +35,7 @@ DARK, DARK_SKIN = "lets no light through", "lets no light through with Skin"
 OWN_MATERIAL, LINKED = "has its own material", "is linked: solid parts need a library override"
 NOT_A_PART = "is no Mecabricks part"
 MODERN, SYSTEM = "needs Physicalbricks, Blender 5.0 or newer", "needs Physicalbricks"
+NO_ROOM = "has no room for an LED"
 FULL = f"no more than {MOST} solid parts with an LED"
 CYCLES = "solid parts glow in Cycles only"
 
@@ -77,8 +78,16 @@ def kind_at(ob):
     return Kind(rule, int(ids[0]), source, OWN_MATERIAL if own else "" if rule != 'NONE' else DARK)
 
 
+def _physical_scene():
+    """The scene that says Physicalbricks while the current one does not, None without. The mode is kept per scene, the
+    materials are the file's: a new scene says Mecabricks, and an action there must not put out the other scenes' parts."""
+    if co.physical() or not any("rb_phys_mb_name" in m for m in bpy.data.materials):
+        return None
+    return next((scene for scene in bpy.data.scenes if co.physical(scene)), None)
+
+
 def _solid_works():
-    """'' when solid parts can glow in this file, else why not."""
+    """'' when solid parts can glow, else why not."""
     if not getattr(co.lib().constants, "AVAILABLE", False):
         return MODERN
     return "" if co.physical() else SYSTEM
@@ -97,9 +106,9 @@ def lit_group(base, method):
     """The copy of a solid class group whose light goes through the wall: every Principled of it with Random Walk (Skin),
     a nested solid group replaced by its own lit copy. Made once per file, anew when the library's group is newer."""
     if base.name.startswith("rb_phys_solid_rw"):        # the library's own for Phosphorescent White
-        base = bpy.data.node_groups.get("rb_phys_solid") or base
+        base = bpy.data.node_groups.get(("rb_phys_solid", None)) or base
     name = base.name + SUFFIX[method]
-    group = bpy.data.node_groups.get(name)
+    group = bpy.data.node_groups.get((name, None))      # this file's, not a linked model's
     if group is not None and _version(group) >= _version(base):
         return group
     new = base.copy()
@@ -134,6 +143,7 @@ def network_hook(material):
 def hook():
     """Into this copy's AFTER_NETWORK, before the registry takes the copy's hooks into its entry."""
     unhook()
+    bpy.app.handlers.load_post.append(on_load)
     physicalbricks.host.AFTER_NETWORK.append(network_hook)
     co.AFTER_CHANGE.append(after_change)
 
@@ -144,12 +154,22 @@ def _ours(function, name):
 
 def unhook():
     """Out again, also those of an earlier load of this module (Reload Scripts)."""
-    for lst, name in ((physicalbricks.host.AFTER_NETWORK, "network_hook"), (co.AFTER_CHANGE, "after_change")):
+    for lst, name in ((physicalbricks.host.AFTER_NETWORK, "network_hook"), (co.AFTER_CHANGE, "after_change"),
+                      (bpy.app.handlers.load_post, "on_load")):
         lst[:] = [f for f in lst if not _ours(f, name)]
 
 
 def after_change():
     sync()
+
+
+@bpy.app.handlers.persistent
+def on_load(*_args):
+    """A file opened: strengths and groups of an older version follow. Writes nothing when all is right."""
+    try:
+        sync()
+    except Exception as error:  # noqa: BLE001 - the file must open
+        print("Renderbricker: Lighting after opening the file:", error)
 
 
 # ---------------------------------------------------------------------------------------------------------------- sync
@@ -186,12 +206,16 @@ def _inside(lamp):
 
 
 def _body(lamp, part):
-    """[surface in mm2, has a hollow] of the part, kept in the lamp's state (finding the hollow takes milliseconds)."""
+    """[surface in mm2, closed share] of the part (leds.middle), kept in the lamp's state: finding it takes milliseconds."""
     orig = colors.original_mesh(part)
     known = leds.state(lamp).get("body")
     if known and known[2] == orig.name:
         return known
-    return [round(leds.area_mm2(orig), 3), leds.middle(orig)[1], orig.name]
+    return _measured(orig, leds.middle(orig)[1])
+
+
+def _measured(orig, closed):
+    return [round(leds.area_mm2(orig), 3), round(closed, 4), orig.name]
 
 
 def _judge(lamp, solid_why):
@@ -211,15 +235,16 @@ def _judge(lamp, solid_why):
         method = 'SKIN' if values["skin"] else 'RW'
         out["body"] = _body(lamp, part)
         factor = leds.factor(kind.colour, method, *out["body"][:2])
-        if solid_why or kind.why:
-            out["why"], factor = solid_why or kind.why, 0.0
+        why = solid_why or kind.why or (LINKED if part.library is not None else "") or ("" if out["body"][1] else NO_ROOM)
+        if why:
+            out["why"], factor = why, 0.0
         elif factor is None:
             dark = leds.factor(kind.colour, 'RW', *out["body"][:2]) is None
             out["rule"], out["why"], factor = 'NONE', DARK if dark else DARK_SKIN, 0.0
         elif not off:
             out["lit"] = method
     elif kind.rule == 'CLEAR':
-        if not off and not kind.why and co.physical():
+        if not off and not kind.why and co.physical() and part.library is None:
             out["lit"] = 'CLEAR'
     else:
         out["why"] = kind.why
@@ -231,13 +256,22 @@ def sync():
     """The file in line with its LEDs. Writes only what differs; without an LED it returns at once."""
     if not _has_leds():
         return Sync(0, 0, 0)
+    other = _physical_scene()
+    if other is None:
+        return _sync()
+    with bpy.context.temp_override(scene=other, view_layer=other.view_layers[0]):
+        return _sync()
+
+
+def _sync():
     found = [o for o in leds.lamps() if o.library is None]
     gone = [o for o in found if _part_gone(o)]
     for lamp in gone:
         found.remove(lamp)
         _discard(lamp)
-    if found and bpy.context.view_layer is not None:
-        bpy.context.view_layer.update()
+    for scene in {s for lamp in found for s in lamp.users_scene}:
+        for layer in scene.view_layers:
+            layer.update()
     seen = set()
     for lamp in found:                                  # Alt + D: a light of its own for every lamp
         if lamp.data in seen:
@@ -346,15 +380,15 @@ def _reasons(rows):
 
 
 def _plural(why):
-    for one, many in (("has its own", "have their own"), ("is linked", "are linked"), ("is no Mecabricks part", "are no Mecabricks parts"),
+    for one, many in (("has its own", "have their own"), ("has no", "have no"), ("is linked", "are linked"), ("is no Mecabricks part", "are no Mecabricks parts"),
                       ("needs", "need")):
         if why.startswith(one):
             return many + why[len(one):]
     return why
 
 
-def _refuse(part, values):
-    """(why, colour) when no LED can be set in this part, else None."""
+def _refuse(part, values, closed):
+    """(why, colour) when no LED can be set in this part, else None. closed(): leds.middle's share, asked last."""
     kind = kind_at(part)
     if kind.rule is None:
         return NOT_A_PART, None
@@ -363,11 +397,13 @@ def _refuse(part, values):
     if kind.why:
         return kind.why, kind.colour
     if kind.rule == 'SOLID':
-        why = _solid_works()
+        why = _solid_works() or (LINKED if part.library is not None else "")
         if why:
             return why, None
-        if leds.factor(kind.colour, 'SKIN' if values["skin"] else 'RW', 1.0, True) is None:
-            return (DARK if leds.factor(kind.colour, 'RW', 1.0, True) is None else DARK_SKIN), kind.colour
+        if leds.factor(kind.colour, 'SKIN' if values["skin"] else 'RW', 1.0, 1.0) is None:
+            return (DARK if leds.factor(kind.colour, 'RW', 1.0, 1.0) is None else DARK_SKIN), kind.colour
+        if not closed():
+            return NO_ROOM, None
     return None
 
 
@@ -379,22 +415,26 @@ def set_in_parts(scene, objects, values):
         if lamp.parent is not None and leds.read(lamp)["place"] == "IN":
             there.setdefault(lamp.parent, lamp)
     refused, done, middles = [], [], {}
+
+    def middle(part):
+        orig = colors.original_mesh(part)
+        if orig.name not in middles:
+            middles[orig.name] = leds.middle(orig)
+        return middles[orig.name]
+
     bpy.context.view_layer.update()
     for part in objects:
         if part.type != 'MESH':
             continue
-        why = _refuse(part, values)
+        why = _refuse(part, values, lambda part=part: middle(part)[1])
         if why is not None:
             refused.append(why)
             continue
         lamp = there.get(part)
         if lamp is None:
-            orig = colors.original_mesh(part)
-            if orig.name not in middles:
-                middles[orig.name] = leds.middle(orig)
-            at, hollow = middles[orig.name]
+            at, closed = middle(part)
             lamp = leds.new_lamp(scene, values, part, part.matrix_world @ at)
-            leds.set_state(lamp, body=[round(leds.area_mm2(orig), 3), hollow, orig.name])
+            leds.set_state(lamp, body=_measured(colors.original_mesh(part), closed))
         else:
             leds.write(lamp, **{k: v for k, v in values.items() if k != "place"})
         done.append(lamp)

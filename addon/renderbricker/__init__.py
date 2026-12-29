@@ -155,6 +155,10 @@ def _unlock(*args):
     except Exception:
         pass
     try:
+        core.leds.restore_lit()                 # LEDs in parts with a library override (leds.py)
+    except Exception:
+        pass
+    try:
         props.refresh_state()
     except Exception:
         pass

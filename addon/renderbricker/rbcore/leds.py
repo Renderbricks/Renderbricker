@@ -16,6 +16,7 @@ The lamp is the only source. Its part is its parent.
     lamps(scene), lights_collection    the LEDs of a scene (of the file), their collection
     rule_of_class, flags               the rule of a material class; what camera, reflections and clear parts see
     receiver, tidy_receivers           the collections for the light linking of LEDs in solid parts
+    restore_lit                        a part with a library override lit again after opening
     factor, watts, area_mm2            how strong an LED in a solid part must be (led_strength.json, measured)
     new_lamp, derive                   a lamp at a place; everything that follows from its data
     unit_of, follow_size               the size of its model; Real Dimensions switched
@@ -36,7 +37,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-from . import camera, scale
+from . import camera, colors, scale
 from .scale import LED_KEY
 
 STATE_KEY = "rb_led_state"
@@ -177,15 +178,19 @@ def areas_by_material(mesh):
     return {int(i): float(values[index == i].sum()) for i in np.unique(index)}
 
 
-def factor(colour, method, area, hollow):
+LEAST_CLOSED = 0.2
+
+
+def factor(colour, method, area, closed):
     """How many normal LEDs make a solid part of this colour glow as wanted: measured on a 1x1 brick, times the part's
-    surface against that brick's, more for a part without a hollow. None: the colour lets no light through."""
+    surface against that brick's, and more the more of the light leaves through the open underside (closed: middle()'s
+    share; of a plate's half). None: the colour lets no light through."""
     t = table()
     pair = t["colours"].get(str(int(colour))) or t["colours"][FALLBACK_COLOUR]
     value = pair[1 if method == 'SKIN' else 0]
     if value is None or value < t["limit"]:
         return None
-    return t["target"] / value * area / t["area"] * (1.0 if hollow else t["no_hollow"])
+    return t["target"] / value * area / t["area"] * t["closed"] / max(closed, LEAST_CLOSED)
 
 
 def watts(values, rule, factor=1.0):
@@ -228,6 +233,20 @@ def receiver(part):
     c[RECEIVER_TAG] = True
     c.objects.link(part)
     return c
+
+
+def restore_lit():
+    """A part with a library override loses LIT_KEY when the file is opened, as it loses its colours (colors.restore_entries):
+    it comes back from its LED, then the slots. Returns how many parts got it."""
+    n = 0
+    for lamp in lamps():
+        part, how = lamp.parent, state(lamp).get("lit")
+        if not how or part is None or part.library is not None or part.override_library is None or colors.LIT_KEY in part:
+            continue
+        part[colors.LIT_KEY] = how
+        colors.apply_slots(part, colors.original_mesh(part))
+        n += 1
+    return n
 
 
 def tidy_receivers():
@@ -369,6 +388,8 @@ def new_lamp(scene, values, parent, at, direction=None, along=None, unit=None):
 
 # --------------------------------------------------------------------------------------------------- the middle of a part
 GRID, AIR, WALLS, TRIES = 0.8, 1.2, 17, 2000        # mm, mm, of the 26 directions, grid points
+DIRECTIONS = 200
+_GOLDEN = math.pi * (3.0 - math.sqrt(5.0))
 _AROUND = [Vector((x, y, z)).normalized() for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)]
 
 
@@ -385,9 +406,31 @@ def _is_hollow(tree, p):
     return walls >= WALLS
 
 
+def _sphere(n):
+    """n directions, evenly spread."""
+    out = []
+    for i in range(n):
+        z = 1 - (2 * i + 1) / n
+        r = math.sqrt(1 - z * z)
+        out.append(Vector((r * math.cos(i * _GOLDEN), r * math.sin(i * _GOLDEN), z)))
+    return out
+
+
+def _closed(tree, p):
+    """The share of the directions from p that meet plastic; 0 with p inside the plastic."""
+    met = inside = 0
+    for d in _sphere(DIRECTIONS):
+        _at, normal, _i, _distance = tree.ray_cast(p, d)
+        if normal is not None:
+            met += 1
+            inside += normal.dot(d) > 0
+    return 0.0 if inside * 2 > met else met / DIRECTIONS
+
+
 def middle(mesh):
-    """(place, hollow) for an LED inside a part, in the mesh's own millimetres: the hollow nearest to the centre of its box;
-    without one the centre itself, in the plastic."""
+    """(place, closed) for an LED inside a part, in the mesh's own millimetres: the hollow nearest to the centre of its
+    box; without one the centre itself. closed: the share of the light that meets the part. 0: the place lies in the
+    plastic - no room for an LED, a solid part stays dark (measured: bar 30374, slope 15462)."""
     co = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
     mesh.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
@@ -401,15 +444,14 @@ def middle(mesh):
     for k in grid[order].tolist():
         p = centre + Vector(k) * GRID
         if _is_hollow(tree, p):
-            return p, True
-    return centre, False
+            return p, _closed(tree, p)
+    return centre, _closed(tree, centre)
 
 
 # ------------------------------------------------------------------------------------------------------------- free light
 RAYS, QUICK, REACH, NEAR = 200, 24, 8.0, 3.0         # rays, rays of the first look, mm, mm
 BLOCKED_NEAR, BLOCKED_INSIDE = 0.5, 0.05             # shares of the rays
 SEARCH = 4.0                                         # mm
-_GOLDEN = math.pi * (3.0 - math.sqrt(5.0))
 
 Light = collections.namedtuple("Light", "near inside blocked")
 
