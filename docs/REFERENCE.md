@@ -280,6 +280,10 @@ In a large scene the logos are close to half of all faces, and the studs with th
 
 The sub-panel **Light­ing** puts LEDs into the model, as the makers of light kits do with real sets: into lamps, lanterns and signs, under ceil­ings, beside things that should be lit. An LED is an ordi­nary Blender light in the col­lec­tion *Ren­der­bricker Lights*. It belongs to the part it sits in or on and moves with it; you can select, move and turn it by hand. Its strength comes from *Bright­ness*: a *Power* typed into the light's own prop­er­ties is replaced by the next action. To animate an LED, set keyframes on *Power* – Ren­der­bricker then leaves it alone.
 
+![Seventeen LEDs in the Jazz Club, set with Lighting: Night on, rendered with Cycles](images/tutorial/TI_lighting.webp)
+
+*Sev­en­teen LEDs, placed as a light kit places them, with* Night *on. Model: Jazz Club by stephan3321 on Mecabricks.*
+
 | Setting | What it does |
 |---|---|
 | **Dot, Strip, Spot** | The next LED: one LED, a bar of 36 x 6 mm, or a small flood light. |

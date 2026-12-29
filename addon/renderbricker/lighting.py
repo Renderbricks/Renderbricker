@@ -215,7 +215,10 @@ def _part_gone(lamp, scenes):
 
 
 def _discard(lamps):
-    """All at once: one by one Blender walks through the whole file for each."""
+    """All at once: one by one Blender walks through the whole file for each. Nothing for none: also an empty batch_remove
+    makes Blender build its dependency graph anew (0.2 s in a large set)."""
+    if not lamps:
+        return
     data = {lamp.data for lamp in lamps if lamp.data is not None}
     bpy.data.batch_remove(lamps)
     bpy.data.batch_remove([d for d in data if d.users == 0])
