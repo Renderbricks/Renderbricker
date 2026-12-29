@@ -2,7 +2,7 @@
 import bpy, math
 import numpy as np
 from mathutils import Vector
-from . import workscene
+from . import night, workscene
 from .scale import LED_KEY
 
 
@@ -630,6 +630,7 @@ def camera_turn(scene):
     return cam.rotation_euler[2] - float(cam["rb_base_rotation"][2])
 
 
+@night.by_day
 def apply_sky(scene, view):
     """_apply_sky_worlds, then the sun lamp of EEVEE follows (engine.sync)."""
     note = _apply_sky_worlds(scene, view)
@@ -1022,6 +1023,7 @@ def working_space_note():
     return f"working colour space {ws} - ACES 2.0 works best in ACEScg" if ws and ws != "ACEScg" else ""
 
 
+@night.by_day
 def render_camera_on(scene, template="", depsgraph=None, collections=None, fresh=False):
     """Keep the scene's camera, world and render settings, then make the camera "Renderbricks" and the
     world "Renderbricks Sky" active and take over the setup scene's render settings. A new camera is
@@ -1087,6 +1089,7 @@ def render_camera_on(scene, template="", depsgraph=None, collections=None, fresh
             + (f"; {sky_note}" if sky_note else "") + (f"; {ws_note}" if ws_note else ""))
 
 
+@night.by_day
 def render_camera_off(scene):
     """Back to the scene's camera, world and render settings from before ON."""
     import json

@@ -18,7 +18,7 @@ The lamp is the only source. Its part is its parent.
     receiver, tidy_receivers           the collections for the light linking of LEDs in solid parts
     restore_lit                        a part with a library override lit again after opening
     factor, watts, area_mm2            how strong an LED in a solid part must be (led_strength.json, measured)
-    new_lamp, derive                   a lamp at a place; everything that follows from its data
+    new_lamp, stand, derive            a lamp at a place; everything that follows from its data
     unit_of, follow_size               the size of its model; Real Dimensions switched
     is_off                             the switch, brightness 0 or the camera icon
     middle                             the place for an LED inside a part
@@ -261,7 +261,10 @@ def tidy_receivers():
 # ----------------------------------------------------------------------------------------------------- size of the model
 def unit_of(lamp):
     """Blender units per millimetre at the lamp: its part's, else the file's."""
-    part = lamp.parent
+    return unit_at(lamp.parent)
+
+
+def unit_at(part):
     if part is not None and scale._is_part(part):
         return scale.unit([part])
     return _file_unit()
@@ -375,8 +378,9 @@ def new_lamp(scene, values, parent, at, direction=None, along=None, unit=None):
     turn = Matrix((x, z.cross(x), z)).transposed().to_4x4()
     want = Matrix.Translation(at) @ turn
     lamp.parent = parent
-    lamp.matrix_parent_inverse = Matrix.Identity(4)
-    lamp.matrix_basis = parent.matrix_world.inverted() @ want if parent is not None else want
+    if parent is not None and not scale._is_part(parent):       # a user's object may be scaled unevenly: no shear this way
+        lamp.matrix_parent_inverse = parent.matrix_world.inverted()
+    stand(lamp, want)
     unit = unit or unit_of(lamp)
     for name in SIZES:
         if hasattr(data, name) and not (name == "shadow_soft_size" and data.type == 'AREA'):
@@ -384,6 +388,12 @@ def new_lamp(scene, values, parent, at, direction=None, along=None, unit=None):
     set_state(lamp, rule='FREE', lit="", unit=unit, watts=watts(read(lamp), 'FREE'), blocked=False, why="")
     derive(lamp)
     return lamp
+
+
+def stand(lamp, world):
+    """The lamp at this world matrix, below its parent."""
+    above = lamp.parent.matrix_world @ lamp.matrix_parent_inverse if lamp.parent is not None else Matrix.Identity(4)
+    lamp.matrix_basis = above.inverted() @ world
 
 
 # --------------------------------------------------------------------------------------------------- the middle of a part

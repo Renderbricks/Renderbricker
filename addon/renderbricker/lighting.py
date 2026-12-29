@@ -12,7 +12,7 @@ from a panel's draw, an undo or a depsgraph handler: undo brings lamps, slots, g
     free                     not seen, only its reflections; is a stud or a brick in the way of its light?
 
     sync()                         the file in line with its LEDs, idempotent
-    set_in_parts, set_values, remove, targets      the actions; set_in_parts returns the line for the panel
+    set_in_parts, place, set_values, remove, targets      the actions; the first two return the line for the panel
     kind_at(ob)                    the rule of a part, its colour and material
     lit_group(base, method)        a class group's copy with Random Walk or Skin
     network_hook, hook, unhook     the library builds a network anew: the lit copies keep their group and haze"""
@@ -20,10 +20,11 @@ import collections
 import json
 
 import bpy
+from mathutils import Matrix, Vector
 
 from . import color_overrides as co
 from . import physicalbricks
-from .rbcore import colors, leds
+from .rbcore import colors, leds, night
 
 MOST = 60                       # solid parts with an LED per scene: Blender knows 64 light-link sets (DNA_object_types.h)
 HAZE_LIT, CLEAR_COLOUR = 0.1, 40
@@ -38,6 +39,7 @@ MODERN, SYSTEM = "needs Physicalbricks, Blender 5.0 or newer", "needs Physicalbr
 NO_ROOM = "has no room for an LED"
 FULL = f"no more than {MOST} solid parts with an LED"
 CYCLES = "solid parts glow in Cycles only"
+HINT = " – switch on Night to see "
 
 Kind = collections.namedtuple("Kind", "rule colour material why")
 Sync = collections.namedtuple("Sync", "removed off blocked")
@@ -179,6 +181,11 @@ def _has_leds():
         any(leds.RECEIVER_TAG in c for c in bpy.data.collections)
 
 
+def _instanced(ob):
+    """An Empty that shows a collection: its parts cannot carry an LED themselves, it carries them."""
+    return ob is not None and ob.type == 'EMPTY' and ob.instance_type == 'COLLECTION' and ob.instance_collection is not None
+
+
 def _part_gone(lamp):
     """The part this LED belonged to was deleted: not there any more, or in no scene (a deleted object stays in the file
     while a collection outside the scenes holds it)."""
@@ -222,6 +229,9 @@ def _judge(lamp, solid_why):
     """{rule, lit, watts, why, ...} of one lamp from its place and its part."""
     values, part = leds.read(lamp), lamp.parent
     out = {"rule": 'FREE', "lit": "", "why": "", "part": part.name if part is not None else ""}
+    if values["place"] == "IN" and _instanced(part):    # placed in a transparent part of it (place)
+        out.update(rule='CLEAR', watts=leds.watts(values, 'CLEAR'))
+        return out
     if values["place"] != "IN" or values["kind"] != "DOT" or part is None or part.type != 'MESH' or not _inside(lamp):
         out["watts"] = leds.watts(values, 'FREE')
         return out
@@ -291,9 +301,60 @@ def _sync():
         leds.derive(lamp)
         _link(lamp, lamp.parent if out["lit"] in SUFFIX else None)
     leds.tidy_receivers()
+    _check_light([lamp for lamp, out in verdicts if out["rule"] == 'FREE'])
     for scene in {s for lamp in found for s in lamp.users_scene}:
         _inform(scene)
-    return Sync(len(gone), sum(1 for _l, out in verdicts if out["why"]), 0)
+    return Sync(len(gone), sum(1 for _l, out in verdicts if out["why"]),
+                sum(1 for lamp in found if leds.state(lamp).get("blocked")))
+
+
+def is_clear(material):
+    """Light passes this material: a transparent Mecabricks colour without a print, or a glass of the user's own."""
+    if material is None:
+        return False
+    if colors.mb_name(material).startswith("mb:"):
+        ids = _ids(material, None)
+        return bool(ids) and ids[0] is not None and len(set(ids)) == 1 and leds.rule_of_class(co.kind_of(ids[0])) == 'CLEAR'
+    for node in material.node_tree.nodes if material.node_tree is not None else ():
+        if node.bl_idname == 'ShaderNodeBsdfGlass':
+            return True
+        if node.bl_idname == 'ShaderNodeBsdfPrincipled' and node.inputs["Transmission Weight"].default_value > 0.5:
+            return True
+    return False
+
+
+def _clear():
+    """is_clear for one check: every material is asked once."""
+    known = {}
+
+    def clear(material):
+        if material not in known:
+            known[material] = is_clear(material)
+        return known[material]
+    return clear
+
+
+def _where(lamp):
+    """Place and direction of a lamp as its state keeps them: moved or turned by hand, it is checked again."""
+    m, unit = lamp.matrix_world, leds.state(lamp).get("unit") or leds.unit_of(lamp)
+    return [round(v / unit, 2) for v in m.translation] + [round(v, 3) for row in m.to_3x3() for v in row]
+
+
+def _check_light(lamps):
+    """Free LEDs that are new, were moved or are blocked: is a stud or a brick in the way? Nothing is moved here."""
+    asked = {}
+    for lamp in lamps:
+        old = leds.state(lamp)
+        if old.get("blocked") or old.get("at") != _where(lamp):
+            for scene in lamp.users_scene[:1]:
+                asked.setdefault(scene, []).append(lamp)
+    for scene, rows in asked.items():
+        layer = bpy.context.view_layer if scene == bpy.context.scene else scene.view_layers[0]
+        rows = [lamp for lamp in rows if lamp.name in layer.objects]      # its collection excluded: no matrix to trust
+        if rows:
+            boxes, clear = leds.Boxes(layer.depsgraph), _clear()
+            for lamp in rows:
+                leds.set_state(lamp, blocked=leds.free_light(lamp, boxes, clear).blocked, at=_where(lamp))
 
 
 def _limit(verdicts):
@@ -364,6 +425,20 @@ def _count(n, one, many):
     return f"{n} {one if n == 1 else many}"
 
 
+def _set_line(scene, n, first):
+    """'3 LEDs set'; the first ones of a scene by day point to Night: at their real strength one hardly sees them there."""
+    if not first or not n or night.is_on(scene):
+        return _count(n, "LED set", "LEDs set")
+    return ("LED set" + HINT + "it") if n == 1 else (f"{n} LEDs set" + HINT + "them")
+
+
+def set_night(scene, on):
+    """Night on or off; the hint in the panel's line has done its work."""
+    night.set_night(scene, on)
+    if on and HINT in leds.info(scene)["line"]:
+        _inform(scene, "")
+
+
 def _reasons(rows):
     """'1 part lets no light through: Dark Red' ... from [(why, colour)]."""
     out = []
@@ -410,7 +485,7 @@ def _refuse(part, values, closed):
 def set_in_parts(scene, objects, values):
     """One LED in the middle of every part; a part that has one keeps it and takes the new values. Returns the line."""
     values = {**leds.DEFAULTS, **values, "kind": "DOT", "place": "IN"}
-    there = {}
+    there, first = {}, not leds.lamps(scene)
     for lamp in leds.lamps(scene):
         if lamp.parent is not None and leds.read(lamp)["place"] == "IN":
             there.setdefault(lamp.parent, lamp)
@@ -447,12 +522,100 @@ def set_in_parts(scene, objects, values):
             _discard(lamp)
     if full:
         sync()
-    said = [_count(len(done), "LED set", "LEDs set")] if done or not refused else []
+    said = [_set_line(scene, len(done), first)] if done or not refused else []
     if any(leds.state(lamp).get("rule") == 'SOLID' for lamp in done) and not _is_cycles(scene):
         said.append(CYCLES)
     line = ", ".join(said + _reasons(refused))
     _inform(scene, line)
     return line
+
+
+ABOVE = {"DOT": 0.5, "SPOT": 3.0}         # millimetres above the surface; a strip as far as nothing sticks through it
+
+
+def _carrier(scene, hit):
+    """The object of the scene an LED placed there belongs to: the one clicked, for a part in an instance the instance."""
+    here = scene in hit.object.users_scene
+    if here and _alike(hit.object.matrix_world, hit.matrix):
+        return hit.object
+    for inst in bpy.context.evaluated_depsgraph_get().object_instances:
+        if inst.is_instance and inst.object.original == hit.object and _alike(inst.matrix_world, hit.matrix):
+            return inst.parent.original
+    return hit.object if here else None
+
+
+def _alike(a, b):
+    size = max(abs(v) for row in b for v in row)
+    return all(abs(x - y) <= 1e-5 * size for p, q in zip(a, b, strict=True) for x, y in zip(p, q, strict=True))
+
+
+def _tangents(matrix, normal):
+    """Two directions along the surface, as the object lies: its axes without the one across the surface."""
+    axes = sorted((c.normalized() for c in matrix.to_3x3().col), key=lambda c: abs(c.dot(normal)))
+    first = (axes[0] - normal * axes[0].dot(normal)).normalized()
+    return first, normal.cross(first)
+
+
+def _in_instance(scene, hit, carrier, values):
+    """An LED in the middle of a transparent part that an Empty shows; one that is there takes the values."""
+    at = hit.matrix @ leds.middle(colors.original_mesh(hit.object))[0]
+    unit = leds.unit_at(carrier)
+    for lamp in leds.lamps(scene):
+        if lamp.parent == carrier and leds.read(lamp)["place"] == "IN" and (lamp.matrix_world.translation - at).length < unit:
+            leds.write(lamp, **values)
+            return lamp
+    return leds.new_lamp(scene, values, carrier, at, unit=unit)
+
+
+def place(scene, values, hit, shift=False, target=None):
+    """One LED where the user clicked (color_shelf.Hit, None: nothing there). A Dot goes into a transparent part, with Shift
+    into a solid one too; everything else stands on the surface and shines away from it, a Spot at `target` (a world
+    place). A free LED whose light is in the way moves to the nearest free place, else it stays and counts as blocked.
+    Returns (lamp or None, the line)."""
+    if hit is None:
+        return None, ""
+    values = {**leds.DEFAULTS, **values, "place": "ON"}
+    ob, first = hit.object, not leds.lamps(scene)
+    bpy.context.view_layer.update()
+    carrier = _carrier(scene, hit)
+    rule = kind_at(ob).rule if ob.type == 'MESH' and values["kind"] == "DOT" else None
+    if rule == 'CLEAR' or (shift and rule is not None):
+        if carrier == ob:
+            line = set_in_parts(scene, [ob], values)
+            return next((lamp for lamp in leds.lamps(scene) if lamp.parent == ob and leds.read(lamp)["place"] == "IN"), None), line
+        if rule != 'CLEAR':
+            line = ", ".join(_reasons([(_solid_works() or LINKED, None)]))
+            _inform(scene, line)
+            return None, line
+        lamp, line = _in_instance(scene, hit, carrier, {**values, "place": "IN"}), _set_line(scene, 1, first)
+        sync()
+        _inform(scene, line)
+        return lamp, line
+
+    unit, along = leds.unit_at(carrier), None
+    boxes, clear = leds.Boxes(bpy.context.evaluated_depsgraph_get()), _clear()
+    if values["kind"] == "STRIP":
+        along = leds.strip_axis(hit.at, hit.normal, _tangents(hit.matrix, hit.normal), boxes, unit)
+        above = leds.strip_height(hit.at, hit.normal, along, boxes, unit)
+    else:
+        above = ABOVE[values["kind"]] * unit
+    at, to = hit.at + hit.normal * above, hit.normal
+    if values["kind"] == "SPOT" and target is not None and (Vector(target) - at).length > unit:
+        to = Vector(target) - at
+    lamp = leds.new_lamp(scene, values, carrier, at, direction=to, along=along, unit=unit)
+    bpy.context.view_layer.update()
+    blocked = leds.free_light(lamp, boxes, clear, unit).blocked
+    if blocked:
+        free = leds.nearest_free(lamp, boxes, clear, unit)
+        if free is not None:
+            blocked = False
+            leds.stand(lamp, Matrix.Translation(free) @ lamp.matrix_world.to_3x3().to_4x4())
+            bpy.context.view_layer.update()
+    leds.set_state(lamp, blocked=blocked, at=_where(lamp))
+    sync()
+    line = _set_line(scene, 1, first)
+    _inform(scene, line)
+    return lamp, "1 LED is blocked" if blocked else line
 
 
 def set_values(lamps, **values):
