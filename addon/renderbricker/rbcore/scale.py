@@ -26,6 +26,7 @@ from . import workscene
 
 REAL, MECABRICKS = 0.001, 1.0
 SPLIT = 0.0316                      # the geometric middle of the two sizes
+LED_KEY = "rb_led"                  # a lamp of the Lighting area (leds.py)
 MB_NAME = "rb_phys_mb_name"         # the Physicalbricks library's file format (a material in Physical)
 
 
@@ -159,7 +160,8 @@ def _is_part(ob):
 
 def _model_only(ob, memo):
     """ob and everything below it is a Mecabricks part or an object that carries nothing but parts (the import Empty,
-    a sub-assembly Empty) - a user's turntable, rig or lamp holder is not (branch review, finding 1)."""
+    a sub-assembly Empty) - a user's turntable, rig or lamp holder is not (branch review, finding 1). Renderbricker's
+    own LEDs (leds.py) hang below their parts and are passed over."""
     key = ob.name
     if key not in memo:
         if ob.type == 'MESH':
@@ -168,7 +170,7 @@ def _model_only(ob, memo):
             ok = True
         else:
             ok = False
-        memo[key] = ok and all(_model_only(c, memo) for c in ob.children)
+        memo[key] = ok and all(_model_only(c, memo) for c in ob.children if LED_KEY not in c)
     return memo[key]
 
 
@@ -250,5 +252,7 @@ def set_size(real):
         if node is not None and abs(node.outputs[0].default_value - want) > want * 1e-6:
             node.outputs[0].default_value = want
             written += 1
+    from . import leds                                 # leds builds on this module
+    leds.follow_size(f if changed else None)
     return {"factor": f if changed else 1.0, "changed": changed, "models": len(found),
             "all": bool(found) and changed == len(found), "materials": written, "roots": moved}

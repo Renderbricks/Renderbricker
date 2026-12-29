@@ -3,6 +3,7 @@ import bpy, math
 import numpy as np
 from mathutils import Vector
 from . import workscene
+from .scale import LED_KEY
 
 
 # ---------------------------------------------------------------- render camera (user, 2026-09-28)
@@ -942,6 +943,8 @@ def isolate(scene, collections):
     n = 0
     for o in scene.objects:
         if o in keep or o == cam or o == scene.camera:
+            continue
+        if LED_KEY in o and (o.parent is None or o.parent in keep):      # the LED of a part that stays
             continue
         flag = 0
         try:

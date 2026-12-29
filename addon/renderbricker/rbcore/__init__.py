@@ -32,6 +32,7 @@
     scale     Real Dimensions: the size of the file's Mecabricks models, set_size
     headless  the run without a window (run.py)
     colors    which slot of a part keeps which Color Shelf colour (UPDATES #82)
+    leds      Lighting: the LED lamps, their data and rules (UPDATES #95)
 
 The modules of the conversion import only modules listed before them in this chain (config - workscene - meshparts -
 checks - reparam - creases - shading - maps - edgesupport - edgeshape - bevel - cagegeom - outlines - contacts - shrink
@@ -46,9 +47,9 @@ Without a window: blender -b scene.blend --python rbcore/run.py -- result.blend 
 """
 import importlib, sys, types as _types
 
-from . import config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, cutting, logos, studs, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors
+from . import config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, cutting, logos, studs, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors, leds
 
-MODULES = (config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, cutting, logos, studs, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors,)
+MODULES = (config, workscene, meshparts, reparam, checks, creases, shading, maps, edgesupport, edgeshape, bevel, cagegeom, outlines, contacts, shrink, copies, cutting, logos, studs, welding, batches, memory, cache, linked, workers, camera, engine, studio, scale, renderfile, headless, colors, leds,)
 
 def _owners(modules):
     """name -> module that defines it: everything a module binds itself (functions and classes defined
