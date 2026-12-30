@@ -1046,7 +1046,7 @@
   },
   {
    "id": 121,
-   "name": "Light Orange",
+   "name": "Medium Yellowish Orange",
    "lego": "121",
    "class": "solid",
    "status": "legacy",
@@ -1056,7 +1056,7 @@
    "family_order": 6,
    "bricklink": "",
    "ldraw_name": "Light Orange",
-   "asset": "70 Light Orange"
+   "asset": "70 Medium Yellowish Orange"
   },
   {
    "id": 105,
@@ -2514,7 +2514,7 @@
   },
   {
    "id": 362,
-   "name": "Transparent Blue Opal",
+   "name": "Transparent Light Blue Opal",
    "lego": "362",
    "class": "opal",
    "status": "official",
@@ -2524,7 +2524,7 @@
    "family_order": 1,
    "bricklink": "Satin Trans-Light Blue",
    "ldraw_name": "Opal Transparent Light Blue",
-   "asset": "176 Transparent Blue Opal"
+   "asset": "176 Transparent Light Blue Opal"
   },
   {
    "id": 302,
@@ -2818,7 +2818,7 @@
   },
   {
    "id": 195,
-   "name": "Medium Royal Blue",
+   "name": "Royal Blue",
    "lego": "195",
    "class": "solid",
    "status": "legacy",
@@ -2828,7 +2828,7 @@
    "family_order": 23,
    "bricklink": "Blue-Violet",
    "ldraw_name": "Blue Violet",
-   "asset": "198 Medium Royal Blue"
+   "asset": "198 Royal Blue"
   },
   {
    "id": 23,

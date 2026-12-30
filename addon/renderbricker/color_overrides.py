@@ -475,8 +475,11 @@ def map_colour_steps(ob, colour):
 
 
 def _automatic(A, material):
-    """The material's name when it is the PB name the library gives it now (or that name with _2, _3 ...), else None:
-    a name of the user's is never followed."""
+    """The material's name when it is the PB name the library gives it now (or that name with _2, _3 ...), or gave it
+    before a colour was renamed (names.automatic, library REVISION 9), else None: a name of the user's is never
+    followed."""
+    if hasattr(A.names, "automatic"):               # the acting copy can be an older one, of Renderbricks Dev
+        return A.names.automatic(material)
     auto = A.names.physical_name(material)
     name = material.name
     if auto and (name == auto or re.fullmatch(re.escape(auto) + r"_\d+", name)):

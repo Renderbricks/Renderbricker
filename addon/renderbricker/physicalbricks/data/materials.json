@@ -1,6 +1,6 @@
 {
- "version": 38,
- "built": "2026-11-26",
+ "version": 39,
+ "built": "2026-12-30",
  "decoration": {
   "ink_roughness": 0.25,
   "ink_height_mm": 0.01,
@@ -3321,7 +3321,7 @@
   },
   "195": {
    "id": 195,
-   "name": "Medium_Royal_Blue",
+   "name": "Royal_Blue",
    "class": "solid",
    "polymer": "ABS",
    "ior": 1.56,
@@ -5223,7 +5223,7 @@
   },
   "362": {
    "id": 362,
-   "name": "Transparent_Blue_Opal",
+   "name": "Transparent_Light_Blue_Opal",
    "class": "opal",
    "polymer": "MABS",
    "ior": 1.54,
@@ -9874,7 +9874,7 @@
   },
   "121": {
    "id": 121,
-   "name": "Light_Orange",
+   "name": "Medium_Yellowish_Orange",
    "class": "solid",
    "polymer": "ABS",
    "ior": 1.56,
