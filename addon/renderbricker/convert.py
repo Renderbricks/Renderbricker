@@ -294,7 +294,15 @@ class _Stepped:
             if self._pticks < 2:                    # the bar is on screen first
                 return {'RUNNING_MODAL'}
             self._prepared = True
-            r = self._begin(context)
+            try:
+                r = self._begin(context)
+            except Exception as e:                  # noqa: BLE001 - as below: never a locked panel
+                import traceback
+                traceback.print_exc()
+                s = context.scene.mecsub
+                s.summary = f"Stopped by an error while looking at the parts: {type(e).__name__}: {e}"
+                self.report({'ERROR'}, "Renderbricker: " + s.summary)
+                return self._abort(context)
             return {'RUNNING_MODAL'} if r is None else r
         if event.type == 'ESC':
             self.cancelled = True
@@ -402,10 +410,15 @@ class _Stepped:
 
     def _end(self, context):
         phase("operator end")
-        gen, pending = getattr(self, "tail_gen", None), getattr(self, "tail_pending", None)
-        if gen is not None and pending is not None and pending[1] == getattr(self, "_maps_phase", None):
-            gen.close()                     # Esc while the bevel maps are baked: its clean-up runs now (#40)
-            self.tail_gen = None
+        gen = getattr(self, "tail_gen", None)
+        if gen is not None:                 # Esc while the bevel maps are baked (#40) or the cache file is written:
+            self.tail_gen = None            # its clean-up runs now (cache.write_cache_steps: the copies come back)
+            try:
+                gen.close()
+            except Exception as e:          # noqa: BLE001 - the panel must be free again below
+                import traceback
+                traceback.print_exc()
+                self.error = getattr(self, "error", None) or f"{type(e).__name__}: {e}"
         s = context.scene.mecsub
         try:
             context.window_manager.event_timer_remove(self._timer)
@@ -464,8 +477,9 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         common.edge_settings(s)
         # parts on linked meshes (a linked rig with a library override) go through local stand-ins (rbcore/linked.py);
         # a second call for the same click finds them in place
-        items = list(core.stand_ins(common.by_mesh(common.targets(context))).items())
-        core.LINKED_REPORT["finished"] = len(common.targets(context, finished=True))
+        parts, finished = common.split_targets(context)
+        items = list(core.stand_ins(common.by_mesh(parts)).items())
+        core.LINKED_REPORT["finished"] = len(finished)
         if s.edges == 'SHADER' or core.SHADER_TOO:     # the Radius reaches the importer's Bevel value at once: no new copies
             core.set_shader_radius_of([core.original_of(me) for me, _obs in items], core.shader_radius())
         core.sync_stud_state([o for _me, obs in items for o in obs])
@@ -495,8 +509,9 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         common.object_mode(context)
         s = context.scene.mecsub
         core.settle_arrivals()                  # a model appended from another converted scene is no copy of this one
-        if not common.by_mesh(common.targets(context)):
-            n = len(common.targets(context, finished=True))
+        parts, finished = common.split_targets(context)
+        if not parts:
+            n = len(finished)
             s.summary = (f"Nothing to convert: {common.plural(n, 'part')} already subdivided in another scene" if n else
                          props.scope_empty_text(context))   # in the panel too: the list starts empty (UPDATES #33)
             self.report({'WARNING'}, s.summary)

@@ -78,8 +78,13 @@ def check(scene):
         if new:
             added = props.list_collections(s, new)
             if added:
-                s.summary = (f"{' and '.join(c.name for c in added)} added to the collection list - "
-                             f"Apply converts every mesh in {'it' if len(added) == 1 else 'them'}")
+                meshes = [o.data for c in added for o in c.all_objects if o.type == 'MESH']
+                n = sum(core.is_finished(me) for me in meshes)
+                what = f"Apply converts every mesh in {'it' if len(added) == 1 else 'them'}"
+                if n:           # converted in its own scene (linked.settle_arrivals)
+                    what = (f"{n} parts are already subdivided in another scene and stay as they are"
+                            + (", Apply converts the others" if n < len(meshes) else ""))
+                s.summary = f"{' and '.join(c.name for c in added)} added to the collection list - {what}"
     snapshot(scene)
     return added
 

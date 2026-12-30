@@ -34,7 +34,8 @@ def settle_arrivals():
     Appended: the parts come as meshes of this file with their marks, but without their imports. Read as copies of
     this scene they were converted a second time and deleted with it, or took the colour of an import here that has
     the same name (measured with 1.7.2). They are finished parts: the mark rb_original becomes FINISHED, the name of
-    a copy is free again, and everything that converts passes them over.
+    a copy is free again, and everything that converts passes them over. The import without logos or studs of a part
+    that was not converted (copies.level0) is an import like any other from now on.
 
     Linked: Blender puts one more object per part at the 3D cursor, showing the mesh in the model's cache file
     (blendfile_link_append.cc: it takes the reference of a library override for a mesh nobody uses). Those go."""
@@ -42,44 +43,70 @@ def settle_arrivals():
     refs = {m.override_library.reference for m in bpy.data.meshes
             if m.library is not None and m.override_library is not None and m.get("rb_original")}
     cache.FOREIGN_LIBS.clear()
-    cache.FOREIGN_LIBS.update(m.library.filepath for m in refs if m is not None and m.library is not None)
+    cache.FOREIGN_LIBS.update(_abs(lib.filepath) for lib in {m.library for m in refs if m is not None} - {None})
     loose = [o for o in bpy.data.objects if o.library is None and o.override_library is None and o.type == 'MESH'
              and o.data in refs and o.name.startswith(o.data.name)] if refs else []
     if loose:
         bpy.data.batch_remove(loose)
-    local = {m.name: m for m in bpy.data.meshes if m.library is None}
     shown = {o.data for o in bpy.data.objects if o.library is None and o.type == 'MESH' and o.data is not None
              and o.data.library is None and o.data.get("rb_original")}
-    came = []
-    for me in shown:
-        if not _is_own(me, local):
-            if me.override_library is not None:        # appended without "Localize All": still tied to that cache
-                me.make_local(clear_liboverride=True)
-            name = me["rb_original"]
-            del me["rb_original"]
-            me[FINISHED], me.name, me.use_fake_user = name, f"{name} subdivided", False
-            came.append(me)
-    if came:
-        cache.clear_slots(came, [o for o in bpy.data.objects if o.library is None and o.type == 'MESH'
-                                 and is_finished(o.data)])
-    return len(came), len(loose)
+    came = _arrived(shown, cache) if shown else []
+    if not came:
+        return 0, len(loose)
+    tied = [me for me in came if me.override_library is not None]      # appended without "Localize All": still tied to
+    if tied:                                                           # that cache file
+        came = [me for me in came if me.override_library is None] + cache.localize(tied)
+    done = []
+    for me in came:
+        name, me.use_fake_user = me["rb_original"], False
+        if copies.is_level0(me):
+            _strip(me)
+            me.name = name
+            continue
+        del me["rb_original"]
+        me[FINISHED], me.name = name, f"{name} subdivided"
+        done.append(me)
+    cache.clear_slots(done, [o for o in bpy.data.objects if o.library is None and o.type == 'MESH'
+                             and is_finished(o.data)])
+    return len(done), len(loose)
 
 
-def _is_own(me, local):
-    """Whether the copy `me` was made in this file. Its import is here and names it (rb_view, rb_render), or it is a
-    duplicate of the named one: of the same bake, with the import's materials."""
-    orig = local.get(me["rb_original"])
-    if orig is None or orig.get("rb_original"):
-        return False
-    if copies.is_level0(me):
-        return True
-    named = {orig.get("rb_view"), orig.get("rb_render")} - {None, ""}
-    if copies.base_name(me.name) in named:
-        return True
-    twin = next((t for n in named if (t := local.get(n)) is not None), None)
-    # an override of a cache file of before has no materials yet when the scene is opened (cache.override_materials)
-    return (twin is not None and twin.get("rb_src") == me.get("rb_src")
-            and (me.override_library is not None or list(orig.materials) == list(me.materials)))
+def _arrived(shown, cache):
+    """Those of the copies `shown` that were not made in this file. The name says little: a scene on Plain or Off
+    leaves the names of the other versions free, a renamed import leaves its copies the old one.
+    A copy of a cache file is this scene's when it comes from the library the imports here hold their copies of
+    (cache.CACHE_KEEP: pointers, an appended part brings neither). A copy in the file itself has the fake user every
+    copy gets when it is made, and which Blender takes away from whatever is linked or appended (readfile.cc,
+    read_id_in_lib) - unless the user made it single user: then it equals a copy of this scene or its import."""
+    local = [m for m in bpy.data.meshes if m.library is None]
+    imports = {m.name: m for m in local if not m.get("rb_original")}
+    homes = {me.override_library.reference.library for m in imports.values() for k in m.keys()
+             if k.startswith(cache.CACHE_KEEP) and (me := m[k]) is not None
+             and me.override_library is not None and me.override_library.reference is not None}
+    named = {m.get(k) for m in local for k in ("rb_view", "rb_render")} - {None, ""}     # also by a renamed import
+
+    def ours(me):
+        if me.override_library is not None:
+            return me.override_library.reference is None or me.override_library.reference.library in homes
+        return me.use_fake_user and (me["rb_original"] in imports or copies.is_level0(me)
+                                     or copies.base_name(me.name) in named)
+
+    came = [me for me in shown if not ours(me)]
+    if not came:
+        return []
+    known = {}                                  # import's name -> [(bake, materials)] of this scene's copies
+    for m in local:
+        if m.get("rb_original") and ours(m):
+            known.setdefault(m["rb_original"], []).append((m.get("rb_src"), list(m.materials)))
+
+    def equal(me):
+        orig = imports.get(me["rb_original"])
+        if me.override_library is not None or orig is None:
+            return False
+        mats = list(me.materials)
+        return (me.get("rb_src"), mats) in known.get(orig.name, ()) \
+            or (mats == list(orig.materials) and me.get("rb_src") == copies.source_hash(orig))
+    return [me for me in came if not equal(me)]
 
 
 def _abs(path, lib=None):

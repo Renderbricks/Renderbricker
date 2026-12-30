@@ -1,6 +1,6 @@
 """The cache file next to the scene: write, link (library overrides), move, copy, embed, remove."""
 import bpy, json, os, queue, shutil, subprocess, tempfile, threading, time, types
-from . import colors, config, copies, workscene
+from . import colors, config, copies, linked, workscene
 
 
 # ---------------------------------------------------------------- cache file (run 62)
@@ -27,7 +27,7 @@ SLOT = ".rb_slot_"
 SLOT_HOLD = "rb_slot_"
 
 
-FOREIGN_LIBS = set()      # files of cache libraries that belong to a linked model (linked.settle_arrivals)
+FOREIGN_LIBS = set()      # absolute files of cache libraries that belong to a linked model (linked.settle_arrivals)
 
 
 CACHE_DEBUG = False
@@ -52,6 +52,7 @@ def _is_copy(m):
 
 def _cache_libraries():
     seen = set()
+    foreign = {lib for lib in bpy.data.libraries if linked._abs(lib.filepath) in FOREIGN_LIBS} if FOREIGN_LIBS else ()
     for m in bpy.data.meshes:
         lib = None
         if m.library is None and m.override_library is not None and _is_copy(m):
@@ -59,7 +60,7 @@ def _cache_libraries():
             lib = ref.library if ref is not None else None
         elif (m.library is not None and not m.is_library_indirect and _is_copy(m)
               and m.library.filepath.lower().endswith(copies.CACHE_TAIL)
-              and m.library.filepath not in FOREIGN_LIBS):
+              and m.library not in foreign):
             lib = m.library
         if lib is not None and lib not in seen:
             seen.add(lib)
@@ -247,28 +248,68 @@ def write_cache_steps(path, files=(), fresh=()):
     The phases, each a function below, hand their results on in one namespace `c`:
     _index (read the scene) -> _objects_to_originals -> _sort_copies (new, to drop, to carry over)
     -> _write_file_steps (the file, next to its place) -> _remove_copies -> _link_steps (the file
-    at its place, linked) -> _override_steps (overrides, materials, objects back on their copies)."""
+    at its place, linked) -> _override_steps (overrides, materials, objects back on their copies).
+    Stopped (Esc closes the generator) or failed while the file is written, the scene is as before (_put_back);
+    stopped once the file is there, the rest runs to its end - without its copies the scene would show the imports."""
     c = types.SimpleNamespace(path=path, files=files, tmp=path + ".writing", T=[time.time()])
     yield (0.0, "preparing the cache file")
     _index(c)
-    _objects_to_originals(c)
-    _mark(c, "objects to originals")
-    _sort_copies(c, fresh)
-    yield (0.05, "writing the cache file")
-    yield from _write_file_steps(c)
-    _mark(c, "write")
-    yield (0.76, "writing the cache file")
+    try:
+        _objects_to_originals(c)
+        _mark(c, "objects to originals")
+        _sort_copies(c, fresh)
+        yield (0.05, "writing the cache file")
+        yield from _write_file_steps(c)
+        _mark(c, "write")
+        yield (0.76, "writing the cache file")
+    except BaseException:                   # GeneratorExit too
+        _put_back(c)
+        raise
+    rest = _take_file_steps(c)
+    try:
+        for st in rest:
+            yield st
+    except GeneratorExit:
+        for _st in rest:
+            pass
+        raise
+    return len(c.names)
+
+
+def _take_file_steps(c):
+    """Phases 5 to 7: this scene takes its copies from the file that was written."""
+    path = c.path
     _remove_copies(c)
     _mark(c, "remove")
     if not c.names:
         _back_on_level0(c)
-        return 0
+        return
     os.replace(c.tmp, path)
     refs_new = yield from _link_steps(c)
     _mark(c, "link")
     yield from _override_steps(c, refs_new)
     _mark(c, "overrides")
-    return len(c.names)
+
+
+def _put_back(c):
+    """The run ended before the file was there: every object shows its copy again, the imports hold their copies of
+    the earlier cache, the new copies have their materials, nothing half written is left."""
+    for ob, me in c.before:
+        ob.data = me
+    for orig, key, me in c.held:
+        orig[key] = me
+    originals = {orig.name: orig for orig in c.origs}
+    for cp in getattr(c, "new", ()):
+        for i, mt in enumerate(originals[cp["rb_original"]].materials):
+            if i < len(cp.materials):
+                cp.materials[i] = mt
+        for i, mt in enumerate(cp.materials):
+            if is_placeholder(mt):
+                cp.materials[i] = None
+    drop_placeholders()
+    for f in (c.tmp, c.tmp + "@"):
+        if os.path.exists(f):
+            os.remove(f)
 
 
 def is_placeholder(mt):
@@ -410,6 +451,8 @@ def _index(c):
     c.copies_of, c.origs, c.users, c.shown, c.want, c.vers = copies_of, origs, users, shown, want, vers
     c.zero = {ob.name: copies.stud_state(ob.data) for obs in users.values() for ob in obs
               if copies.is_level0(ob.data)}
+    c.before = [(ob, ob.data) for obs in users.values() for ob in obs]          # for _put_back
+    c.held = [(orig, k, orig[k]) for orig in origs for k in orig.keys() if k.startswith(CACHE_KEEP)]
 
 
 def _objects_to_originals(c):
@@ -507,20 +550,25 @@ def _write_file_steps(c):
         q, tail = queue.Queue(), []
         threading.Thread(target=lambda: [q.put(x) for x in proc.stdout], daemon=True).start()
         loaded = 0
-        while proc.poll() is None or not q.empty():
-            while not q.empty():
-                line = q.get()
-                tail.append(line)
-                if line.startswith("MERGELOADED"):
-                    loaded += 1
-            size = max((os.path.getsize(f) for f in (tmp, tmp + "@") if os.path.exists(f)), default=0)
-            if size:
-                yield (0.35 + 0.4 * min(0.98, size / est), f"writing the cache file {size / 1e9:.2f} GB", True)
-            else:
-                yield (0.05 + 0.3 * loaded / max(1, n_src), f"joining the copies ({loaded}/{n_src} files)", True)
-        for f in (part, job):
-            if os.path.exists(f):
-                os.remove(f)
+        try:
+            while proc.poll() is None or not q.empty():
+                while not q.empty():
+                    line = q.get()
+                    tail.append(line)
+                    if line.startswith("MERGELOADED"):
+                        loaded += 1
+                size = max((os.path.getsize(f) for f in (tmp, tmp + "@") if os.path.exists(f)), default=0)
+                if size:
+                    yield (0.35 + 0.4 * min(0.98, size / est), f"writing the cache file {size / 1e9:.2f} GB", True)
+                else:
+                    yield (0.05 + 0.3 * loaded / max(1, n_src), f"joining the copies ({loaded}/{n_src} files)", True)
+        finally:
+            if proc.poll() is None:                 # stopped: the helper would go on without anybody waiting for it
+                proc.kill()
+                proc.wait()
+            for f in (part, job):
+                if os.path.exists(f):
+                    os.remove(f)
         if not os.path.exists(tmp):
             raise RuntimeError("cache merge failed: " + "".join(tail)[-500:])
 
@@ -712,6 +760,42 @@ def uncache():
     return n
 
 
+def _own_meshes(meshes):
+    """Generator: (mesh of a cache file or its override, a new mesh of this file with its data and marks) - written by
+    a temporary object in a scene of its own (Dungeon's 5,538: 14 s; make_local one by one took 310 s, and copy() of
+    an override is an override again)."""
+    work = workscene.work_object(meshes[0])
+    dg = workscene.depsgraph_of(work)
+    try:
+        for me in meshes:
+            work.data = me
+            dg.update()
+            cp = bpy.data.meshes.new_from_object(work.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            for k in me.keys():
+                cp[k] = me[k]
+            yield me, cp
+    finally:
+        bpy.data.objects.remove(work)
+        workscene.drop_work_scene()
+
+
+def localize(meshes):
+    """Overrides of copies in another scene's cache file (linked.settle_arrivals) become meshes of this file with the
+    materials they show; their objects show those. Returns the new meshes."""
+    new = {}
+    for me, cp in _own_meshes(meshes):
+        for i, mt in enumerate(me.materials):
+            if i < len(cp.materials):
+                cp.materials[i] = mt
+        new[me] = cp
+    for ob in bpy.data.objects:
+        if ob.type == 'MESH' and ob.library is None and ob.data in new:
+            ob.data = new[ob.data]
+    bpy.data.batch_remove(list(new))        # left in the file
+    cleanup_libraries()                     # they would count as copies of an import here of the same name
+    return list(new.values())
+
+
 def embed_cache():
     return run_steps(embed_cache_steps())
 
@@ -731,27 +815,16 @@ def embed_cache_steps():
     if not cached:
         uncache()
         return 0
-    work = workscene.work_object(cached[0])
-    dg = workscene.depsgraph_of(work)
     new = {}
-    try:
-        for i, cm in enumerate(cached):
-            yield (0.95 * i / len(cached), f"taking the copies into the scene {i}/{len(cached)}")
-            work.data = cm
-            dg.update()
-            cp = bpy.data.meshes.new_from_object(work.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
-            for k in cm.keys():
-                cp[k] = cm[k]
-            orig = bpy.data.meshes.get((cm["rb_original"], None))
-            if orig is not None:
-                for i, mt in enumerate(orig.materials):
-                    if i < len(cp.materials):
-                        cp.materials[i] = mt
-            cp.use_fake_user = True          # a copy no object shows (the render copy) is kept
-            new[cm] = (cp, cm.name)
-    finally:
-        bpy.data.objects.remove(work)
-        workscene.drop_work_scene()
+    for i, (cm, cp) in enumerate(_own_meshes(cached)):
+        orig = bpy.data.meshes.get((cm["rb_original"], None))
+        if orig is not None:
+            for j, mt in enumerate(orig.materials):
+                if j < len(cp.materials):
+                    cp.materials[j] = mt
+        cp.use_fake_user = True              # a copy no object shows (the render copy) is kept
+        new[cm] = (cp, cm.name)
+        yield (0.95 * (i + 1) / len(cached), f"taking the copies into the scene {i + 1}/{len(cached)}")
     yield (0.95, "taking the copies into the scene")
     for ob in bpy.data.objects:
         if ob.type == 'MESH' and ob.data in new:
