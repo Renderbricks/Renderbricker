@@ -49,8 +49,9 @@ def main():
 def _users_in_scope():
     """{original mesh: its objects} of the opened scene - all parts, or the objects named by --objects."""
     users = {}
+    linked.settle_arrivals()
     for ob in bpy.data.objects:
-        if ob.type == 'MESH' and ob.data.polygons and not copies.is_master(ob):
+        if ob.type == 'MESH' and ob.data.polygons and not copies.is_master(ob) and not linked.is_finished(ob.data):
             users.setdefault(copies.original_of(ob.data), []).append(ob)
     if "--objects" in config.args:         # scope Selected / Collection of the panel (UPDATES #24): only these objects
         keep = set(json.load(open(config.opt("--objects", ""), encoding="utf-8")))

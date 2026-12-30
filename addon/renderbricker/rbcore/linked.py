@@ -16,7 +16,69 @@ LINKED_LIB, LINKED_SRC = "rb_linked_lib", "rb_src"   # library.filepath as store
 LINKED_ABS = "rb_linked_abs"
 LINKED_KEYS = (copies.STAND_IN, LINKED_LIB, LINKED_SRC, LINKED_ABS)  # Remove leaves these on a stand-in that stays
 LINKED_CHANGED = [False]   # stand-ins were made, refreshed or assigned that the file on disk does not have yet
-LINKED_REPORT = {"parts": 0, "skipped": 0, "copies": 0}      # of the last stand_ins call
+LINKED_REPORT = {"parts": 0, "skipped": 0, "copies": 0, "finished": 0}      # of the last stand_ins call
+# on the mesh of a part that was subdivided in another scene and appended here: the name of its import there
+FINISHED = "rb_finished"
+
+
+def is_finished(me):
+    """A part subdivided in another scene and appended to this one: complete, without its import (settle_arrivals)."""
+    return me is not None and bool(me.get(FINISHED))
+
+
+def settle_arrivals():
+    """A converted model that was linked or appended from another file (UPDATES #94) - after loading, after an arrival and
+    before Apply and Remove. Returns (meshes marked, objects removed).
+
+    Appended: the parts come as meshes of this file with their marks, but without their imports. Read as copies of
+    this scene they were converted a second time and deleted with it, or took the colour of an import here that has
+    the same name (measured with 1.7.2). They are finished parts: the mark rb_original becomes FINISHED, the name of
+    a copy is free again, and everything that converts passes them over.
+
+    Linked: Blender puts one more object per part at the 3D cursor, showing the mesh in the model's cache file
+    (blendfile_link_append.cc: it takes the reference of a library override for a mesh nobody uses). Those go."""
+    from . import cache  # noqa: PLC0415 cache is a later module of the chain
+    refs = {m.override_library.reference for m in bpy.data.meshes
+            if m.library is not None and m.override_library is not None and m.get("rb_original")}
+    cache.FOREIGN_LIBS.clear()
+    cache.FOREIGN_LIBS.update(m.library.filepath for m in refs if m is not None and m.library is not None)
+    loose = [o for o in bpy.data.objects if o.library is None and o.override_library is None and o.type == 'MESH'
+             and o.data in refs and o.name.startswith(o.data.name)] if refs else []
+    if loose:
+        bpy.data.batch_remove(loose)
+    local = {m.name: m for m in bpy.data.meshes if m.library is None}
+    shown = {o.data for o in bpy.data.objects if o.library is None and o.type == 'MESH' and o.data is not None
+             and o.data.library is None and o.data.get("rb_original")}
+    came = []
+    for me in shown:
+        if not _is_own(me, local):
+            if me.override_library is not None:        # appended without "Localize All": still tied to that cache
+                me.make_local(clear_liboverride=True)
+            name = me["rb_original"]
+            del me["rb_original"]
+            me[FINISHED], me.name, me.use_fake_user = name, f"{name} subdivided", False
+            came.append(me)
+    if came:
+        cache.clear_slots(came, [o for o in bpy.data.objects if o.library is None and o.type == 'MESH'
+                                 and is_finished(o.data)])
+    return len(came), len(loose)
+
+
+def _is_own(me, local):
+    """Whether the copy `me` was made in this file. Its import is here and names it (rb_view, rb_render), or it is a
+    duplicate of the named one: of the same bake, with the import's materials."""
+    orig = local.get(me["rb_original"])
+    if orig is None or orig.get("rb_original"):
+        return False
+    if copies.is_level0(me):
+        return True
+    named = {orig.get("rb_view"), orig.get("rb_render")} - {None, ""}
+    if copies.base_name(me.name) in named:
+        return True
+    twin = next((t for n in named if (t := local.get(n)) is not None), None)
+    # an override of a cache file of before has no materials yet when the scene is opened (cache.override_materials)
+    return (twin is not None and twin.get("rb_src") == me.get("rb_src")
+            and (me.override_library is not None or list(orig.materials) == list(me.materials)))
 
 
 def _abs(path, lib=None):
@@ -43,7 +105,7 @@ def _strip(me):
 def stand_ins(users):
     """{original: objects} -> the same with every linked original replaced by its local stand-in. A scene without
     a linked mesh in scope and without a stand-in gets its argument back unchanged."""
-    LINKED_REPORT.update(parts=0, skipped=0, copies=0)
+    LINKED_REPORT.update(parts=0, skipped=0, copies=0, finished=0)
     have = {(m[copies.STAND_IN], _file_of(m)): m for m in bpy.data.meshes if copies.is_stand_in(m)}
     if not have and not any(ob.data.library is not None for obs in users.values() for ob in obs):
         return users
@@ -168,4 +230,6 @@ def linked_text():
         out.append(f"{_n(r['skipped'], 'linked part', 'linked parts')} without a library override skipped")
     if r["copies"]:
         out.append(f"{_n(r['copies'], 'linked part', 'linked parts')} already subdivided in their asset skipped")
+    if r["finished"]:
+        out.append(f"{_n(r['finished'], 'part', 'parts')} already subdivided in another scene skipped")
     return ", ".join(out)

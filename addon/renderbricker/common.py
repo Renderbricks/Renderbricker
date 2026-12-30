@@ -22,7 +22,9 @@ def progress_in(L, s, where):
     return True
 
 
-def targets(context):
+def targets(context, finished=False):
+    """The parts in scope. finished: instead those that were subdivided in another scene and appended (linked.py) -
+    no run of the add-on takes them."""
     s = context.scene.mecsub
     if s.scope == 'SELECTED':
         obs = context.selected_objects
@@ -34,7 +36,7 @@ def targets(context):
                     seen.add(o)
                     obs.append(o)
     return [o for o in obs if o.type == 'MESH' and o.data.polygons and not core.is_master(o)
-            and o.name != core.WORK_NAME]
+            and o.name != core.WORK_NAME and core.is_finished(o.data) == finished]
 
 
 def object_mode(context):

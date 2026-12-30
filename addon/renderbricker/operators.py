@@ -183,6 +183,7 @@ def remove_steps(context, whole):
     (copy index, a map of the objects) instead of once per part."""
     common.object_mode(context)
     yield 0.0, "collecting the parts"
+    core.settle_arrivals()                      # a model appended from another converted scene is no copy of this one
     # the whole file (UPDATES #15, run 220): objects of every scene, and the copies of parts whose objects were
     # deleted - before, they stayed with a fake user and kept the cache file linked
     if whole:
@@ -190,7 +191,8 @@ def remove_steps(context, whole):
                and not core.is_master(o) and o.name != core.WORK_NAME]
     else:
         obs = common.targets(context)
-    obs = [o for o in obs if not core.is_foreign_copy(o.data)]     # a linked model converted in its own file
+    obs = [o for o in obs if not core.is_foreign_copy(o.data)      # a linked model converted in its own file
+           and not core.is_finished(o.data)]                       # ... an appended one
     groups = common.by_mesh(obs)
     n = 0
     for me, gobs in groups.items():
@@ -211,7 +213,7 @@ def remove_steps(context, whole):
     originals = set(groups)
     if whole:
         for m in bpy.data.meshes:
-            if m.library is not None:
+            if m.library is not None or core.is_finished(m):
                 continue
             if m.get("rb_original"):
                 o = bpy.data.meshes.get((m["rb_original"], None))

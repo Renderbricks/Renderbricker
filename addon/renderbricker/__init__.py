@@ -131,6 +131,10 @@ def _unlock(*args):
     except Exception:
         pass
     try:
+        core.settle_arrivals()                  # a converted model linked or appended from another file (linked.py)
+    except Exception:
+        pass
+    try:
         relinked = core.relink_cache_on_load()      # scene and cache moved or renamed together
     except Exception:
         relinked = False
@@ -176,11 +180,16 @@ def _unlock(*args):
 
 @persistent
 def _park_on_save(*_args):
-    """The Studs switch of library-override collections into the record on the scenes (logos.park_states)."""
+    """The Studs switch of library-override collections into the record on the scenes (logos.park_states); the
+    placeholders of the cache file on the objects (cache.hold_slots)."""
     try:
         core.park_states()
     except Exception as exc:  # noqa: BLE001 - saving must go on
         print("Renderbricker: Studs of linked collections not recorded -", exc)
+    try:
+        core.hold_slots()                       # the cache copies' materials come along with Link and Append
+    except Exception as exc:  # noqa: BLE001 - saving must go on
+        print("Renderbricker: placeholders of the cache not held -", exc)
 
 
 @persistent

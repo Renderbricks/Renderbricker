@@ -17,7 +17,7 @@ change does a timer wait until they stand still - importers add their objects ov
 links the collection at the end - and then compares the names once."""
 import bpy
 from bpy.app.handlers import persistent
-from . import collection_list, props
+from . import collection_list, props, rbcore as core
 
 SETTLE = 0.5                # seconds the numbers have to stand still before the scene is compared
 _KNOWN = {}                 # scene name -> (collection names, object names, material names) at the last comparison
@@ -58,14 +58,14 @@ def new_materials(scene):
     task 7: a file in Physicalbricks brings them in line) - and every material an importer made again under a name a
     Physicalbricks material stores (rb_phys_mb_name, the library's file format): a switch by the button renames
     without a new snapshot, so the snapshot may still hold that name (branch review, finding 1). [] without a
-    snapshot. The copies made for MMUA (mmua.py) are no import."""
+    snapshot. The copies made for MMUA (mmua.py) and the placeholders of a cache file (cache.SLOT) are no import."""
     known = _KNOWN.get(scene.name)
     if known is None:
         return []
     stored = {m.get("rb_phys_mb_name") for m in bpy.data.materials} - {None}
     return [m.name for m in bpy.data.materials
             if (m.name not in known[2] or (m.name in stored and not m.get("rb_phys_mb_name")))
-            and not str(m.get("rb_phys_mb_name") or "").startswith("mmua:")]
+            and not str(m.get("rb_phys_mb_name") or "").startswith("mmua:") and not core.is_placeholder(m)]
 
 
 def check(scene):
@@ -133,6 +133,11 @@ def _settle():
         _PENDING[0] = (name, now)
         return SETTLE
     _PENDING[0] = None
+    if not scene.mecsub.running:
+        try:
+            core.settle_arrivals()               # a converted model linked or appended from another file
+        except Exception as exc:  # noqa: BLE001 the watch must never break the session
+            print(f"Renderbricker: the arrived model not settled - {type(exc).__name__}: {exc}")
     names = new_materials(scene)                 # before check() takes the new snapshot
     new = arrived(scene)
     added = check(scene)

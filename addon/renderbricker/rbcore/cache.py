@@ -8,11 +8,26 @@ from . import colors, config, copies, workscene
 # live in a .blend next to the scene, linked as a library (relative path): the scene file stays
 # about as large as the import and saves fast; render memory stays one copy per mesh.
 # Linked meshes are read-only and would bring their own copies of the materials, so the copies
-# are written with empty material slots, and a library override per linked copy carries the
+# are written with placeholder materials (SLOT), and a library override per linked copy carries the
 # materials of the original (write_cache_steps); the objects keep the materials on their mesh.
 # A linked mesh nobody uses is not kept when the scene is saved: the original holds it by an
 # ID property.
 CACHE_KEEP = "rb_keep_L"
+
+
+# Placeholders (UPDATES #94, issue #6). Blender records an override's materials and puts them on the mesh by itself
+# when the scene is opened, linked or appended, with or without this add-on - but it passes over a slot that is empty
+# in the cache file (rna_mesh.cc, rna_Mesh_materials_override_apply). So every slot there holds a material without a
+# look, one per slot index for all copies: it replaces every slot with the same material, one for all would give a part
+# of several colours a single one. The dot hides them in Blender's material lists.
+# Blender finds the slot by a pointer that keeps nothing alive: what is linked or appended has to bring the placeholders
+# along. The objects hold them by ID properties (hold_slots) - an override mesh loses its properties when the file is
+# opened again, and with them the materials from the second save on (run link_append_261230).
+SLOT = ".rb_slot_"
+SLOT_HOLD = "rb_slot_"
+
+
+FOREIGN_LIBS = set()      # files of cache libraries that belong to a linked model (linked.settle_arrivals)
 
 
 CACHE_DEBUG = False
@@ -43,7 +58,8 @@ def _cache_libraries():
             ref = m.override_library.reference
             lib = ref.library if ref is not None else None
         elif (m.library is not None and not m.is_library_indirect and _is_copy(m)
-              and m.library.filepath.lower().endswith(copies.CACHE_TAIL)):
+              and m.library.filepath.lower().endswith(copies.CACHE_TAIL)
+              and m.library.filepath not in FOREIGN_LIBS):
             lib = m.library
         if lib is not None and lib not in seen:
             seen.add(lib)
@@ -255,6 +271,78 @@ def write_cache_steps(path, files=(), fresh=()):
     return len(c.names)
 
 
+def is_placeholder(mt):
+    return mt is not None and mt.name.startswith(SLOT)
+
+
+def fill_slots(meshes):
+    """Every material slot of these local meshes gets the placeholder of its index; placeholders that came along with
+    copies of another file go."""
+    slots = {}
+    for me in meshes:
+        for i in range(len(me.materials)):
+            if i not in slots:
+                slots[i] = bpy.data.materials.get((f"{SLOT}{i}", None)) or bpy.data.materials.new(f"{SLOT}{i}")
+            me.materials[i] = slots[i]
+    drop_placeholders(set(slots.values()))
+
+
+def drop_placeholders(keep=()):
+    """The placeholders of this file itself go (they lie in the cache file)."""
+    gone = [m for m in bpy.data.materials if m.library is None and is_placeholder(m) and m not in keep]
+    if gone:
+        bpy.data.batch_remove(gone)
+
+
+def hold_slots():
+    """Every object that shows a copy of the cache holds the placeholders of its slots, so that they come along when it
+    is linked or appended. After the cache file is linked and before every save (parts duplicated or switched on
+    meanwhile, library overrides that lost their properties). Returns the number of objects."""
+    slots, n = {}, 0
+    for ob in bpy.data.objects:
+        me = ob.data
+        if ob.type != 'MESH' or ob.library is not None or me is None or me.library is not None:
+            continue
+        have = slots.get(me)
+        if have is None:
+            ref = me.override_library.reference if me.override_library is not None else None
+            have = slots[me] = [(f"{SLOT_HOLD}{i}", mt) for i, mt in enumerate(ref.materials) if is_placeholder(mt)] \
+                if ref is not None and me.get("rb_original") else []
+        for key, mt in have:
+            if ob.get(key) != mt:
+                ob[key] = mt
+        n += bool(have)
+    return n
+
+
+def _release_slots(ob):
+    for k in [k for k in ob.keys() if k.startswith(SLOT_HOLD)]:
+        del ob[k]
+
+
+def clear_slots(meshes, obs):
+    """Appended copies (linked.settle_arrivals): a slot that was empty in the import is empty again, the objects hold
+    nothing, and the placeholders that came along go."""
+    for me in meshes:
+        for i, mt in enumerate(me.materials):
+            if is_placeholder(mt):
+                me.materials[i] = None
+    for ob in obs:
+        _release_slots(ob)
+    drop_placeholders()
+
+
+def slots_missing():
+    """The cache file was written before the placeholders: its copies have empty slots. All of a file are of one kind,
+    the first with a slot tells."""
+    for me in bpy.data.meshes:
+        ref = me.override_library.reference if me.library is None and me.override_library is not None else None
+        if ref is None or not me.get("rb_original") or getattr(ref, "is_missing", False) or not len(ref.materials):
+            continue
+        return any(mt is None for mt in ref.materials)
+    return False
+
+
 def _back_on_level0(c):
     """The objects that showed the import without logos or studs show it again (_objects_to_originals put them on
     the import)."""
@@ -340,7 +428,7 @@ def _sort_copies(c, fresh):
     """Phase 3: which copies go where. Adds new (baked here, to write), drop (local, of a level nobody wants),
     old (overrides and links of an earlier cache), carry {earlier cache file: names of the copies to take
     over}, names (every copy the new cache file holds) and link (those of them this scene links: the versions in
-    use). The new copies get their cache name and empty material slots."""
+    use). The new copies get their cache name and the placeholders in their material slots."""
     copies_of, want = c.copies_of, c.want
     fresh = set(fresh)
     # new copies (local, baked here) to write; copies of an earlier cache (overrides or linked)
@@ -376,8 +464,7 @@ def _sort_copies(c, fresh):
             carry[bpy.path.abspath(ref.library.filepath)].append(copies.copy_name(o, lv))
     for cp in new:
         cp.name = copies.copy_name(*ver(cp))
-        for i in range(len(cp.materials)):
-            cp.materials[i] = None           # the overrides get the materials in this file
+    fill_slots(new)                          # the overrides get the materials in this file
     names = ({cp.name for cp in new} | {n for ns in carry.values() for n in ns}
              | {copies.copy_name(o, lv) for o, lv in fresh})
     # linked are the versions in use, and the copy with logos of a part that has no version without
@@ -447,6 +534,7 @@ def _remove_copies(c):
     gone = list({*drop, *new, *old, *refs})
     if gone:
         bpy.data.batch_remove(gone)
+    drop_placeholders()
     cleanup_libraries()
 
 
@@ -513,6 +601,7 @@ def _override_steps(c, refs_new):
             at = [(x, v) for x in (lv, view) for v in copies.fallback_states(st)] if lv else []
             ob.data = next((have[k] for k in at if k in have),
                            (copies.level0(orig, c.zero[ob.name]) if ob.name in c.zero else None) or orig)
+    hold_slots()
 
 
 def link_parked_steps(names):
@@ -547,7 +636,8 @@ def link_parked_steps(names):
 
 def override_materials():
     """After loading: the overrides of the cache copies get the materials of their original on
-    the mesh again (Blender records the change but does not apply it when loading, run 65).
+    the mesh again: Blender does it by itself only where the cache file has placeholders (SLOT), and
+    shows one where the original's slot is empty.
     Returns the number of copies."""
     n = 0
     for me in bpy.data.meshes:
@@ -578,6 +668,7 @@ def _merge_cache(job):
             dst.meshes = [n for n in src.meshes if n in set(names)]
         ids += [m for m in dst.meshes if m is not None]
         print("MERGELOADED", lib_path, flush=True)
+    fill_slots(ids)         # the workers' files come without materials (run 59), an earlier cache with its own set
     bpy.data.libraries.write(j["out"], set(ids), fake_user=True, compress=True)
     print("MERGED", len(ids), flush=True)
 
@@ -588,6 +679,7 @@ def drop_cache_links(orig, users=None):
     instead of one per part - 2.8 s of Italian Riviera's 26 s)."""
     for ob in (_users_of(orig) if users is None else users):
         materials_to_mesh(ob, orig)
+        _release_slots(ob)
     for k in [k for k in orig.keys() if k.startswith(CACHE_KEEP)]:
         del orig[k]
 
@@ -683,6 +775,13 @@ def cleanup_libraries():
     orphans = [m for m in bpy.data.meshes if m.library is not None and m.users == 0]
     if orphans:
         bpy.data.batch_remove(orphans)
+    libs = {m.library for m in bpy.data.meshes}
+    dead = {m for m in bpy.data.materials if m.library is not None and is_placeholder(m) and m.library not in libs}
+    if dead:                            # held by objects only (hold_slots): the copies they were for are gone
+        for ob in bpy.data.objects:
+            if ob.library is None and any(ob.get(k) in dead for k in ob.keys() if k.startswith(SLOT_HOLD)):
+                _release_slots(ob)
+        bpy.data.batch_remove(dead)
     used = set()
     for name in dir(bpy.data):          # every ID collection: a library may provide only actions (a linked rig)
         coll = getattr(bpy.data, name, None)

@@ -465,6 +465,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         # parts on linked meshes (a linked rig with a library override) go through local stand-ins (rbcore/linked.py);
         # a second call for the same click finds them in place
         items = list(core.stand_ins(common.by_mesh(common.targets(context))).items())
+        core.LINKED_REPORT["finished"] = len(common.targets(context, finished=True))
         if s.edges == 'SHADER' or core.SHADER_TOO:     # the Radius reaches the importer's Bevel value at once: no new copies
             core.set_shader_radius_of([core.original_of(me) for me, _obs in items], core.shader_radius())
         core.sync_stud_state([o for _me, obs in items for o in obs])
@@ -493,8 +494,11 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
     def prepare(self, context):
         common.object_mode(context)
         s = context.scene.mecsub
+        core.settle_arrivals()                  # a model appended from another converted scene is no copy of this one
         if not common.by_mesh(common.targets(context)):
-            s.summary = props.scope_empty_text(context)     # in the panel too: the list starts empty (UPDATES #33)
+            n = len(common.targets(context, finished=True))
+            s.summary = (f"Nothing to convert: {common.plural(n, 'part')} already subdivided in another scene" if n else
+                         props.scope_empty_text(context))   # in the panel too: the list starts empty (UPDATES #33)
             self.report({'WARNING'}, s.summary)
             return False
         self.items, fresh = self.collect(context)
@@ -517,7 +521,9 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         self.fresh = fresh
         self.maps_rep = None
         only_maps = not self.items and maps_on(s) and core.maps_pending(self.map_pairs(context))
-        if not self.items and not only_maps:
+        # a cache file of before: written once more, so that the materials come along with Link and Append (#94)
+        self.refill = s.use_cache and bool(bpy.data.filepath) and core.slots_missing()
+        if not self.items and not only_maps and not self.refill:
             s.summary = (f"All {self.skipped} parts are already converted with these settings, "
                          f"Shift+click on Apply converts all again" + _deform_part(fresh))
             props.refresh_state(context)
@@ -556,7 +562,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
         import os
         s = context.scene.mecsub
         self.cache_part = ""
-        if not self.done:
+        if not self.done and not self.refill:
             return None
         if s.use_cache and bpy.data.filepath:            # with a progress bar (run 69)
             self.cache_path = core.cache_path_for(bpy.data.filepath)
@@ -796,7 +802,7 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
             s.summary += (f"; {common.plural(len(short), 'mesh', 'meshes')} skipped for memory ({names}), "
                           f"left as imported - close other programs and apply again"
                           + (common.MEMORY_WAY_OUT if not bpy.app.background else ""))
-        if self.done:
+        if self.done or (self.refill and not self.cancelled):
             if getattr(self, "cache_part", None) is None:     # scripts (execute): no tail phases
                 try:
                     self.cache_part = write_cache(context)
@@ -805,6 +811,8 @@ class MECSUB_OT_apply(_Stepped, bpy.types.Operator):
                     traceback.print_exc()
                     self.cache_part = f", cache file not written: {type(e).__name__}: {e}"
             s.summary += self.cache_part
+            if self.refill and not core.slots_missing():
+                s.summary += ", the materials now come along with Link and Append"
         if not self.cancelled:
             if not short:                       # a part skipped for memory: Apply stays to be done
                 context.scene[widgets.APPLIED_KEY] = widgets.apply_key(context)
