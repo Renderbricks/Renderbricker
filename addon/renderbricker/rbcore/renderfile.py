@@ -105,8 +105,8 @@ def render_scene_steps():
 def _build_render_scene(out, source):
     """Helper Blender of render_scene_steps: the opened copy of the scene becomes the render scene and is
     saved as `out`. Prints 'RENDERSCENE <fraction> <text>' lines, at the end 'RENDERSCENE DONE {json}' or
-    'RENDERSCENE FAILED <reason>'. No add-on runs here: the copies of the cache have no materials until
-    embed_cache_steps gives the new meshes those of their originals."""
+    'RENDERSCENE FAILED <reason>'. No add-on runs here: embed_cache_steps gives the new meshes the materials of
+    their originals (the cache of an earlier version has none, cache.SLOT)."""
     import json, time
 
     def say(frac, text):

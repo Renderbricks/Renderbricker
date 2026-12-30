@@ -14,6 +14,19 @@ build a new cache.
 and it still links the cache of the old file. Press **Move Cache Here** (one scene, one cache) or
 **Copy Cache Here** (both scene files keep a cache).
 
+**Mate­ri­als are missing after Link or Append.** A scene con­verted with Ren­der­bricker 1.7.2 or older and *Cache
+File Next to the Scene* arrives without mate­ri­als in another file. Open that scene, press **Apply** once and
+save it; then link or append it again. When the scene comes from 1.7.2, Apply only writes the cache file again; one
+from an older version may be con­verted again, as after every change of the rules.
+
+**After a link, all parts lie in a heap at the 3D cursor.** Blender adds an object for every sub­di­vided mesh of
+the linked scene. Ren­der­bricker removes them by itself. In a Blender without Ren­der­bricker, switch off *Instance
+Object Data* in the options of *File → Link* before linking.
+
+**A linked or appended model renders at the view­port level.** It brings the copies it shows; its imports and the
+render copies stay in its own file. Set the view­port level there to the level you want before you save, or link
+or append from the file **Save Render Scene** writes, which holds the render level.
+
 **"… meshes skipped for memory, left as imported" or "SKIPPED for memory".** A part did not fit into
 the free memory. Apply and *Convert Head­less* skip such a part and convert the rest; a large plate with
 many studs is con­verted stud cell by stud cell first and is skipped only when even that does not fit. The

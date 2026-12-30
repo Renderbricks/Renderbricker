@@ -16,7 +16,97 @@ LINKED_LIB, LINKED_SRC = "rb_linked_lib", "rb_src"   # library.filepath as store
 LINKED_ABS = "rb_linked_abs"
 LINKED_KEYS = (copies.STAND_IN, LINKED_LIB, LINKED_SRC, LINKED_ABS)  # Remove leaves these on a stand-in that stays
 LINKED_CHANGED = [False]   # stand-ins were made, refreshed or assigned that the file on disk does not have yet
-LINKED_REPORT = {"parts": 0, "skipped": 0, "copies": 0}      # of the last stand_ins call
+LINKED_REPORT = {"parts": 0, "skipped": 0, "copies": 0, "finished": 0}      # of the last stand_ins call (finished: the
+#                                                                           operator counts them, targets leaves them out)
+# on the mesh of a part that was subdivided in another scene and appended here: the name of its import there
+FINISHED = "rb_finished"
+
+
+def is_finished(me):
+    """A part subdivided in another scene and appended to this one: complete, without its import (settle_arrivals)."""
+    return me is not None and bool(me.get(FINISHED))
+
+
+def settle_arrivals():
+    """A converted model that was linked or appended from another file (UPDATES #94) - after loading, after an arrival
+    and before Apply and Remove. Returns (meshes marked, objects removed).
+
+    Appended: the parts come as meshes of this file with their marks, but without their imports. Read as copies of
+    this scene they were converted a second time and deleted with it, or took the colour of an import here that has
+    the same name (measured with 1.7.2). They are finished parts: the mark rb_original becomes FINISHED, the name of
+    a copy is free again, and everything that converts passes them over. The import without logos or studs of a part
+    that was not converted (copies.level0) is an import like any other from now on.
+
+    Linked: Blender puts one more object per part at the 3D cursor, showing the mesh in the model's cache file
+    (blendfile_link_append.cc: it takes the reference of a library override for a mesh nobody uses). Those go."""
+    from . import cache  # noqa: PLC0415 cache is a later module of the chain
+    refs = {m.override_library.reference for m in bpy.data.meshes
+            if m.library is not None and m.override_library is not None and m.get("rb_original")}
+    cache.FOREIGN_LIBS.clear()
+    cache.FOREIGN_LIBS.update(_abs(lib.filepath) for lib in {m.library for m in refs if m is not None} - {None})
+    loose = [o for o in bpy.data.objects if o.library is None and o.override_library is None and o.type == 'MESH'
+             and o.data in refs and o.name.startswith(o.data.name)] if refs else []
+    if loose:
+        bpy.data.batch_remove(loose)
+    shown = {o.data for o in bpy.data.objects if o.library is None and o.type == 'MESH' and o.data is not None
+             and o.data.library is None and o.data.get("rb_original")}
+    came = _arrived(shown, cache) if shown else []
+    if not came:
+        return 0, len(loose)
+    tied = [me for me in came if me.override_library is not None]      # appended without "Localize All": still tied to
+    if tied:                                                           # that cache file
+        came = [me for me in came if me.override_library is None] + cache.localize(tied)
+    done = []
+    for me in came:
+        name, me.use_fake_user = me["rb_original"], False
+        if copies.is_level0(me):
+            _strip(me)
+            me.name = name
+            continue
+        del me["rb_original"]
+        me[FINISHED], me.name = name, f"{name} subdivided"
+        done.append(me)
+    cache.clear_slots(done, [o for o in bpy.data.objects if o.library is None and o.type == 'MESH'
+                             and is_finished(o.data)])
+    return len(done), len(loose)
+
+
+def _arrived(shown, cache):
+    """Those of the copies `shown` that were not made in this file. The name says little: a scene on Plain or Off
+    leaves the names of the other versions free, a renamed import leaves its copies the old one.
+    A copy of a cache file is this scene's when it comes from the library the imports here hold their copies of
+    (cache.CACHE_KEEP: pointers, an appended part brings neither). A copy in the file itself has the fake user every
+    copy gets when it is made, and which Blender takes away from whatever is linked or appended (readfile.cc,
+    read_id_in_lib) - unless the user made it single user: then it equals a copy of this scene or its import."""
+    local = [m for m in bpy.data.meshes if m.library is None]
+    imports = {m.name: m for m in local if not m.get("rb_original")}
+    homes = {me.override_library.reference.library for m in imports.values() for k in m.keys()
+             if k.startswith(cache.CACHE_KEEP) and (me := m[k]) is not None
+             and me.override_library is not None and me.override_library.reference is not None}
+    named = {m.get(k) for m in local for k in ("rb_view", "rb_render")} - {None, ""}     # also by a renamed import
+
+    def ours(me):
+        if me.override_library is not None:
+            return me.override_library.reference is None or me.override_library.reference.library in homes
+        return me.use_fake_user and (me["rb_original"] in imports or copies.is_level0(me)
+                                     or copies.base_name(me.name) in named)
+
+    came = [me for me in shown if not ours(me)]
+    if not came:
+        return []
+    known = {}                                  # import's name -> [(bake, materials)] of this scene's copies
+    for m in local:
+        if m.get("rb_original") and ours(m):
+            known.setdefault(m["rb_original"], []).append((m.get("rb_src"), list(m.materials)))
+
+    def equal(me):
+        orig = imports.get(me["rb_original"])
+        if me.override_library is not None or orig is None:
+            return False
+        mats = list(me.materials)
+        return (me.get("rb_src"), mats) in known.get(orig.name, ()) \
+            or (mats == list(orig.materials) and me.get("rb_src") == copies.source_hash(orig))
+    return [me for me in came if not equal(me)]
 
 
 def _abs(path, lib=None):
@@ -43,7 +133,7 @@ def _strip(me):
 def stand_ins(users):
     """{original: objects} -> the same with every linked original replaced by its local stand-in. A scene without
     a linked mesh in scope and without a stand-in gets its argument back unchanged."""
-    LINKED_REPORT.update(parts=0, skipped=0, copies=0)
+    LINKED_REPORT.update(parts=0, skipped=0, copies=0, finished=0)
     have = {(m[copies.STAND_IN], _file_of(m)): m for m in bpy.data.meshes if copies.is_stand_in(m)}
     if not have and not any(ob.data.library is not None for obs in users.values() for ob in obs):
         return users
@@ -168,4 +258,6 @@ def linked_text():
         out.append(f"{_n(r['skipped'], 'linked part', 'linked parts')} without a library override skipped")
     if r["copies"]:
         out.append(f"{_n(r['copies'], 'linked part', 'linked parts')} already subdivided in their asset skipped")
+    if r["finished"]:
+        out.append(f"{_n(r['finished'], 'part', 'parts')} already subdivided in another scene skipped")
     return ", ".join(out)
