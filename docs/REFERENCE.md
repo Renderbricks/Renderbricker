@@ -299,7 +299,7 @@ The sub-panel **Light­ing** puts LEDs into the model, as the makers of light ki
 
 *Color*, *Bright­ness* and *Skin* count for the next LED. While LEDs, or parts with LEDs, are selected, they show and change those.
 
-**Place by Click:** a *Dot* goes into the middle of a trans­par­ent part, or onto the surface of any other object; with **Shift** it goes into a solid part too. A *Strip* lies on the surface you click, along the longer free way – a click on a ceiling lights the room. A *Spot* takes two clicks: where it stands and what it shines at. Its cone is 60° wide; *Spot Size* in the light's own prop­er­ties makes it wider or narrower. Each LED is one undo step. **Esc**, a right click or a second press of the button ends it.
+**Place by Click:** a *Dot* goes into the middle of a trans­par­ent part, or onto the surface of any other object; with **Shift** it goes into a solid part too. A *Strip* lies on the surface you click, along the longer free way – a click on a ceiling lights the room. A *Spot* takes two clicks: where it stands and what it shines at. It shines 120° wide as a bare LED does, half as bright at 60° beside its axis; *Spot Size* in the light's own prop­er­ties makes it narrower. Each LED is one undo step. **Esc**, a right click or a second press of the button ends it.
 
 What Ren­der­bricker decides by the place:
 
@@ -309,7 +309,8 @@ What Ren­der­bricker decides by the place:
 | In a solid part | The part glows by itself: its plastic lets the light through (Random Walk), as strong as its colour and size need, and the LED lights this part only. Off or removed, the part has its normal material again. |
 | On a surface | The LED itself is not seen, only its light and its reflections. |
 
-- **Is the light free?** An LED on a surface can end up behind a stud or inside a brick. Ren­der­bricker checks it and moves the LED to the nearest free place within 4 mm. If there is none, the panel says that an LED is blocked, and **Show** selects it: move it by hand, or click beside it. An LED you moved is not moved back. **Show** also checks again what you have moved or deleted.
+- **Is the light free?** An LED on a surface can end up behind a stud or inside a brick. Ren­der­bricker checks it and moves the LED to the nearest free place within 4 mm, never through a wall. If there is none, the panel says that an LED is blocked, and **Show** selects it: move it by hand, or click beside it. An LED you moved is not moved back. **Show** also checks again what you have moved or deleted.
+- **In a lamp shade or a tube** a *Dot* stands at the opening, wher­ever inside you click, so that its light gets out. In a trans­par­ent part with a bar through it the LED stands beside the bar.
 - **Solid parts** glow in *Phys­i­cal­bricks* with Blender 5.0 or newer, and in Cycles only. Dark colours such as Black or Reddish Brown, metal, chrome and pearl let no light through; a part without a hollow has no room for an LED. The panel says so. At most 60 solid parts per scene can have an LED.
 - **Night:** at their real strength LEDs are far weaker than studio light. After the first LED the panel there­fore points to *Night*.
 - **Linked models:** trans­par­ent parts take an LED; solid parts need a library override. LEDs the linked model brings along stay as they are; change them in its own file.

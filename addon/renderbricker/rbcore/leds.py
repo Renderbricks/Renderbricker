@@ -56,7 +56,7 @@ LED = 0.002                                     # watts of one LED of a real kit
 # (cycles/scene/light.cpp, kernel/light/area.h), so 16 is as bright in its middle as four dots on a surface
 BASE = {"DOT": 1.0, "STRIP": 8.0, "SPOT": 16.0}
 # sizes in millimetres: a dot in a part, a dot on a surface, a bar, a small flood light
-RADIUS_IN, DISC, BAR, RADIUS_SPOT, SPOT_DEGREES, SPOT_BLEND = 0.9, 1.8, (36.0, 6.0), 1.0, 60.0, 0.5
+RADIUS_IN, DISC, BAR, RADIUS_SPOT, SPOT_DEGREES, SPOT_BLEND = 0.9, 1.8, (36.0, 6.0), 1.0, 180.0, 1.0
 SIZES = ("shadow_soft_size", "size", "size_y")
 FALLBACK_COLOUR = "194"                         # Medium Stone Grey: a colour the table does not know
 
@@ -278,7 +278,7 @@ def restore_lit():
 
 def tidy_receivers():
     """Receiver collections no lamp uses, away. Returns how many."""
-    used = {o.light_linking.receiver_collection for o in bpy.data.objects if o.type == 'LIGHT'}
+    used = {c for o in bpy.data.objects if o.type == 'LIGHT' for c in (o.light_linking.receiver_collection, o.light_linking.blocker_collection)}
     gone = [c for c in bpy.data.collections if RECEIVER_TAG in c and c.library is None and c not in used]
     for c in gone:
         bpy.data.collections.remove(c)
@@ -472,22 +472,40 @@ def _closed(tree, p):
     return 0.0 if inside * 2 > met else met / DIRECTIONS
 
 
-def middle(mesh):
-    """(place, closed) for an LED inside a part, in the mesh's own millimetres: the hollow nearest to the centre of its
-    box; without one the centre itself. closed: the share of the light that meets the part. 0: the place lies in the
-    plastic - no room for an LED, a solid part stays dark (measured: bar 30374, slope 15462)."""
+def _points(mesh):
     co = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
     mesh.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)
+    return co.reshape(-1, 3)
+
+
+def _tree(mesh):
+    return BVHTree.FromPolygons([tuple(v) for v in _points(mesh).tolist()], [tuple(p.vertices) for p in mesh.polygons])
+
+
+def _grid(mesh):
+    """Places in the box of a mesh, from its centre outwards."""
+    co = _points(mesh)
     lo, hi = co.min(axis=0), co.max(axis=0)
     centre = Vector([float(v) for v in (lo + hi) / 2])
-    tree = BVHTree.FromPolygons([tuple(v) for v in co.tolist()], [tuple(p.vertices) for p in mesh.polygons])
     n = [max(1, int(v / 2 / GRID)) for v in (hi - lo)]
     axes = np.meshgrid(*(np.arange(-k, k + 1) for k in n), indexing="ij")
     grid = np.stack([a.ravel() for a in axes], axis=1)
     order = np.argsort((grid ** 2).sum(axis=1), kind="stable")[:TRIES]
-    for k in grid[order].tolist():
-        p = centre + Vector(k) * GRID
+    return (centre + Vector(k) * GRID for k in grid[order].tolist())
+
+
+def _in_plastic(tree, p):
+    at, normal, _i, _distance = tree.find_nearest(p)
+    return at is not None and (at - p).dot(normal) > 0
+
+
+def middle(mesh):
+    """(place, closed) for an LED inside a part, in the mesh's own millimetres: the hollow nearest to the centre of its
+    box; without one the centre itself. closed: the share of the light that meets the part. 0: the place lies in the
+    plastic - no room for an LED, a solid part stays dark (measured: bar 30374, slope 15462)."""
+    tree, centre = _tree(mesh), None
+    for p in _grid(mesh):
+        centre = centre or p                            # the first one is the centre of the box
         if _is_hollow(tree, p):
             return p, _closed(tree, p)
     return centre, _closed(tree, centre)
@@ -563,10 +581,11 @@ def _material_at(ob, face):
     return material.original if material is not None else None
 
 
-def _rays(lamp, n):
-    """n rays as the lamp sends them, evenly spread and the same every time: [(start, direction)] in the world."""
+def _rays(lamp, n, matrix=None):
+    """n rays as the lamp sends them, evenly spread and the same every time: [(start, direction)] in the world.
+    matrix: as if the lamp stood there."""
     d = lamp.data
-    m = lamp.matrix_world
+    m = matrix if matrix is not None else lamp.matrix_world
     turn = m.to_3x3().normalized()
     centre = m.translation
     out = []
@@ -583,40 +602,45 @@ def _rays(lamp, n):
                 spot = Vector(((s - 0.5) * d.size, (t - 0.5) * (d.size if d.shape == 'SQUARE' else d.size_y), 0))
             out.append((centre + turn @ spot, v))
             continue
-        z = 1 - 2 * u if d.type != 'SPOT' else 1 - u * (1 - math.cos(d.spot_size / 2))
+        z = 1 - 2 * u if d.type != 'SPOT' else 1 - (1 - math.sqrt(1 - u)) * (1 - math.cos(d.spot_size / 2))
         r = math.sqrt(max(0.0, 1 - z * z))
         v = turn @ Vector((r * math.cos(a), r * math.sin(a), -z))
         out.append((centre + v * d.shadow_soft_size, v))
     return out
 
 
-def _look(lamp, objects, clear, unit, n, offset=None):
-    """(near, inside): the shares of n rays that end on an opaque face within NEAR, and that leave a part from inside."""
-    reach, skin = REACH * unit, 1e-3 * unit
-    near = inside = 0
+def _first_opaque(objects, p, v, reach, clear, skin, known):
+    """(distance, met from inside) of the first face along a ray that light does not pass, or None."""
+    gone = 0.0
+    while gone < reach:
+        hit = _cast(objects, p + v * gone, v, reach - gone)
+        if hit is None:
+            return None
+        t, ob, face, from_inside = hit
+        key = (ob.name_full, face)
+        if key not in known:
+            known[key] = clear(_material_at(ob, face))
+        if not known[key]:
+            return gone + t, from_inside
+        gone += t + skin
+    return None
+
+
+def _look(lamp, objects, clear, unit, n, matrix=None):
+    """(near, inside, met): the shares of n rays that end on an opaque face within NEAR, that leave a part from inside,
+    and that end on an opaque face within REACH."""
+    near = inside = met = 0
     known = {}
-    for p, v in _rays(lamp, n):
-        if offset is not None:
-            p = p + offset
-        gone = 0.0
-        while gone < reach:
-            hit = _cast(objects, p + v * gone, v, reach - gone)
-            if hit is None:
-                break
-            t, ob, face, from_inside = hit
-            key = (ob.name_full, face)
-            if key not in known:
-                known[key] = clear(_material_at(ob, face))
-            if known[key]:
-                gone += t + skin
-                continue
-            near += gone + t < NEAR * unit
-            inside += from_inside
-            break
-    return near / n, inside / n
+    for p, v in _rays(lamp, n, matrix):
+        hit = _first_opaque(objects, p, v, REACH * unit, clear, 1e-3 * unit, known)
+        if hit is not None:
+            met += 1
+            near += hit[0] < NEAR * unit
+            inside += hit[1]
+    return near / n, inside / n, met / n
 
 
-def _blocked(near, inside):
+def _blocked(near, inside, _met=0.0):
     return near > BLOCKED_NEAR or inside > BLOCKED_INSIDE
 
 
@@ -630,7 +654,7 @@ def free_light(lamp, boxes, clear, unit=None):
     """Is the light of a free LED free? clear(material): light passes. The lamp's world matrix must be up to date."""
     unit = unit or state(lamp).get("unit") or unit_of(lamp)
     objects = boxes.near(lamp.matrix_world.translation, _reach_of(lamp, unit))
-    near, inside = _look(lamp, objects, clear, unit, RAYS)
+    near, inside, _met = _look(lamp, objects, clear, unit, RAYS)
     return Light(near, inside, _blocked(near, inside))
 
 
@@ -644,16 +668,108 @@ def _steps():
 
 
 def nearest_free(lamp, boxes, clear, unit=None):
-    """The nearest world place within SEARCH where the lamp's light is free, turned as it is; None without one."""
+    """The nearest world place within SEARCH where the lamp's light is free, turned as it is; None without one. Never
+    through a wall: out of a part the lamp may come, into one it may not."""
     unit = unit or state(lamp).get("unit") or unit_of(lamp)
-    centre = lamp.matrix_world.translation
+    m = lamp.matrix_world
+    centre, known = m.translation.copy(), {}
     objects = boxes.near(centre, _reach_of(lamp, unit) + SEARCH * unit)
     for step in _steps():
         offset = Vector(step) * unit
-        if _blocked(*_look(lamp, objects, clear, unit, QUICK, offset)):
+        there = Matrix.Translation(offset) @ m
+        if _blocked(*_look(lamp, objects, clear, unit, QUICK, there)):
             continue
-        if not _blocked(*_look(lamp, objects, clear, unit, RAYS, offset)):
+        wall = _first_opaque(objects, centre, offset.normalized(), offset.length, clear, 1e-3 * unit, known)
+        if wall is not None and not wall[1]:
+            continue
+        if not _blocked(*_look(lamp, objects, clear, unit, RAYS, there)):
             return centre + offset
+    return None
+
+
+# --------------------------------------------------------------------------------------- out of a hollow: the lamp shade
+OUT, STEP, WALK = 12.0, 0.5, 100                     # mm: how far out, in which steps; rays per step
+GAIN, ENOUGH, WIDE = 0.15, 0.9, 0.6                  # shares of the light: worth moving, near enough to the best, open
+
+
+def _way_out(objects, at, unit, clear, known):
+    """The mean direction of everything that is open around a place, or None."""
+    total = Vector()
+    for v in _sphere(WALK):
+        if _first_opaque(objects, at, v, 2 * REACH * unit, clear, 1e-3 * unit, known) is None:
+            total += v
+    return total.normalized() if total.length > 1e-6 else None
+
+
+def _walk(lamp, objects, clear, unit, way, turn, known):
+    """[(open share, world matrix)] of the lamp step by step along `way` up to the first opaque face; `turn`: its rotation."""
+    start = lamp.matrix_world.translation
+    wall = _first_opaque(objects, start, way, OUT * unit, clear, 1e-3 * unit, known)
+    far = min(OUT, wall[0] / unit - 1.0) if wall is not None else OUT
+    out = []
+    for k in range(int(max(far, 0.0) / STEP) + 1):
+        there = Matrix.Translation(start + way * k * STEP * unit) @ turn
+        out.append((1.0 - _look(lamp, objects, clear, unit, WALK, there)[2], there))
+        if out[-1][0] > 0.97:
+            break
+    return out
+
+
+def out_of_hollow(lamp, boxes, clear, unit=None):
+    """Clicked into a lamp shade or a tube, an LED stands at the bottom of the hollow and most of its light ends there
+    (maintainer 30.12.2026). The world matrix at the mouth, or None where the light gets out as it is: straight ahead
+    first, else towards the opening, turned to shine out of it."""
+    unit = unit or state(lamp).get("unit") or unit_of(lamp)
+    m, known = lamp.matrix_world, {}
+    objects = boxes.near(m.translation, _reach_of(lamp, unit) + (OUT + REACH) * unit)
+    if _look(lamp, objects, clear, unit, WALK)[1] > BLOCKED_INSIDE:
+        return None                                     # half in a brick: no hollow, nearest_free looks for a place
+    turn = m.to_3x3().to_4x4()
+    ahead = (turn @ Vector((0, 0, -1))).normalized()
+    steps = _walk(lamp, objects, clear, unit, ahead, turn, known)
+    first, best = steps[0][0], max(s for s, _there in steps)
+    if best < WIDE:
+        way = _way_out(objects, m.translation, unit, clear, known)
+        if way is not None and way.angle(ahead) > 0.2:
+            turned = ahead.rotation_difference(way).to_matrix().to_4x4() @ turn
+            other = _walk(lamp, objects, clear, unit, way, turned, known)
+            if max(s for s, _there in other) > max(best + GAIN, WIDE):
+                steps, best = other, max(s for s, _there in other)
+                k = next(i for i, (s, _there) in enumerate(steps) if s >= ENOUGH * best)
+                at = steps[k][1].translation
+                clearer = _way_out(objects, at, unit, clear, known) or way
+                return Matrix.Translation(at) @ ahead.rotation_difference(clearer).to_matrix().to_4x4() @ turn
+    if best < first + GAIN:
+        return None
+    return next(there for s, there in steps if s >= ENOUGH * best)
+
+
+# -------------------------------------------------------------------------------------- another part inside the lit one
+BURIED = 0.25                                        # share of the rays that leave a foreign part from inside
+
+
+def buried(lamp, boxes, clear, unit=None, matrix=None, n=QUICK):
+    """Does an LED in a part stand inside another one, a bar through it or a stud? Its own part does not count."""
+    unit = unit or state(lamp).get("unit") or unit_of(lamp)
+    m = matrix if matrix is not None else lamp.matrix_world
+    own = lamp.parent.original if lamp.parent is not None else None
+    around = [o for o in boxes.near(m.translation, 0.0) if o[0].original != own]
+    return bool(around) and _look(lamp, around, clear, unit, n, m)[1] > BURIED
+
+
+def beside(lamp, mesh, world, boxes, clear, unit=None):
+    """The place nearest to the middle of the transparent part (mesh at `world`), in its air or its plastic, where the LED is
+    in no other part, or None."""
+    unit = unit or state(lamp).get("unit") or unit_of(lamp)
+    tree, turn = _tree(mesh), lamp.matrix_world.to_3x3().to_4x4()
+    objects = [o for o in boxes.near(lamp.matrix_world.translation, 40 * unit) if o[0].original != lamp.parent.original]
+    for p in _grid(mesh):
+        if not (_in_plastic(tree, p) or _is_hollow(tree, p)):
+            continue
+        there = Matrix.Translation(world @ p) @ turn
+        if any(_look(lamp, objects, clear, unit, n, there)[1] > BURIED / 5 for n in (QUICK, RAYS)):
+            continue
+        return there
     return None
 
 
