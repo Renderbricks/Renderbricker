@@ -2,6 +2,7 @@
 import contextlib
 import bpy
 from bpy.app.handlers import persistent
+from . import lighting
 from . import rbcore as core
 
 
@@ -129,6 +130,7 @@ class MECSUB_OT_render(bpy.types.Operator):
     def invoke(self, context, event):
         if core.render_camera_is_on(context.scene) and not self.animation:    # the view's own slot
             set_render_slot(context.scene.get("rb_camera_view", "FRONT"))
+        lighting.settle()                       # an LED deleted or moved by hand since the last action
         _swap_to_render(context.scene)
         _RENDER_OP[0] = True
         try:

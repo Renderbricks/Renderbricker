@@ -13,9 +13,13 @@
 #   5. The trash empties the list.
 # This module holds the part that does not depend on the add-on (no operator, no property): copy it as it
 # is; the operators and the menu around it belong to the add-on (props.py here).
+HIDDEN_TAG = "rb_lights"
+
+
 def scene_collections(scene):
-    """Every collection of the scene below the Scene Collection - the ones a list can take (rule 4)."""
-    return list(scene.collection.children_recursive)
+    """Every collection of the scene below the Scene Collection - the ones a list can take (rule 4); one that
+    carries HIDDEN_TAG (the add-on's LEDs) is none of the user's."""
+    return [c for c in scene.collection.children_recursive if HIDDEN_TAG not in c]
 
 
 def of_objects(scene, objects, own=()):

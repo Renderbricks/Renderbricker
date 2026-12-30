@@ -249,7 +249,7 @@ class MECSUB_PT_about(bpy.types.Panel):
     bl_category = "Renderbricker"
     bl_parent_id = "MECSUB_PT_panel"
     bl_options = {'DEFAULT_CLOSED'}
-    bl_order = 3                            # last, after Print and Parts Jitter (materials_ui)
+    bl_order = 4                            # last, after Print, Parts Jitter (materials_ui) and Lighting
 
     def draw(self, context):
         L = self.layout

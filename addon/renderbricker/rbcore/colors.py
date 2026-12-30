@@ -10,7 +10,12 @@ conversion obey it without the add-on's UI.
     OBJECT_KEY      on an object: JSON {Mecabricks name of a slot's material: library colour id}
     PARKED_KEY      on every local scene: JSON {object name: entries} of the library-override objects (park_entries)
     MAP_KEY         on every scene: JSON {Mecabricks colour id: library colour id} (Same Color)
-    COPY            on a copy: its colour id (physicalbricks.constants.COLOUR_COPY)
+    COPY            on a copy: its colour id (physicalbricks.constants.COLOUR_COPY); OWN on a lit copy that keeps the
+                    source's colour
+    LIT_KEY         on a part with an LED inside that is on, and on the copies made for it: RW | SKIN | CLEAR (Lighting,
+                    UPDATES #95, lighting.py). A slot looks for the lit copy first, then for the plain one
+    OWN_LIT         on a lit copy the user made single user: theirs, no copy any more (keep_edited)
+    MADE_AS         on a lit copy: the name it was made with
     MB_NAME         a material's Mecabricks name before Physicalbricks renamed it (physicalbricks.constants.MB_NAME)
 
 JSON text instead of ID-property groups: a property name holds at most 63 characters; Mecabricks names are longer.
@@ -29,8 +34,11 @@ OBJECT_KEY = "rb_colors"
 PARKED_KEY = "rb_colors_parked"
 MAP_KEY = "rb_color_map"
 COPY = "rb_phys_colour_copy"
+OWN = -1
+LIT_KEY = "rb_lit"
+OWN_LIT, MADE_AS = "rb_lit_own", "rb_lit_name"
 
-_INDEX = {}          # (Mecabricks name, colour id) -> material name of its copy
+_INDEX = {}          # (Mecabricks name, colour id, lit) -> material name of its copy
 
 
 def entries(ob):
@@ -59,6 +67,11 @@ def is_copy(material):
     return material is not None and COPY in material
 
 
+def is_own(slot, source):
+    """The slot carries a material the user put on this object: neither the mesh's nor a copy."""
+    return slot.link == 'OBJECT' and slot.material is not None and slot.material != source and not is_copy(slot.material)
+
+
 def original_mesh(ob):
     """The part's import, only read here: the local mesh its copy names (rb_original), else ob.data - a linked mesh
     too (a linked part before its first Apply, or after Remove). None without a mesh."""
@@ -70,35 +83,58 @@ def original_mesh(ob):
     return ob.data
 
 
-def find_copy(mb, colour):
-    """The copy of the material named mb (Mecabricks name) in colour, or None. An index of names, checked on every
+def keep_edited():
+    """Lit copies the user made single user are the user's own material from now on (OWN_LIT): they stay on their slot, whatever
+    the LED does. Two of a kind: the one that still has the name it was made with is ours, else the first."""
+    kinds = {}
+    for m in bpy.data.materials:
+        if COPY in m and m.get(LIT_KEY) and m.library is None:
+            kinds.setdefault((mb_name(m), int(m[COPY]), m[LIT_KEY]), []).append(m)
+    for found in kinds.values():
+        ours = next((m for m in found if m.get(MADE_AS) == m.name), None) or min(found, key=lambda m: m.name)
+        if ours.get(MADE_AS) != ours.name:
+            ours[MADE_AS] = ours.name
+        for m in found:
+            if m != ours:
+                del m[COPY]
+                m[OWN_LIT] = True
+                _INDEX.clear()
+
+
+def find_copy(mb, colour, lit=""):
+    """The copy of the material named mb (Mecabricks name) in colour, or None; lit: the one for a part with an LED. An index of names, checked on every
     hit and rebuilt on a miss - a renamed copy is found too."""
-    key = (mb, int(colour))
+    key = (mb, int(colour), lit)
     name = _INDEX.get(key)
     if name is not None:
         m = bpy.data.materials.get(name)
-        if m is not None and m.get(COPY) == key[1] and mb_name(m) == mb:
+        if m is not None and m.get(COPY) == key[1] and m.get(LIT_KEY, "") == lit and mb_name(m) == mb:
             return m
     _INDEX.clear()
     for m in bpy.data.materials:
         if COPY in m:
-            _INDEX[(mb_name(m), int(m[COPY]))] = m.name
+            _INDEX[(mb_name(m), int(m[COPY]), m.get(LIT_KEY, ""))] = m.name
     name = _INDEX.get(key)
     return bpy.data.materials.get(name) if name is not None else None
 
 
 def slot_copies(ob, orig):
-    """{slot index: copy} for the slots whose original material has an entry and whose copy exists."""
-    values = entries(ob)
-    if not values or orig is None:
+    """{slot index: copy} for the slots whose original material has an entry, or whose part has an LED inside, and whose
+    copy exists. A material the user put on the slot of a lit part stays."""
+    values, lit = entries(ob), ob.get(LIT_KEY, "")
+    if not (values or lit) or orig is None:
         return {}
     out = {}
     for i, m in enumerate(orig.materials):
         if m is None or is_copy(m):
             continue
         colour = values.get(mb_name(m))
-        if colour is not None:
-            cp = find_copy(mb_name(m), colour)
+        if colour is not None or lit:
+            if lit and i < len(ob.material_slots) and is_own(ob.material_slots[i], m):
+                continue
+            cp = find_copy(mb_name(m), OWN if colour is None else colour, lit) if lit else None
+            if cp is None and colour is not None:
+                cp = find_copy(mb_name(m), colour)
             if cp is not None:
                 out[i] = cp
     return out
@@ -131,7 +167,7 @@ def _overrides():
 def slot_entries(ob):
     """{Mecabricks name: colour id} of the slots that carry a copy on the object (link 'OBJECT')."""
     return {mb_name(s.material): int(s.material[COPY]) for s in ob.material_slots
-            if s.link == 'OBJECT' and is_copy(s.material)}
+            if s.link == 'OBJECT' and is_copy(s.material) and int(s.material[COPY]) >= 0}
 
 
 def parked():

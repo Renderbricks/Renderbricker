@@ -18,6 +18,7 @@ Farbe sortieren ohne Schalter.“): Blender sorts the shelf by asset name, natur
 Search finds as the website does (matches).
 
 The switch, the target, Show, Group, Search and Recent are window-manager properties: not saved, off by default."""
+import collections
 import json
 import os
 import re
@@ -391,18 +392,33 @@ def _view_at(context, x, y):
     return None, None
 
 
-def hit_of(context, x, y):
-    """The object under the window position (x, y) in a 3D view, or None."""
+Hit = collections.namedtuple("Hit", "object at normal matrix")     # the original object; world place, normal towards the viewer
+
+
+def hit_along(context, origin, direction):
+    """What a world ray meets in the scene, or None. In an instance: the object as it is seen there (matrix)."""
+    hit, at, normal, _index, ob, matrix = context.scene.ray_cast(context.evaluated_depsgraph_get(), origin, direction)
+    if not hit or ob is None:
+        return None
+    normal = normal.normalized()
+    return Hit(ob.original, at.copy(), -normal if normal.dot(direction) > 0 else normal, matrix.copy())
+
+
+def hit_at(context, x, y):
+    """What lies under the window position (x, y) in a 3D view, or None."""
     area, region = _view_at(context, x, y)
     if area is None:
         return None
     view = area.spaces.active.region_3d
     point = (x - region.x, y - region.y)
-    origin = view3d_utils.region_2d_to_origin_3d(region, view, point)
-    direction = view3d_utils.region_2d_to_vector_3d(region, view, point)
-    hit, _at, _normal, _index, ob, _matrix = context.scene.ray_cast(context.evaluated_depsgraph_get(), origin,
-                                                                   direction)
-    return ob.original if hit and ob is not None else None
+    return hit_along(context, view3d_utils.region_2d_to_origin_3d(region, view, point),
+                     view3d_utils.region_2d_to_vector_3d(region, view, point))
+
+
+def hit_of(context, x, y):
+    """The object under the window position (x, y) in a 3D view, or None."""
+    hit = hit_at(context, x, y)
+    return hit.object if hit is not None else None
 
 
 def targets(context, target):
