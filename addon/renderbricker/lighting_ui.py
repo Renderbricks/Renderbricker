@@ -354,9 +354,7 @@ class MECSUB_PT_lighting(materials_ui._Sub, bpy.types.Panel):
         rules = [leds.state(o).get("rule") for o in found if leds.read(o)["place"] == "IN"]
         col = self.layout.column()
         col.row(align=True).prop(s, "kind", expand=True)
-        row = _line(col, context)
-        row.label(text="Color")
-        row.row(align=True).prop(s, "color", expand=True)
+        col.row(align=True).prop(s, "color", expand=True)
         if s.color == 'CUSTOM':
             col.prop(s, "custom", text="")
         col.prop(s, "brightness")

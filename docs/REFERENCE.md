@@ -287,7 +287,7 @@ The sub-panel **Light­ing** puts LEDs into the model, as the makers of light ki
 | Setting | What it does |
 |---|---|
 | **Dot, Strip, Spot** | The next LED: one LED, a bar of 36 x 6 mm, or a small flood light. |
-| **Color** | *Warm* (3000 K), *Cool* (6500 K) or *Custom*, a colour of your own. |
+| **Warm, Cool, Custom** | The colour of the light: 3000 K, 6500 K or a colour of your own. |
 | **Brightness** | 1.00 is one LED of a real light kit. |
 | **Skin** (off) | For LEDs in solid parts: a softer glow, and the part keeps its look in normal light. White turns warmer. |
 | **On** | Switches the selected LEDs off and on again; place, colour and brightness stay. |
@@ -297,7 +297,7 @@ The sub-panel **Light­ing** puts LEDs into the model, as the makers of light ki
 | **Night** | Dark surroundings and a brighter exposure. Off brings back world and exposure as before; what you changed meanwhile stays. |
 | **Select, Remove, Remove All** | Selects or removes the LEDs of the selected parts; the parts take their normal material again. |
 
-*Color*, *Bright­ness* and *Skin* count for the next LED. While LEDs, or parts with LEDs, are selected, they show and change those.
+Colour, *Bright­ness* and *Skin* count for the next LED. While LEDs, or parts with LEDs, are selected, they show and change those.
 
 **Place by Click:** a *Dot* goes into the middle of a trans­par­ent part, or onto the surface of any other object; with **Shift** it goes into a solid part too. A *Strip* lies on the surface you click, along the longer free way – a click on a ceiling lights the room. A *Spot* takes two clicks: where it stands and what it shines at. It shines 120° wide as a bare LED does, half as bright at 60° beside its axis; *Spot Size* in the light's own prop­er­ties makes it narrower. Each LED is one undo step. **Esc**, a right click or a second press of the button ends it.
 
