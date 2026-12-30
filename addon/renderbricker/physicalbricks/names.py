@@ -14,6 +14,8 @@ property - the material is the imported one again.
     clean(text)              every run of characters outside [A-Za-z0-9] -> one '_', outer '_' dropped
     physical_name_of(mb, name_of)   the PB name of a Mecabricks name; name_of(colour id) -> record name or None
     physical_name(material)  physical_name_of for a material, names from the colour records
+    today(mb, name_of)       a Mecabricks name with today's colour names in place of the former ones (FORMER)
+    automatic(material)      the material's name when it is one of ours, by today's or the former colour names
     name_physical(material)  stores the Mecabricks name and renames - only when the property is not there yet
     restore_name(material)   the stored name back, the property deleted
     duplicates(names=None)   what an importer made again: no stored name, its name another material's stored one
@@ -32,6 +34,9 @@ PREFIX = 'PB_'
 DIGITS = 4          # colour number first, 4 digits: every Mecabricks colour sorts in order also where names sort
                     # by character (bpy.data, Maya, file lists; the Outliner sorts naturally) - maintainer 28.11.2026
 _OUTSIDE = re.compile(r'[^A-Za-z0-9]+')
+# colours that carried the name of another one until 30.12.2026 (125, 213, 366 keep it; maintainer 22. and 29.12.2026):
+# a file saved before has the former name in its material names, where Dev writes the colour names
+FORMER = {121: 'Light_Orange', 195: 'Medium_Royal_Blue', 362: 'Transparent_Blue_Opal'}
 
 
 def clean(text):
@@ -51,6 +56,21 @@ def _colour_names(segment, ids, name_of):
     return all(clean(t) and clean(t) == clean(name_of(int(i)) or '') for t, i in zip(tokens, numbers, strict=False))
 
 
+def today(mb, name_of):
+    """Dev's name `mb` with name_of(id) in place of a colour's former name (FORMER); any other name as it is."""
+    dev = DEV_NAME.match(mb)
+    ids = [int(i) for i in dev.group(1).split(',')] if dev else []
+    if not any(i in FORMER for i in ids):
+        return mb
+    head = dev.group(0)                          # 'mb:<ids>:', or 'mb:<ids>' with nothing after it
+    segment, colon, part = mb[len(head):].partition(':')
+    names = segment.split(',')
+    for k, colour in enumerate(ids[:len(names)]):
+        if names[k] == FORMER.get(colour):
+            names[k] = name_of(colour) or names[k]
+    return head + ','.join(names) + colon + part
+
+
 def physical_name_of(mb, name_of, ids=None):
     """The PB name of the Mecabricks name `mb`: Nicolas' mb:<scope>:<part>:<ids> (part token: the part, with its scope
     when the scope is not 'o') or Dev's mb:<ids>[:<rest>] (part token: the rest); colour tokens name_of(id) or the
@@ -58,7 +78,7 @@ def physical_name_of(mb, name_of, ids=None):
     material of the user's). ids: the colour ids to name in place of those in `mb` (the same count, else ignored); the
     part token is still found with the name's own ids."""
     ids_given = ids
-    mb = SUFFIX.sub('', mb)
+    mb = today(SUFFIX.sub('', mb), name_of)
     nicolas = NICOLAS_NAME.match(mb)
     if nicolas:
         scope, part, ids = nicolas.groups()
@@ -89,14 +109,32 @@ def _name_ids(mb):
     return [int(i) for i in ids.split(',') if i.strip().isdigit()]
 
 
-def physical_name(material):
-    """physical_name_of(mb_name(material)) with the colour names of records.of(material, id); the ids through the
-    host's COLOUR_IDS (readers.overridden)."""
+def _record_name(material):
+    """name_of for a material: the names of records.of(material, id)."""
     def name_of(colour_id):
         record = records.of(material, colour_id)
         return record.get('name') if record else None
+    return name_of
+
+
+def physical_name(material):
+    """physical_name_of(mb_name(material)) with the colour names of records.of(material, id); the ids through the
+    host's COLOUR_IDS (readers.overridden)."""
     mb = mb_name(material)
-    return physical_name_of(mb, name_of, overridden(material, _name_ids(mb)))
+    return physical_name_of(mb, _record_name(material), overridden(material, _name_ids(mb)))
+
+
+def automatic(material):
+    """The material's name when it is one the library gives - physical_name, or that name with the former colour names
+    (FORMER: a file saved before), each also with _2, _3 ... -, else None: a name of the user's."""
+    mb = mb_name(material)
+    ids = overridden(material, _name_ids(mb))
+    name_of = _record_name(material)
+    for names in (name_of, lambda colour_id: FORMER.get(colour_id) or name_of(colour_id)):
+        ours = physical_name_of(mb, names, ids)
+        if ours and re.fullmatch(re.escape(ours) + r'(_\d+)?', material.name):
+            return material.name
+    return None
 
 
 def rename(material):
@@ -156,24 +194,25 @@ def restore_name(material):
 
 
 def _stored():
-    """{stored Mecabricks name: the first material in bpy.data.materials that stores it}"""
+    """{stored Mecabricks name, with today's colour names: the first material in bpy.data.materials that stores it}"""
     out = {}
     for material in bpy.data.materials:
         stored = material.get(MB_NAME)
-        if stored and stored not in out and COLOUR_COPY not in material:   # a host's recoloured copy: never a target
-            out[stored] = material
+        if stored and COLOUR_COPY not in material:                         # a host's recoloured copy: never a target
+            out.setdefault(today(stored, _record_name(material)), material)
     return out
 
 
 def duplicates(names=None):
     """[(duplicate, its PB material)]: a material without MB_NAME whose name another material stores - an importer
-    that looks its materials up by name made it again. names: only these candidates (None: every material)."""
+    that looks its materials up by name made it again (also where one of the two has a colour's former name). names:
+    only these candidates (None: every material)."""
     stored = _stored()
     if not stored:
         return []
     pool = bpy.data.materials if names is None else [bpy.data.materials.get(n) for n in names]
-    return [(m, stored[m.name]) for m in pool
-            if m is not None and not m.get(MB_NAME) and m.name in stored and stored[m.name] is not m]
+    pairs = [(m, stored.get(today(m.name, _record_name(m)))) for m in pool if m is not None and not m.get(MB_NAME)]
+    return [(m, target) for m, target in pairs if target is not None and target is not m]
 
 
 def merge_duplicates(names=None):

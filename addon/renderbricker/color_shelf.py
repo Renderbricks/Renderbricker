@@ -176,13 +176,16 @@ def colour_of(asset):
 
 # ---------------------------------------------------------------- placeholders from the Asset Browser
 PLACEHOLDER = "rb_color_placeholder"    # on every material of colors.blend (make_color_library.py) - kept on append
+# the assets of 121, 195 and 362 in 1.7.0 to 1.7.2, before these colours had a name of their own (30.12.2026, UPDATES #93)
+FORMER_ASSETS = frozenset(("70 Light Orange", "198 Medium Royal Blue", "176 Transparent Blue Opal"))
 
 
 def placeholder(material):
     """A material of colors.blend in the file: dragged from Blender's Asset Browser, which appends or links the asset
     (asset_import.cc) - the shelf never does. It carries only a viewport colour: grey in renders (a user's report on
     1.7.0). Known by its mark, by its library, or - appended from 1.7.0's colors.blend, which had no mark - by a name
-    of colors.json ("26 Black", Blender's .001 after it), which no Mecabricks or Physicalbricks material takes."""
+    of colors.json, today's or the former one ("26 Black", Blender's .001 after it), which no Mecabricks or
+    Physicalbricks material takes."""
     if material is None:
         return False
     if PLACEHOLDER in material:
@@ -191,7 +194,10 @@ def placeholder(material):
     if lib is not None:
         return _norm(bpy.path.abspath(lib.filepath)) == _load()["blend"]
     name = material.name
-    return name[:1].isdigit() and re.sub(r"\.\d{3}$", "", name) in _load()["by_name"]
+    if not name[:1].isdigit():
+        return False
+    name = re.sub(r"\.\d{3}$", "", name)
+    return name in _load()["by_name"] or name in FORMER_ASSETS
 
 
 def placeholder_parts(scene):
