@@ -52,7 +52,9 @@ def _frame_views(root_names):
     if bpy.app.background:
         return
     roots = [bpy.data.objects.get(n) for n in root_names]
-    parts = [o for r in roots if r is not None for o in [r] + list(r.children_recursive)]
+    below, parts = core.scale.children_map(), [r for r in roots if r is not None]
+    for ob in parts:                               # grows by the children of what is in it
+        parts += below.get(ob, ())
     if not parts:
         return
     view_layer = bpy.context.view_layer
