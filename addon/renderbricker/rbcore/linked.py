@@ -16,7 +16,8 @@ LINKED_LIB, LINKED_SRC = "rb_linked_lib", "rb_src"   # library.filepath as store
 LINKED_ABS = "rb_linked_abs"
 LINKED_KEYS = (copies.STAND_IN, LINKED_LIB, LINKED_SRC, LINKED_ABS)  # Remove leaves these on a stand-in that stays
 LINKED_CHANGED = [False]   # stand-ins were made, refreshed or assigned that the file on disk does not have yet
-LINKED_REPORT = {"parts": 0, "skipped": 0, "copies": 0, "finished": 0}      # of the last stand_ins call
+LINKED_REPORT = {"parts": 0, "skipped": 0, "copies": 0, "finished": 0}      # of the last stand_ins call (finished: the
+#                                                                           operator counts them, targets leaves them out)
 # on the mesh of a part that was subdivided in another scene and appended here: the name of its import there
 FINISHED = "rb_finished"
 
@@ -27,8 +28,8 @@ def is_finished(me):
 
 
 def settle_arrivals():
-    """A converted model that was linked or appended from another file (UPDATES #94) - after loading, after an arrival and
-    before Apply and Remove. Returns (meshes marked, objects removed).
+    """A converted model that was linked or appended from another file (UPDATES #94) - after loading, after an arrival
+    and before Apply and Remove. Returns (meshes marked, objects removed).
 
     Appended: the parts come as meshes of this file with their marks, but without their imports. Read as copies of
     this scene they were converted a second time and deleted with it, or took the colour of an import here that has
