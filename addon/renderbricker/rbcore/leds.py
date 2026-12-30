@@ -28,6 +28,7 @@ The lamp is the only source. Its part is its parent.
 The lamp's world scale is always 1, so its size fields are in the units of the file. A size the user changed by hand
 stays: the fields are only multiplied when the model's size changes."""
 import collections
+import functools
 import json
 import math
 import os
@@ -291,14 +292,16 @@ def unit_of(lamp):
     return unit_at(lamp.parent)
 
 
-def unit_at(part):
+def unit_at(part, file_unit=None):
+    """Blender units per millimetre at a part, an instanced model or nothing. file_unit: a function that gives the
+    file's size, when the caller asks for many lamps."""
     if part is not None and scale._is_part(part):
         return scale.unit([part])
     if part is not None and part.instance_type == 'COLLECTION' and part.instance_collection is not None:
         shown = next((o for o in part.instance_collection.all_objects if scale._is_part(o)), None)
         if shown is not None:                                   # the linked model may have another size than this file
             return scale.unit([shown]) * scale.unit([part])
-    return _file_unit()
+    return (file_unit or _file_unit)()
 
 
 def _file_unit():
@@ -347,9 +350,10 @@ def follow_size(factor=None):
     if not found:
         return 0
     n, scaled = 0, set()
+    file_unit, tops = functools.cache(_file_unit), functools.cache(scale.roots)      # looked for once, not per lamp
     for lamp in found:
         part = lamp.parent
-        unit = unit_at(part)
+        unit = unit_at(part, file_unit)
         old = state(lamp).get("unit", unit)
         if abs(unit - old) <= 1e-6 * old:
             continue
@@ -360,7 +364,7 @@ def follow_size(factor=None):
         if part is None:
             if factor is not None:
                 lamp.location = lamp.location * factor
-        elif scale._is_part(part) or _below_model(part):
+        elif scale._is_part(part) or _below_model(part, tops()):
             lamp.scale = [v / f for v in lamp.scale]
         set_state(lamp, unit=unit)
         curves = [c for c in _curves(lamp.data, "energy") if c.as_pointer() not in scaled]      # lamps may share an action
@@ -371,9 +375,12 @@ def follow_size(factor=None):
     return n
 
 
-def _below_model(ob):
-    """An Empty of the import (set_size scales it with the model), not an object of the user."""
-    return any(ob == top or ob in top.children_recursive for top in scale.roots())
+def _below_model(ob, tops=None):
+    """An Empty of the import (set_size scales it with the model), not an object of the user. tops: scale.roots()."""
+    tops = scale.roots() if tops is None else tops
+    while ob is not None and ob not in tops:
+        ob = ob.parent
+    return ob is not None
 
 
 # ------------------------------------------------------------------------------------------------------------- a new lamp

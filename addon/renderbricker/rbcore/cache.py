@@ -688,10 +688,11 @@ def override_materials():
     shows one where the original's slot is empty.
     Returns the number of copies."""
     n = 0
-    for me in bpy.data.meshes:
-        if me.override_library is None or me.library is not None or not me.get("rb_original"):
+    local = {m.name: m for m in bpy.data.meshes if m.library is None}       # a search per copy: 5 s on Dungeon (#96)
+    for me in local.values():
+        if me.override_library is None or not me.get("rb_original"):
             continue
-        orig = bpy.data.meshes.get((me["rb_original"], None))
+        orig = local.get(me["rb_original"])
         if orig is None:
             continue
         for i, mt in enumerate(orig.materials):

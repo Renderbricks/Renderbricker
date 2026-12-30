@@ -15,6 +15,7 @@ never changed; Renderbricker's copies are children of the root and move with it.
     mb_name(m)         the Mecabricks name: the one Physicalbricks stored, else the name (a copy for MMUA: its original's)
     mb_materials()     the Mecabricks materials (not mb:nodes) with a node tree
     scale_nodes(m)     Nicolas' Scale value nodes of a material
+    children_map()     {object: its children} of the file, in one pass
     roots()            {root: [its parts]} over all scenes
     unit(parts)        the median world scale of parts
     file_real()        the size of the file's models, None without any
@@ -158,10 +159,20 @@ def _is_part(ob):
                for s in ob.material_slots)
 
 
-def _model_only(ob, memo):
+def children_map():
+    """{object: [its children]} of the whole file. Object.children looks through every object of the file for each
+    object asked: Dungeon with 28,261 objects took three minutes to open, and as long for an Undo (UPDATES #96)."""
+    out = {}
+    for ob in bpy.data.objects:
+        if ob.parent is not None:
+            out.setdefault(ob.parent, []).append(ob)
+    return out
+
+
+def _model_only(ob, memo, below):
     """ob and everything below it is a Mecabricks part or an object that carries nothing but parts (the import Empty,
     a sub-assembly Empty) - a user's turntable, rig or lamp holder is not (branch review, finding 1). Renderbricker's
-    own LEDs (leds.py) hang below their parts and are passed over."""
+    own LEDs (leds.py) hang below their parts and are passed over. below: children_map()."""
     key = ob.name
     if key not in memo:
         if ob.type == 'MESH':
@@ -170,7 +181,7 @@ def _model_only(ob, memo):
             ok = True
         else:
             ok = False
-        memo[key] = ok and all(_model_only(c, memo) for c in ob.children if LED_KEY not in c)
+        memo[key] = ok and all(_model_only(c, memo, below) for c in below.get(ob, ()) if LED_KEY not in c)
     return memo[key]
 
 
@@ -178,12 +189,12 @@ def roots():
     """{model root: [its parts]} - every local object of the file (all scenes), hidden ones included. The root is
     the highest ancestor under which there is nothing but the model; a user's object above it stays out."""
     out = {}
-    memo = {}
+    memo, below = {}, children_map()
     for ob in bpy.data.objects:
         if ob.library is not None or not _is_part(ob):
             continue
         top = ob
-        while top.parent is not None and top.parent.library is None and _model_only(top.parent, memo):
+        while top.parent is not None and top.parent.library is None and _model_only(top.parent, memo, below):
             top = top.parent
         out.setdefault(top, []).append(ob)
     return out
