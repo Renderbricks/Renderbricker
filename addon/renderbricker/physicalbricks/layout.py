@@ -19,7 +19,7 @@ rows, the gaps 40 / 40 / 40) on Blender's grid; the links run straight, no room 
     frame_width(content, need)   a frame's width on the grid around columns `content` wide, and their offset
     place(tree)            the step frames sized and placed anew, every node of the network in its step's frame, in
                            the columns and rows of order.columns / order.rows; never raises (an error is printed)
-    current(tree)          the network's outer frame carries the current layout version
+    current(tree)          the network's outer frame carries the current layout version and this library's mark
 
 The design grid (part 4c, task 7g, 12.11.2026 - the maintainer: „Im Grafik Design achtet man auf ein ordentliches
 Gestaltungsraster mit ausgerichteten Flächen und Schriften“), the same rules in the library's groups (Renderbricks R&D,
@@ -75,7 +75,7 @@ import re
 import bpy
 
 from . import host, order
-from .constants import AVAILABLE, FRAME_LABEL, LAYOUT, LAYOUT_VERSION, NET
+from .constants import AVAILABLE, BUILT, FRAME_LABEL, LAYOUT, LAYOUT_VERSION, LIBRARY_STATE, NET
 
 STEP = 'rb_phys_step'          # on a step frame: the step's fixed number 1-6
 TITLE = 'rb_phys_title'        # on a frame of the network: its title, the first line of its text (ruling G3)
@@ -263,6 +263,7 @@ def layout(tree, made):
     frame[NET] = True
     if _guarded(tree, _lay_new, tree, made):
         frame[LAYOUT] = LAYOUT_VERSION
+        frame[BUILT] = LIBRARY_STATE
 
 
 def _lay_new(tree, made):
@@ -291,9 +292,10 @@ def _guarded(tree, work, *args):
 
 def current(tree):
     """The network of this tree carries the current layout (its outer frame's LAYOUT is LAYOUT_VERSION; a frame
-    without it is of layout 1, library part 4). False for a tree without an outer frame."""
+    without it is of layout 1, library part 4) and was built by this library (BUILT; a frame without it: by one before
+    REVISION 10). False for a tree without an outer frame."""
     outer = _outer(tree)
-    return outer is not None and outer.get(LAYOUT, 1) == LAYOUT_VERSION
+    return outer is not None and outer.get(LAYOUT, 1) == LAYOUT_VERSION and outer.get(BUILT) == LIBRARY_STATE
 
 
 def _outer(tree):
