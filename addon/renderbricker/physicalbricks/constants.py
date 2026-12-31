@@ -232,6 +232,22 @@ FRAME_LABEL = 'Physical network (records, Cycles reference; Eevee follows)'
 LAYOUT_VERSION = 4
 LAYOUT = 'rb_phys_layout'
 
+
+def _library_state():
+    folder = os.path.dirname(os.path.abspath(__file__))
+    parts = []
+    for name in ('VERSION', 'REVISION'):
+        with open(os.path.join(folder, name), encoding='utf-8') as handle:
+            parts.append(handle.read().strip())
+    return ' r'.join(parts)
+
+
+# the library that built a network ('1.4.6 r9'), written on its outer frame beside LAYOUT: a file whose networks all come
+# from this library opens as it is; one of another library's gets them rebuilt, once - new colour values, a changed
+# network (switch.upgrade_on_load)
+BUILT = 'rb_phys_built'
+LIBRARY_STATE = _library_state()
+
 # the mark part 4b's traces left on a node tree ('<layout>:<major>.<minor>' of the Blender that laid them); files of
 # that branch carry it, and network.remove_network deletes it with the network
 OLD_TRACES = 'rb_phys_traces'

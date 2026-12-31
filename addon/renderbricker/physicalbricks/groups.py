@@ -3,6 +3,7 @@
 of files of the first physical version.
 
 Part of Physicalbricks (see __init__.py)."""
+import functools
 import os
 import re
 
@@ -30,6 +31,11 @@ DISPERSION_SCALE = 'Transmission Dispersion Scale'
 NO_DISPERSION = 'RB_PHYS_NO_DISPERSION'   # environment, run 144's refactor gate only: wire, but Dispersion Scale 0
 
 
+def own_group(name):
+    """The file's own node group of that name - never a linked model's, which cannot be changed here."""
+    return bpy.data.node_groups.get((name, None))
+
+
 def wire_dispersion(tree=None):
     """Dispersion of the glass (group version 37): built with 5.3 the link is there already; Blender 5.0-5.2
     (physical.blend opens there too) have no dispersion sockets. Where this Blender has them, the glass marked
@@ -37,7 +43,7 @@ def wire_dispersion(tree=None):
     and 'Transmission Dispersion Scale' 1 (Cauchy IOR per wavelength from the Abbe number, bsdf_microfacet.h
     bsdf_glass_ior; 0 = none). True when wired, False where there is nothing to wire (older Blender, no marked
     glass). tree: rb_phys_transparent of the file by default."""
-    tree =tree or bpy.data.node_groups.get(CLASS_GROUPS['transparent'])
+    tree = tree or own_group(CLASS_GROUPS['transparent'])
     glass = [n for n in tree.nodes if n.get(DISPERSION_MARK)] if tree is not None else []
     if not glass or DISPERSION_ABBE not in glass[0].inputs:
         return False
@@ -81,7 +87,7 @@ def rename_old_prefix():
     renamed = 0
     for old in [g for g in bpy.data.node_groups if g.name.startswith(OLD_PREFIX) and g.library is None]:
         name = PREFIX + old.name[len(OLD_PREFIX):]
-        new = bpy.data.node_groups.get(name)
+        new = own_group(name)
         if new is None:
             old.name = name
         else:
@@ -102,7 +108,9 @@ def rename_old_prefix():
 def load_groups():
     """rb_phys_* in this file at the add-on's version; appended copies of groups the file already has
     (mb_base_solid.001 ...) are mapped onto the file's own and removed. The glass gets its dispersion where this
-    Blender has it (wire_dispersion) - also in a file whose groups are current but were saved by an older Blender."""
+    Blender has it (wire_dispersion) - also in a file whose groups are current but were saved by an older Blender.
+    Blender does not save a group no material uses, so a reopened file lacks some: only those are brought then, and
+    nothing that is there moves. The groups of a linked model stay out of it (own_group)."""
     rename_old_prefix()
     names = library_groups()
     if groups_current():
@@ -113,43 +121,43 @@ def load_groups():
     # older versions make way – the class groups and every shared rb_phys_* sub-group the library brings (glitter
     # layer, flake normal, particle cells, object space): left in place, the appended class groups would be remapped
     # onto the file's stale sub-groups
-    with bpy.data.libraries.load(LIBRARY, link=False) as (data_from, data_to):
-        shipped = [n for n in data_from.node_groups if n.startswith('rb_phys_')]
-    replaced = sorted(set(names) | set(shipped))
+    replaced = sorted(set(names) | set(shipped_groups())) if groups_outdated() else []
     for n in replaced:
-        old = bpy.data.node_groups.get(n)
+        old = own_group(n)
         if old is not None:
             old.name = n + ' (old)'
     before = set(bpy.data.node_groups)
     with bpy.data.libraries.load(LIBRARY, link=False) as (data_from, data_to):
-        data_to.node_groups = [n for n in names if n in data_from.node_groups]
-    for group in [g for g in bpy.data.node_groups if g not in before]:
+        data_to.node_groups = [n for n in names if n in data_from.node_groups and own_group(n) is None]
+    arrived = [g for g in bpy.data.node_groups if g not in before]
+    for group in list(arrived):
         match = re.match(r'^(.*)\.\d{3}$', group.name)
-        own = bpy.data.node_groups.get(match.group(1)) if match else None
-        if own is not None and own not in [g for g in bpy.data.node_groups if g not in before]:
+        own = own_group(match.group(1)) if match else None
+        if own is not None and own not in arrived:
             group.user_remap(own)
+            arrived.remove(group)
             bpy.data.node_groups.remove(group)
     for n in replaced:
-        old = bpy.data.node_groups.get(n + ' (old)')
-        if old is not None and bpy.data.node_groups.get(n) is not None:
-            remap_by_name(old, bpy.data.node_groups[n])
+        old = own_group(n + ' (old)')
+        if old is not None and own_group(n) is not None:
+            remap_by_name(old, own_group(n))
             bpy.data.node_groups.remove(old)
         elif old is not None:                          # not brought along this time: keep the file's own
             old.name = n
     for n in names:
-        g = bpy.data.node_groups.get(n)
+        g = own_group(n)
         if g is not None:
             g.use_fake_user = False
     wire_dispersion()
-    return all(bpy.data.node_groups.get(n) is not None for n in names)
+    return all(own_group(n) is not None for n in names)
 
 def remap_by_name(old, new):
     """Every group node of the file that uses old gets new, its links and values carried by socket name.
     ID.user_remap alone keeps a node's values by socket identifier, and identifiers are numbered in the order the
     inputs were made: when a group's inputs change (speckle, version 17), the values of a node the network builder does
     not rebuild - a material that is no mb: material any more - landed on other inputs."""
-    trees = [m.node_tree for m in bpy.data.materials if m.node_tree is not None]
-    trees += [g for g in bpy.data.node_groups if g != old and g != new]
+    trees = [m.node_tree for m in bpy.data.materials if m.node_tree is not None and m.library is None]
+    trees += [g for g in bpy.data.node_groups if g != old and g != new and g.library is None]
     for tree in trees:
         for node in [x for x in tree.nodes if x.type == 'GROUP' and x.node_tree == old]:
             swap_tree(tree, node, new)
@@ -245,9 +253,24 @@ def solid_random_walk_group():
     return group
 
 def groups_current():
-    """Every physical group of this file is at the add-on's version."""
-    return all((g := bpy.data.node_groups.get(n)) is not None and g.get('rb_phys_version', 0) >= PHYS_VERSION
-               for n in library_groups())
+    """Every physical group the library ships is in this file, at the add-on's version."""
+    return all(own_group(n) is not None for n in library_groups()) and not groups_outdated()
+
+
+@functools.lru_cache(maxsize=1)
+def shipped_groups():
+    """Every rb_phys_* group physical.blend holds: library_groups() and the sub-groups they share."""
+    with bpy.data.libraries.load(LIBRARY, link=False) as (data_from, _data_to):
+        return tuple(n for n in data_from.node_groups if n.startswith(PREFIX))
+
+
+def groups_outdated():
+    """The library's groups this file holds in an older version. A group the file does not hold is not outdated:
+    Blender leaves out what no material uses when it saves."""
+    if not AVAILABLE or not os.path.isfile(LIBRARY):
+        return []
+    held = [g for g in map(own_group, sorted({*library_groups(), *shipped_groups()})) if g is not None]
+    return [g.name for g in held if g.get('rb_phys_version', 0) < PHYS_VERSION]
 
 
 def library_groups():

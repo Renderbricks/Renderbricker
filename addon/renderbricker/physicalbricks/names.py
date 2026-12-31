@@ -197,7 +197,7 @@ def _stored():
     """{stored Mecabricks name, with today's colour names: the first material in bpy.data.materials that stores it}"""
     out = {}
     for material in bpy.data.materials:
-        stored = material.get(MB_NAME)
+        stored = material.get(MB_NAME) if material.library is None else None
         if stored and COLOUR_COPY not in material:                         # a host's recoloured copy: never a target
             out.setdefault(today(stored, _record_name(material)), material)
     return out
@@ -206,12 +206,13 @@ def _stored():
 def duplicates(names=None):
     """[(duplicate, its PB material)]: a material without MB_NAME whose name another material stores - an importer
     that looks its materials up by name made it again (also where one of the two has a colour's former name). names:
-    only these candidates (None: every material)."""
+    only these candidates (None: every material). The materials of a linked model are no duplicates."""
     stored = _stored()
     if not stored:
         return []
     pool = bpy.data.materials if names is None else [bpy.data.materials.get(n) for n in names]
-    pairs = [(m, stored.get(today(m.name, _record_name(m)))) for m in pool if m is not None and not m.get(MB_NAME)]
+    pairs = [(m, stored.get(today(m.name, _record_name(m)))) for m in pool
+             if m is not None and m.library is None and not m.get(MB_NAME)]
     return [(m, target) for m, target in pairs if target is not None and target is not m]
 
 

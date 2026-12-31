@@ -17,7 +17,7 @@ from .constants import (
     NET,
     OWN_LINKS,
 )
-from .groups import groups_current, load_groups, rename_old_prefix
+from .groups import groups_outdated, load_groups, rename_old_prefix, wire_dispersion
 from .layout import NOTE, current
 from .names import duplicates, merge_duplicates, name_physical, restore_name
 from .network import build_network, remove_network, revert_v1
@@ -44,9 +44,9 @@ def understood(material):
 
 def switchable(material):
     """A Mecabricks material the switch takes: mb_name starts with 'mb:', is not 'mb:nodes', does not start with
-    'mb:dust', and the material has a tree."""
+    'mb:dust', the material has a tree and is the file's own (a linked one is switched in its own file)."""
     name = mb_name(material)
-    return (name.startswith('mb:') and name != 'mb:nodes' and not name.startswith('mb:dust')
+    return (material.library is None and name.startswith('mb:') and name != 'mb:nodes' and not name.startswith('mb:dust')
             and material.node_tree is not None)
 
 
@@ -68,9 +68,9 @@ def current_mode():
 
 
 def layouts_current():
-    """Every material that holds a network carries the current layout (layout.current: layout 3, the order of part
-    4c - texts, widths, hidden inputs and the step frames, written only when a network is built)."""
-    return all(current(m.node_tree) for m in bpy.data.materials if _holds_network(m))
+    """Every own material that holds a network carries the current layout and was built by this library
+    (layout.current)."""
+    return all(current(m.node_tree) for m in bpy.data.materials if m.library is None and _holds_network(m))
 
 
 def switch_to(mode):
@@ -103,7 +103,10 @@ def upgrade_on_load(_dummy=None):
     until the user switched modes by hand. And the leftovers of the Eevee raytracing switch go (2.1.17.46-.64).
     A network of an older layout (part 4: no LAYOUT on its outer frame; part 4b: layout 2, with its taps and trace
     reroutes) is rebuilt the same way, once: layout 3, the order of part 4c, with its labels, widths and hidden
-    inputs, is written only when a network is built.
+    inputs, is written only when a network is built. So is a network another library state built
+    (constants.BUILT): its colour values may be older. A file whose networks are all of today opens as it is
+    (reopening one built every material again until REVISION 9: 95 s with 3298 parts); only what came into it without a
+    network gets one (reconcile), and the glass its dispersion when an older Blender saved the file.
     First the old prefix mb_phys_* of groups and keys becomes rb_phys_* - in every mode: a file in mode Mecabricks
     keeps on its nodes what the way back to Physical needs (SAVED). Below Blender 5.0 nothing switches: the 5.x
     groups of physical.blend do not load there (constants.AVAILABLE)."""
@@ -113,7 +116,12 @@ def upgrade_on_load(_dummy=None):
         return
     if not any(getattr(host.settings_of(s), 'material_system', '') == 'PHYSICAL' for s in bpy.data.scenes):
         return
-    if not has_import() or (groups_current() and layouts_current()):
+    if not has_import():
+        return
+    if layouts_current() and not groups_outdated():
+        wire_dispersion()
+        if reconcilable():
+            reconcile()
         return
     set_material_system('PHYSICAL')
     move_fixed_glow()
@@ -278,6 +286,11 @@ def set_material_system_steps(mode, surface=None, settings=None):
     merge_duplicates()
     # the materials of the start, taken before the loop: a host hook that adds a material changes no iteration
     materials = [m for m in bpy.data.materials if switchable(m)]
+    linked = sum(1 for m in bpy.data.materials if m.library is not None and mb_name(m).startswith('mb:')
+                 and _holds_network(m) != physical and understood(m))
+    if linked:
+        print(f"Physicalbricks: {linked} linked material{'s stay as they are' if linked > 1 else ' stays as it is'} - "
+              "switched in the file of the model")
     total = len(materials)
     own = []
     yield 0, total

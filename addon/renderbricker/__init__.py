@@ -24,12 +24,14 @@ if "props" in locals():
     # where a module new in this version (materials_ui over 1.3.0) is missing - the import below loads it
     for _n in ("collection_list", "common", "hyphens", "importer", "props", "render", "camera_ui", "logfile",
                "widgets", "convert", "operators", "guide", "mmua", "mb_colors", "materials_ui", "panels", "edit",
-               "load_bar", "scale_ui", "legacy", "updates", "color_overrides", "color_shelf", "lighting", "lighting_ui"):
+               "load_bar", "scale_ui", "legacy", "updates", "color_overrides", "color_shelf", "color_drop", "lighting",
+               "lighting_ui"):
         if _n in globals():
             importlib.reload(globals()[_n])
 from . import (collection_list, common, hyphens, import_watch, importer, props, render, camera_ui, logfile, widgets, convert,
                operators, guide, mmua, mb_colors, materials_ui, panels, edit, load_bar, scale_ui, legacy, updates)  # noqa: F401 mb_colors: only for the reload list above
 from . import color_overrides, color_shelf       # the Color Shelf (UPDATES #82)
+from . import color_drop                          # colours dragged from the Asset Browser (UPDATES #88)
 from . import lighting, lighting_ui              # Lighting: LEDs in the model (UPDATES #95)
 from . import physicalbricks        # the vendored library (UPDATES #59): not in the reload list, not in OWNER
 
@@ -85,7 +87,7 @@ classes = (props.MECSUB_Problem, props.MECSUB_CollectionItem, props.MECSUB_Setti
            materials_ui.MECSUB_OT_material_system, materials_ui.MECSUB_OT_materials_reconcile,
            materials_ui.MECSUB_OT_mmua_reconcile, materials_ui.MECSUB_OT_pb_colors,
            scale_ui.MECSUB_OT_real_dimensions,
-           *updates.CLASSES, panels.MECSUB_OT_support, panels.MECSUB_PT_panel, *color_shelf.CLASSES, materials_ui.MECSUB_PT_print,
+           *updates.CLASSES, panels.MECSUB_OT_support, panels.MECSUB_PT_panel, *color_shelf.CLASSES, *color_drop.CLASSES, materials_ui.MECSUB_PT_print,
            materials_ui.MECSUB_PT_parts_jitter, operators.MECSUB_OT_move_cache, operators.MECSUB_OT_copy_cache, operators.MECSUB_OT_cache_after_save,
            operators.MECSUB_OT_cache_switch, operators.MECSUB_OT_render_scene, render.MECSUB_OT_render, panels.MECSUB_PT_about,
            guide.MECSUB_OT_guide_start, guide.MECSUB_OT_guide_nav, guide.MECSUB_OT_guide_exit, props.MECSUB_OT_level_confirm,
@@ -216,7 +218,8 @@ HANDLERS = ((bpy.app.handlers.depsgraph_update_post, _engine_watch),
             (bpy.app.handlers.load_post, _wrap_on_load),                          # the import's load bar
             (bpy.app.handlers.load_post, mmua.on_load),                           # MMUA's copies in order
             (bpy.app.handlers.load_post, scale_ui.on_load),                       # Real Dimensions: the file's size
-            (bpy.app.handlers.undo_post, scale_ui.on_undo), (bpy.app.handlers.redo_post, scale_ui.on_undo))
+            (bpy.app.handlers.undo_post, scale_ui.on_undo), (bpy.app.handlers.redo_post, scale_ui.on_undo),
+            *color_drop.HANDLERS)                                                 # a drop from the Asset Browser (#88)
 
 
 _NOTICE_ONLY = [False]          # an old Renderbricker or another copy found: only legacy's notice (UPDATES #80)
@@ -307,6 +310,7 @@ def unregister():
         if fn in lst:
             lst.remove(fn)
     import_watch.forget()
+    color_drop.forget()
     mmua.forget()
     scale_ui.forget()
     del bpy.types.Scene.mecsub, bpy.types.Scene.mecsub_led
