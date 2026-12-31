@@ -22,7 +22,7 @@ from bpy.app.handlers import persistent
 
 from . import color_overrides as co
 from . import color_shelf as cs
-from . import materials_ui
+from . import materials_ui, mmua
 
 DROPS = ("OBJECT_OT_drop_named_material", "UI_OT_drop_material")     # onto a part in the 3D view, onto a material slot
 WAIT = 0.2                      # seconds between two looks while Apply or a switch runs
@@ -97,8 +97,9 @@ def _sweep():
 
 
 def _is_part(ob):
-    return ob is not None and (co._first_source(ob) is not None
-                               or (materials_ui.mmua.mode(bpy.context.scene) and ob.type == 'MESH'))
+    """A Mecabricks part, also one that shows MMUA's copies."""
+    return ob is not None and (co._first_source(ob) is not None or any(
+        s.material is not None and mmua.is_copy(s.material) for s in ob.material_slots))
 
 
 def take():
