@@ -284,6 +284,14 @@ The sub-panel **Light­ing** puts LEDs into the model, as the makers of light ki
 
 *Sev­en­teen LEDs, placed as a light kit places them, with* Night *on. Model: Jazz Club by stephan3321 on Mecabricks.*
 
+![The Italian Riviera by day and with twelve LEDs at night, the same camera](images/tutorial/TI_lighting_day_night.webp)
+
+*The same view by day and with twelve LEDs, placed after the guide of a light kit for the real set: lamps, rooms, shops and the lantern in the boat.*
+
+![The lantern in the boat: a Dot in a transparent orange part](images/tutorial/TI_lighting_boat.webp)
+
+*A* Dot *in a trans­par­ent orange part: the LED lights the boat and the fisherman. Model:* [Italian Riviera](https://www.mecabricks.com/en/models/qxv4E8VdadJ) *by Nicolas 'Scrubs' Jarraud on Mecabricks.*
+
 | Setting | What it does |
 |---|---|
 | **Dot, Strip, Spot** | The next LED: one LED, a bar of 36 x 6 mm, or a small flood light. |
