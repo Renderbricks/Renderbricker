@@ -22,6 +22,9 @@ Ren­der­bricker is an inde­pen­dent add-on, not an offi­cial Mecabricks pro
 
 ![In a new file: Clear Scene (1) above Import from Mecabricks – Blender's start scene with its cube, camera and light](images/tutorial/T01b_clear_scene.webp)
 
+Light in the model? Select the trans­par­ent part of a lamp, open **Light­ing** at the foot of the panel, press **LED in
+Selected Parts** and switch on **Night** – see [Light­ing](TUTORIAL.md#lighting-leds-in-the-model).
+
 Large scene? Use **Convert Head­less** instead of step 5: the con­ver­sion runs in a ter­mi­nal and
 writes `<scene>_subdiv_<version>.blend` next to your scene, which stays unchanged. Its ques­tion has
 *Close Blender now and open the result when it is done* ticked: Blender closes, and the result opens
