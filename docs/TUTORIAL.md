@@ -16,13 +16,13 @@ column at 2x); made with the scripts in _CLAUDE_/scripts/tutorial (local). -->
 **What you will learn:** con­vert­ing a Mecabricks scene so that round shapes render round and sharp
 edges stay sharp; check­ing and com­par­ing the result; ren­der­ing it with your own camera or the
 render camera; keeping the cache file with the scene; con­vert­ing large scenes in the back­ground;
-and going back to the plain import.
+going back to the plain import; and, in *Going further*, new mate­ri­als and colours and LEDs in the model.
 
 **You need:** Blender 4.5 LTS or newer, the Mecabricks Lite or Advanced add-on and Ren­der­bricker ([Step 0](#step-0-install-renderbricker)). The example is the
 [*Italian Riviera*](https://www.mecabricks.com/en/models/qxv4E8VdadJ) by Nicolas 'Scrubs' Jarraud:
 3297 parts of 810 dif­fer­ent kinds.
 
-**Time:** about 15 minutes; the con­ver­sion itself takes about four minutes for this scene.
+**Time:** about 15 minutes; the con­ver­sion itself takes about two minutes for this scene.
 
 **The times in this tuto­rial** were mea­sured on this com­puter – yours will differ:
 
@@ -36,7 +36,7 @@ and going back to the plain import.
 | Scene files | on an external USB hard disk (WD Elements) – loading and saving are faster on an SSD |
 
 The con­ver­sion runs on the pro­ces­sor: Ren­der­bricker starts one Blender process per two cores, as many
-as the free memory allows – here eleven. The graph­ics card only matters for rendering.
+as the free memory allows – here twelve. The graph­ics card only matters for rendering.
 
 **Four words used below:**
 
@@ -178,8 +178,8 @@ with level 1, and F12 switches to level 2 only while it renders.
 ![Apply running: progress bar (1) and Esc to cancel (2)](images/tutorial/T04_apply_progress.webp)
 
 A progress bar shows the parts done and the time left (1); **Esc** cancels (2). Blenders in the
-back­ground share the work – for the Italian Riviera eleven of them con­verted the 810 parts in
-242 seconds, with the scene on the exter­nal disk. At the end the scene is saved.
+back­ground share the work – for the Italian Riviera twelve of them con­verted the 810 parts in
+123 seconds. At the end the scene is saved.
 
 ![After Apply: the summary (1), Subdivision: ON (2) and the cache file (3)](images/tutorial/T05_apply_result.webp)
 
@@ -509,7 +509,8 @@ new colour; nothing has to be con­verted again.
 1. **Color Shelf** opens the shelf, and its sub-panel at the foot of the panel; the ✕ in the sub-panel's header
    closes both.
 2. The tiles, in the order of the colour library on the Ren­der­bricks website. Select a part and click a tile, or
-   drag a tile onto a part.
+   drag a tile onto a part. The same colours are in Blender's Asset Browser, library *Ren­der­bricker Colors*, and can
+   be dragged from there too.
 3. Here a part of the yellow house was selected and *Medium Azur* clicked with **Apply to: Same Color**: every
    part of that colour took it – the whole house.
 
@@ -529,6 +530,60 @@ A right click on a tile offers the same for that colour:
 Each click is one undo step. The colours stay through Apply, the cache file, *Convert Head­less* and *Save Render
 Scene*; *Mecabricks* and *MMUA* show the imported colours. Blender 5.0 or newer. All details:
 [Ref­er­ence – Color Shelf](REFERENCE.md#color-shelf).
+
+### Lighting: LEDs in the model
+
+The sub-panel **Light­ing** at the foot of the panel puts LEDs into the model, as the makers of light kits do with real
+sets: into lamps and lanterns, under ceil­ings, beside things that should be lit. Solid parts need *Phys­i­cal­bricks*
+and Cycles to glow (Blender 5.0 or newer), so switch **Mate­ri­als** first.
+
+![The Italian Riviera by day and with twelve LEDs at night, the same camera](images/tutorial/TI_lighting_day_night.webp)
+
+**Light a lamp**
+
+![A lamp to be lit: its transparent part selected (1), Dot and Warm (2), Brightness (3), LED in Selected Parts (4), Place by Click (5), Night (6)](images/tutorial/TI_lighting_select.webp)
+
+1. Select the trans­par­ent part of a lamp or lantern (1). Several parts can be selected at once.
+2. Open **Light­ing**. Leave **Dot** and **Warm** (2) and **Bright­ness** (3) at 1.00 – one LED of a real light kit.
+3. Press **LED in Selected Parts** (4). The LED sits in the middle of the part.
+4. Switch on **Night** (6). The sur­round­ings get dark and the expo­sure rises; by day an LED is hardly seen, as in
+   reality.
+5. Look at it with **Cycles** in the view­port, or press F12.
+
+![The lantern in the boat: a Dot in a transparent orange part](images/tutorial/TI_lighting_boat.webp)
+
+**Light a room**
+
+1. Choose **Strip** and press **Place by Click** (5 in the picture above).
+2. Turn the view until you see the ceiling from below and click on it. The bar lies along the longer free way. Every
+   click sets one more.
+3. **Esc** or a right click ends it.
+
+**Light a wall or a sign**
+
+1. Choose **Spot** and press **Place by Click**.
+2. The first click sets where the light stands, the second what it shines at.
+
+**Change, switch off, remove**
+
+![Seven LEDs at Night in the Cycles viewport: Brightness (1), On (2) and LED Visible (3) of the selected one, Night (4), the number of LEDs (5), Select, Remove and Remove All (6)](images/tutorial/TI_lighting_panel.webp)
+
+- Select an LED, or the part it sits in: colour, **Bright­ness** (1) and **Skin** now show and change this one. **On**
+  (2) switches it off and keeps its place; **LED Visible** (3) shows the LED itself to the camera.
+- **Remove** takes the selected ones out, **Remove All** in this sub-panel all of them (6); the parts have their normal
+  mate­rial again. Every action is one undo step.
+- **Night** (4) off brings your world and your expo­sure back.
+
+**Check:** the sub-panel counts the LEDs (5). If it says that one is blocked – a stud or a brick is in front of it –,
+**Show** selects it: move it by hand or click beside it.
+
+**Solid parts** can glow too: in a white or yellow part the light shines through the plastic, and **Skin** makes the
+glow softer. Black, metal and pearl let no light through; the panel says so.
+
+**Noise at night:** the noise thresh­old of Cycles does not know how bright *Night* shows the picture, so dark areas
+can stay grainy. Use a lower thresh­old or more samples for the final picture – the night pic­tures here have 2048 samples.
+
+All details: [Ref­er­ence – Light­ing](REFERENCE.md#lighting).
 
 ### Edges: Shader or Bevel
 
@@ -571,6 +626,12 @@ and *Remove All* puts the parts back on their linked meshes. The linked file is 
 a library over­ride stay as they are; the summary counts them. All details:
 [Ref­er­ence – Linked Models](REFERENCE.md#linked-models).
 
+### A converted model in another scene
+
+*File → Append* and *File → Link* bring a con­verted model into another scene, with its mate­ri­als – also into a
+Blender without Renderbricker. It counts as fin­ished there: Apply leaves it as it is. A scene con­verted with
+Ren­der­bricker 1.7.2 or older needs **Apply** and a save once before, see [Trou­bleshoot­ing](TROUBLESHOOTING.md).
+
 ---
 
 ## Summary
@@ -579,6 +640,7 @@ a library over­ride stay as they are; the summary counts them. All details:
 - The **stud icon** in the list shows a col­lec­tion's studs with their logo, plain or not at all – a back­ground
   without studs needs less memory.
 - In *Phys­i­cal­bricks*, the **Color Shelf** gives parts any of 246 colours with a click.
+- **Light­ing** puts LEDs into parts or onto the model; **Night** shows them in the dark.
 - **Apply** smooths every part once; all bricks of that part share the copy.
 - **Sub­di­vi­sion ON/OFF** com­pares with the import, **Check** finds prob­lems before you render.
 - **F12** renders at the render level; the **render camera** gives quick pic­tures without touch­ing

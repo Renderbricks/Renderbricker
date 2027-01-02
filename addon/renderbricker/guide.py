@@ -187,11 +187,19 @@ GUIDE = (
         "In Physicalbricks, the switch Color Shelf below the material buttons shows all 246 colours as tiles in a "
         "shelf below the 3D view, also colours Mecabricks does not have. Click a tile to colour the selected "
         "parts, or drag it onto a part. Apply to: Selection, or Same Color for every part of that colour. Show, "
-        "Group and Search in the sidebar narrow the tiles; right click on a tile: Reset Color.",
+        "Group and Search in the sidebar narrow the tiles; right click on a tile: Reset Color. The same colours can be "
+        "dragged from Blender's Asset Browser.",
+        "Lighting, the sub-panel below, puts LEDs into the model. Select a part and press LED in Selected Parts, or "
+        "press Place by Click and click on the model: Dot is one LED, Strip a bar, Spot a small flood light - its "
+        "first click sets where it stands, the second what it shines at.",
+        "Transparent parts show their LED; solid parts glow by themselves, in Physicalbricks and Cycles. Night makes "
+        "the surroundings dark, so that the LEDs show; switched off, everything is as before.",
         "In MMUA, SSS Depth sets how deep light goes into the plastic of all solid parts at once (10 % at first).",
         "Remove takes the scene back to the plain import.",
         "Save As under another name or folder: Renderbricker asks whether to move or copy the cache file, so "
         "the new file gets its cache. Not now leaves both buttons in the panel.",
+        "File > Append and File > Link bring a converted model into another scene with its materials; Apply there "
+        "leaves it as it is.",
         "Start the guide again any time from the top of the panel.")),
 )
 

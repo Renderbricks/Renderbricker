@@ -27,6 +27,13 @@ Object Data* in the options of *File → Link* before linking.
 render copies stay in its own file. Set the view­port level there to the level you want before you save, or link
 or append from the file **Save Render Scene** writes, which holds the render level.
 
+**An LED does not show.** By day its light is hardly seen: switch on **Night** in *Light­ing*. Solid parts glow only in
+*Phys­i­cal­bricks* (Blender 5.0 or newer) and in Cycles, not in EEVEE; dark colours, metal, chrome and pearl let no light
+through. When the panel says that an LED is blocked, **Show** selects it.
+
+**A Phys­i­cal­bricks scene takes minutes to open.** A scene saved with Ren­der­bricker 1.7.2 or older is brought up to date
+when it is opened. Save it once; from then on it opens fast.
+
 **"… meshes skipped for memory, left as imported" or "SKIPPED for memory".** A part did not fit into
 the free memory. Apply and *Convert Head­less* skip such a part and convert the rest; a large plate with
 many studs is con­verted stud cell by stud cell first and is skipped only when even that does not fit. The
