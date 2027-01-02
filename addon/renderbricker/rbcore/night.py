@@ -58,11 +58,11 @@ def _build(tree):
     seen = add("ShaderNodeBackground", "Night: the surroundings", f2, 0, 60)
     for node, strength in ((light, AMBIENT), (seen, SEEN)):
         node.inputs["Color"].default_value, node.inputs["Strength"].default_value = (1.0, 1.0, 1.0, 1.0), strength
-    path = add("ShaderNodeLightPath", "Light Path", f3, -920, -140)
-    bounced = add("ShaderNodeMath", "Bounces off a surface", f3, -700, -220, operation='ADD')
-    straight = add("ShaderNodeMath", "None", f3, -480, -220, operation='LESS_THAN')
-    through = add("ShaderNodeMath", "Through a clear part", f3, -260, -220, operation='MULTIPLY')
-    camera = add("ShaderNodeMath", "Or seen directly", f3, 0, -140, operation='ADD', use_clamp=True)
+    path = add("ShaderNodeLightPath", "Light Path", f3, -920, -200)
+    bounced = add("ShaderNodeMath", "Bounces off a surface", f3, -700, -420, operation='ADD')
+    straight = add("ShaderNodeMath", "No bounce", f3, -480, -420, operation='LESS_THAN')
+    through = add("ShaderNodeMath", "Through a clear part", f3, -260, -270, operation='MULTIPLY')
+    camera = add("ShaderNodeMath", "Or seen directly", f3, 0, -120, operation='ADD', use_clamp=True)
     mix = add("ShaderNodeMixShader", "Light | Surroundings", f4, 260, 260)
     out = add("ShaderNodeOutputWorld", "World Output", f4, 480, 260)
     straight.inputs[1].default_value = 0.5
