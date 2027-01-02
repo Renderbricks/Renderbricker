@@ -1,6 +1,7 @@
 """Night (UPDATES #95, maintainer 29.12.2026: „Night: passt.“): LEDs at their real strength are far weaker than any studio light.
 Night gives the scene a world of its own - white at 0.02, which the camera itself sees as dark (02.01.2027: „Nimm den dunklen
-Hintergrund“) -, raises the exposure by 4 and hides Renderbricker's sun lamp for EEVEE. Off: everything as before; what the user changed meanwhile (exposure, another world) stays. Lamps of the user are left alone.
+Hintergrund“) -, raises the exposure by 4 and hides Renderbricker's sun lamp for EEVEE. Off: everything as before; what the
+user changed meanwhile (exposure, another world) stays. Lamps of the user are left alone.
 
     is_on(scene)               Night is on
     set_night(scene, on)       on or off
