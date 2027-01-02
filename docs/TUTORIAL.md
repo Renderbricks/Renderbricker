@@ -22,7 +22,7 @@ going back to the plain import; and, in *Going further*, new mate­ri­als and c
 [*Italian Riviera*](https://www.mecabricks.com/en/models/qxv4E8VdadJ) by Nicolas 'Scrubs' Jarraud:
 3297 parts of 810 dif­fer­ent kinds.
 
-**Time:** about 15 minutes; the con­ver­sion itself takes about four minutes for this scene.
+**Time:** about 15 minutes; the con­ver­sion itself takes about two minutes for this scene.
 
 **The times in this tuto­rial** were mea­sured on this com­puter – yours will differ:
 
@@ -36,7 +36,7 @@ going back to the plain import; and, in *Going further*, new mate­ri­als and c
 | Scene files | on an external USB hard disk (WD Elements) – loading and saving are faster on an SSD |
 
 The con­ver­sion runs on the pro­ces­sor: Ren­der­bricker starts one Blender process per two cores, as many
-as the free memory allows – here eleven. The graph­ics card only matters for rendering.
+as the free memory allows – here twelve. The graph­ics card only matters for rendering.
 
 **Four words used below:**
 
@@ -178,8 +178,8 @@ with level 1, and F12 switches to level 2 only while it renders.
 ![Apply running: progress bar (1) and Esc to cancel (2)](images/tutorial/T04_apply_progress.webp)
 
 A progress bar shows the parts done and the time left (1); **Esc** cancels (2). Blenders in the
-back­ground share the work – for the Italian Riviera eleven of them con­verted the 810 parts in
-242 seconds, with the scene on the exter­nal disk. At the end the scene is saved.
+back­ground share the work – for the Italian Riviera twelve of them con­verted the 810 parts in
+123 seconds. At the end the scene is saved.
 
 ![After Apply: the summary (1), Subdivision: ON (2) and the cache file (3)](images/tutorial/T05_apply_result.webp)
 
@@ -541,18 +541,20 @@ and Cycles to glow (Blender 5.0 or newer), so switch **Mate­ri­als** first.
 
 **Light a lamp**
 
-1. Open **Light­ing**. Leave **Dot** and **Warm**, **Bright­ness** at 1.00 – one LED of a real light kit.
-2. Select the trans­par­ent part of a lamp or lantern and press **LED in Selected Parts**. The LED sits in the middle of
-   the part. Several parts can be selected at once.
-3. Switch on **Night**. The sur­round­ings get dark and the expo­sure rises; by day an LED is hardly seen, as in
+![A lamp to be lit: its transparent part selected (1), Dot and Warm (2), Brightness (3), LED in Selected Parts (4), Place by Click (5), Night (6)](images/tutorial/TI_lighting_select.webp)
+
+1. Select the trans­par­ent part of a lamp or lantern (1). Several parts can be selected at once.
+2. Open **Light­ing**. Leave **Dot** and **Warm** (2) and **Bright­ness** (3) at 1.00 – one LED of a real light kit.
+3. Press **LED in Selected Parts** (4). The LED sits in the middle of the part.
+4. Switch on **Night** (6). The sur­round­ings get dark and the expo­sure rises; by day an LED is hardly seen, as in
    reality.
-4. Look at it with **Cycles** in the view­port, or press F12.
+5. Look at it with **Cycles** in the view­port, or press F12.
 
 ![The lantern in the boat: a Dot in a transparent orange part](images/tutorial/TI_lighting_boat.webp)
 
 **Light a room**
 
-1. Choose **Strip** and press **Place by Click**.
+1. Choose **Strip** and press **Place by Click** (5 in the picture above).
 2. Turn the view until you see the ceiling from below and click on it. The bar lies along the longer free way. Every
    click sets one more.
 3. **Esc** or a right click ends it.
@@ -564,13 +566,15 @@ and Cycles to glow (Blender 5.0 or newer), so switch **Mate­ri­als** first.
 
 **Change, switch off, remove**
 
-- Select an LED, or the part it sits in: colour, **Bright­ness** and **Skin** now show and change this one. **On**
-  switches it off and keeps its place.
-- **Remove** takes the selected ones out, **Remove All** in this sub-panel all of them; the parts have their normal
-  mate­rial again. Every action is one undo step.
-- **Night** off brings your world and your expo­sure back.
+![Seven LEDs at Night in the Cycles viewport: Brightness (1), On (2) and LED Visible (3) of the selected one, Night (4), the number of LEDs (5), Select, Remove and Remove All (6)](images/tutorial/TI_lighting_panel.webp)
 
-**Check:** the sub-panel counts the LEDs. If it says that one is blocked – a stud or a brick is in front of it –,
+- Select an LED, or the part it sits in: colour, **Bright­ness** (1) and **Skin** now show and change this one. **On**
+  (2) switches it off and keeps its place; **LED Visible** (3) shows the LED itself to the camera.
+- **Remove** takes the selected ones out, **Remove All** in this sub-panel all of them (6); the parts have their normal
+  mate­rial again. Every action is one undo step.
+- **Night** (4) off brings your world and your expo­sure back.
+
+**Check:** the sub-panel counts the LEDs (5). If it says that one is blocked – a stud or a brick is in front of it –,
 **Show** selects it: move it by hand or click beside it.
 
 **Solid parts** can glow too: in a white or yellow part the light shines through the plastic, and **Skin** makes the
